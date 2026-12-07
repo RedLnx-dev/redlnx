@@ -1,0 +1,3648 @@
+# Development log
+
+This is the log of the private repository where RedLnx grew up: the date and the subject of every commit, newest first. 3,816 commits, from 21 April to 7 December 2026.
+
+A couple of hundred subjects are missing, and the code of those months stays private: in there are names of people and products, and personal and private data.
+
+The first commit is a bridge from an older GitLab repository of experiments and recycled pieces. That one is a different thing from RedLnx, and it stays where it is.
+
+| Month | Commits |
+|---|---|
+| 2026-12 | 123 |
+| 2026-11 | 534 |
+| 2026-10 | 838 |
+| 2026-09 | 459 |
+| 2026-08 | 383 |
+| 2026-07 | 744 |
+| 2026-06 | 414 |
+| 2026-05 | 280 |
+| 2026-04 | 41 |
+
+## 2026-12
+
+- 2026-12-07 ci(release): a pacman package beside the deb, the rpm and the Flatpak
+- 2026-12-07 docs(changelog): how to open the unsigned Windows installer
+- 2026-12-07 docs(readme): the download buttons open the latest release
+- 2026-12-06 feat(onboarding): fifteen pairs, the ones the questions show
+- 2026-12-06 feat(onboarding): the photos for soft or crisp and natural or pushed
+- 2026-12-06 feat(onboarding): new photos for cool or warm, soft or crisp and natural or pushed
+- 2026-12-06 feat(onboarding): the fifth taste question asks how far the look goes
+- 2026-12-06 fix(search): a folder or collection name stays a search word
+- 2026-12-06 fix(render): a black and white photo takes a neutral halation
+- 2026-12-06 fix(style): a style writes the curve points that carry its shape
+- 2026-12-06 fix(mood): a straight point curve stays on its two ends
+- 2026-12-06 fix(mood): a faded black starts the point curve from its two endpoints
+- 2026-12-06 fix(ui): indeterminate bars and drop arrows back to CSS, the WebP loops at 3x
+- 2026-12-06 perf(ui): rest the page loops while heavy GPU work runs, on every platform
+- 2026-12-06 perf(ui): spinners play only their recording
+- 2026-12-06 perf(ui): play the loops as plain images, the status LED without CSS glow
+- 2026-12-06 fix(ui): draw the looping motion as whole-frame WebP images per scheme
+- 2026-12-06 perf(ui): spinners play the loader's recording, live only in the foreground
+- 2026-12-06 perf(ui): play the activity indicators and the denoise art as animated WebP
+- 2026-12-06 perf(ui): play the decorative icon loops as animated WebP masks
+- 2026-12-06 feat(ui): render the looping motion to animated WebP
+- 2026-12-06 fix(ui): rest page motion on macOS while the bulk sensor denoise runs
+- 2026-12-06 fix(engine): keep the Develop's face detector on the CPU on Apple unified memory
+- 2026-12-06 perf(render): run TreeNet on CoreML from graphs with LayerNorm over channels
+- 2026-12-06 perf(render): overlap TreeNet tiles by an eighth on macOS
+- 2026-12-06 fix(render): give WebGPU the FP32 Bayer TreeNet behind CoreML on macOS
+- 2026-12-06 feat(settings): run one fixed engine order on macOS
+- 2026-12-06 perf(masks): run the GridSample hair matting graph on WebGPU over Metal
+- 2026-12-06 fix(masks): run the Fine hair matting on WebGPU over Metal
+- 2026-12-06 fix(auto-crop): hold no ONNX permit across BiRefNet runs on Apple unified memory
+- 2026-12-06 feat(settings): show the macOS denoise and model engine chains
+- 2026-12-06 fix(ml): lead every model with WebGPU on macOS whatever the engine order
+- 2026-12-06 perf(render): run the FP16 X-Trans TreeNet on CoreML on macOS
+- 2026-12-06 refactor(engine): drop the invented objects, the heuristic scene and two model-less rules
+- 2026-12-06 refactor: drop code nobody reads
+- 2026-12-06 docs: comments and notices the public tree can stand behind
+- 2026-12-06 refactor(tests): what only the oracle tests read lives in those tests
+- 2026-12-06 ci(release): the release text is the changelog entry
+- 2026-12-06 docs(changelog): 0.42.0 as the list of what RedLnx does
+- 2026-12-06 fix(develop): await the job scene scores with the decode
+- 2026-12-06 feat(develop): key the Develop look on the job majority event
+- 2026-12-06 feat(mood): key the Mood scene on the job majority event
+- 2026-12-06 feat(engine): key the discrete plan on the job majority event
+- 2026-12-06 feat(training): vote the genre of a training group from the event axis
+- 2026-12-06 feat(app): read the release notes in a dialog
+- 2026-12-06 feat(search): download the search model in the setup and index on consent
+- 2026-12-06 fix(ml): keep CPU sessions on the CPU
+- 2026-12-06 fix(search): show the text tower download in the jobs panel
+- 2026-12-06 fix(app-commands-catalog): keep the idle tick running when the trash cannot be read
+- 2026-12-06 fix(app): stage the PostgreSQL files writable by their owner
+- 2026-12-06 fix(app-support): log why the hair matting is off on WebGPU over Metal
+- 2026-12-06 docs(models): say how the macOS bundle ships MoltenVK for ncnn
+- 2026-12-05 revert(engine): keep the 14 image-statistic columns in the training row
+- 2026-12-05 refactor(engine): drop the 14 image-statistic columns from the training row
+- 2026-12-05 refactor(engine): drop the cross-brand profile bridge
+- 2026-12-05 refactor(engine): drop the sharpness rule and the dead noise arm of the style adaptation
+- 2026-12-05 refactor(train): drop the visual genre proposal
+- 2026-12-05 ci(release): free runner disk before the Linux build
+- 2026-12-05 chore(tools): development binaries, examples and private-oracle tests stay out of the snapshot
+- 2026-12-05 docs: comments and messages fit for the public tree, changelog opens on the 0.42.0 beta
+- 2026-12-05 fix(build): create the folder of a PostgreSQL link before copying it
+- 2026-12-05 chore(tools): two internal notes stay out of the public snapshot
+- 2026-12-05 docs(readme): Perl among the build prerequisites
+- 2026-12-05 chore(tools): exporter of the public source snapshot
+- 2026-12-05 docs: no private commit hashes or note pointers in the files that go public
+- 2026-12-05 chore(git): blame skips the header commit
+- 2026-12-05 chore: the project header opens every source file
+- 2026-12-05 docs(comments): no pointers to private notes
+- 2026-12-05 fix(liberation): hours saved count a photo once and no longer turn into euros
+- 2026-12-05 feat(app): update check on the public repo, with release notes and a Settings switch
+- 2026-12-05 build(cargo): no compiler wrapper in the repository config
+- 2026-12-05 chore(release): version 0.42.0 and the public repository namespace
+- 2026-12-05 refactor(build): embedded vocabularies and camera map live in their crates
+- 2026-12-05 docs(readme): the hardware RedLnx was tested on
+- 2026-12-05 docs(readme): how to get it at the top, cameras, memory and disk, Lightroom migration
+- 2026-12-05 docs(readme): in-app updates on the roadmap, status says source first
+- 2026-12-05 docs(readme): roadmap, and support moved up
+- 2026-12-05 docs(readme): requirements as one table, a column per system
+- 2026-12-05 docs(readme): the lynx in ASCII opens the manifesto, narrow enough for a phone
+- 2026-12-05 docs(readme): the ASCII mark and the Gramsci quote open the manifesto
+- 2026-12-05 docs(readme): local by design in three lines
+- 2026-12-05 docs(readme): short list of the remaining features, reference sections folded
+- 2026-12-05 docs(readme): the author writes the feature sections, each with its icon
+- 2026-12-05 docs(readme): the author tells the story and the features get a row each
+- 2026-12-05 docs(readme): eleven clips of the app at work
+- 2026-12-05 docs(readme): emphasis in the opening and even spacing between badge rows
+- 2026-12-05 docs(readme): new claim and opening lines
+- 2026-12-05 docs(readme): blur client names and faces in the screenshots
+- 2026-12-05 docs(readme): new screenshots and public repository links
+- 2026-12-04 fix(render): keep blown highlights free of colour casts
+- 2026-12-04 perf(import): find known photos by a catalog end signature
+- 2026-12-04 fix(catalog): record size and mtime of photos imported from lightroom
+- 2026-12-04 perf(app): send import and viewer previews as raw bytes
+- 2026-12-04 fix(import): create a collection from the picker search
+- 2026-12-03 chore(repo): track the jxl patch note NOTICE cites
+- 2026-12-03 chore(tools): prune stale incremental caches after tests and gate
+- 2026-12-03 chore(tools): count only RedLnx tests in the no-new-tests check
+- 2026-12-03 fix(core): develop the enhanced image a DNG carries
+- 2026-12-03 build(deps): decode DNG JPEG XL tiles with a vendored jxl-rs
+- 2026-12-02 fix(styles,training): read embedded XMP in training and warn before style overwrite on export
+- 2026-12-02 feat(styles): rebuild RedLnx Essentials as Auto-normalized photographic presets
+- 2026-12-02 feat(onboarding): redesign setup wizard and wire taste baseline into Auto Smart
+- 2026-12-02 fix(catalog): allow photo_variants read and adopt on standalone photos
+- 2026-12-02 chore(workflow): format check_for_update in settings
+- 2026-12-02 chore(assets): remove obsolete cinematic and nostalgic atmosphere LUTs
+- 2026-12-02 feat(onboarding): before we start, smart features and update check
+- 2026-12-02 fix(ui): plain separators and wording, enforced by the gate
+- 2026-12-02 fix(ui): show the catalog upgrade copy on its own launcher line
+- 2026-12-02 chore(engine): name the grading hue tuple for clippy
+- 2026-12-02 feat(i18n): translate missing strings in every locale
+- 2026-12-02 docs: notice, readme and compatibility rule for 1.0
+- 2026-12-02 fix(ui): dialog focus, toasts, onboarding consents and about
+- 2026-12-02 fix(library): keep settings and styles safe, smarter watched folders
+- 2026-12-02 feat(network): honour proxies, resumable search model, shared client
+- 2026-12-02 fix(engines): route hardware honestly and keep compiles non-blocking
+- 2026-12-02 feat(render): stamp the render version on develops and exports
+- 2026-12-02 fix(xmp): never lose develops or gradings on blocked writes
+- 2026-12-02 feat(catalog): portable clusters, upgrade copy and placement checks
+- 2026-12-02 build(release): ship postgresql and vc++ runtime, guard installers
+- 2026-12-01 fix(ui): keep sensor and classic denoise strengths apart
+- 2026-12-01 fix(ml): key compiled graphs by model content
+- 2026-12-01 fix(ui): drop the engine label from the compile dialog
+
+## 2026-11
+
+- 2026-11-29 perf(scopes): glide scopes between preview frames
+- 2026-11-29 feat(ui): job glyphs, skeletons and downloads in system status
+- 2026-11-29 feat(develop): apply sensor denoise to the marked photos
+- 2026-11-29 perf(denoise): run the sensor denoise queue on the batch runner
+- 2026-11-29 perf(styles): faster style apply, GPU preview demosaic, clean restyle
+- 2026-11-29 feat(styles): alter ego learning, versions and faster style apply
+- 2026-11-28 feat(styles): add Your Smart AlterEgo overview, history, and edit UI
+- 2026-11-28 feat(styles): auto smart, light from measures and job retouch rules
+- 2026-11-27 fix(ui): balance console proportions on taller viewports
+- 2026-11-27 fix(cull): guard face errors, keep partial eye focus, anchor series, and log explicit choices
+- 2026-11-27 feat(ui): redesign inline Smart Cull deck, burst compare, and apply flow
+- 2026-11-27 feat(mood): start the smart controls from the photo's levers
+- 2026-11-27 fix(auto): decide the light on the white the photo keeps
+- 2026-11-27 feat(ui): compound Auto bar, Styles Apply flow, icon and layout polish
+- 2026-11-27 fix(training): keep a white the machine left out of the learned offset
+- 2026-11-27 feat(develop): record the white the automatic white balance set
+- 2026-11-27 feat(develop)!: record what the machine wrote on each lever
+- 2026-11-27 fix(auto): let the photo as it is win and keep its whites and blacks
+- 2026-11-27 refactor(render,mood)!: keep one colour purity, the colorist's
+- 2026-11-27 feat(mood): read the mood a develop made outside it stands for
+- 2026-11-27 refactor(mood): drop the vintage knob
+- 2026-11-27 feat(develop): keep the Auto as a step of the photo's history
+- 2026-11-26 feat(library): people view with pass progress, sorting and covers
+- 2026-11-26 feat(faces): report the grouping and serve stored face crops
+- 2026-11-26 feat(catalog): keep the people's count and a chosen cover
+- 2026-11-26 perf(catalog): take the volumes in turn through an index in the queues
+- 2026-11-26 feat(core): keep face crops as a tier of the preview store
+- 2026-11-26 perf(faces): attach faces in parallel and report grouping progress
+- 2026-11-26 refactor(ui): share the step flow of a running job
+- 2026-11-26 feat(ui): stack toasts at the foot of the window
+- 2026-11-26 feat(library): people view with merge, naming and face review
+- 2026-11-26 feat(faces): one recognition pass that groups people as it goes
+- 2026-11-26 feat(catalog): filter photos by person and query a person's faces
+- 2026-11-25 chore: delete the files the pruning unlinked
+- 2026-11-25 fix(faces): clear the clippy lints of the faces' catalog side
+- 2026-11-25 fix(faces): sum the embedding dot product over as_chunks
+- 2026-11-25 chore(diag): format the auto-crop audit
+- 2026-11-25 fix(render): retune the Standard Compatible saturation after the chroma trim went away
+- 2026-11-25 docs(engine): drop the reference to a removed profiling file
+- 2026-11-25 refactor(render): drop the disabled midtone bump of the mid lift
+- 2026-11-25 fix(faces): clear the clippy lints of the face index
+- 2026-11-25 feat(auto-crop): frame the crops on the people index's faces
+- 2026-11-25 perf(faces): letterbox the detector input in the decode workers
+- 2026-11-25 fix(jobs): size the prepare pool to the core budget
+- 2026-11-25 fix(models): take SFace's initializers out of its graph inputs
+- 2026-11-25 feat(faces): let the user keep R50 or SFace as the faces model
+- 2026-11-25 feat(faces): list and correct the people of a scope
+- 2026-11-25 feat(faces): group the faces into people after recognition
+- 2026-11-25 feat(faces): index the catalog's faces in two user-started jobs
+- 2026-11-25 feat(ml): detect, align and recognize faces for the people index
+- 2026-11-25 feat(catalog): store the faces, their vectors and the people
+- 2026-11-25 fix(catalog): stamp backups with the last embedded migration
+- 2026-11-25 fix(develop): keep the auto face detector loaded until the app exits
+- 2026-11-25 fix(render): keep the CFA demosaic on the GPU when the room is short
+- 2026-11-25 fix(develop): keep the auto face detector loaded while develop is open
+- 2026-11-25 fix(alter-ego): leave NR detail and colour smoothness unlearned
+- 2026-11-25 refactor(alter-ego): drop the signature modes, the router and set vote
+- 2026-11-25 fix(alter-ego): keep AI denoise out of the job's anchors
+- 2026-11-25 refactor(pipeline): drop the noise and sharpening rules from trained styles
+- 2026-11-25 feat(alter-ego): learn noise reduction and sharpening as the style look
+- 2026-11-25 refactor(ml): drop the NIMA quality scorer
+- 2026-11-25 refactor(previews): drop the compatibility with old local stores
+- 2026-11-25 refactor(render): drop the dormant legacy-tone operators
+- 2026-11-25 refactor(develop): drop the inert filmic shoulder field
+- 2026-11-25 refactor(alter-ego): drop the global fit of the Response sliders
+- 2026-11-25 chore(i18n): drop the last strings no screen reads
+- 2026-11-25 fix(ui): let the orphan probes see keys and commands passed as data
+- 2026-11-25 fix(ui): let the orphan probes read the current wiring
+- 2026-11-25 refactor(ui): share one clamp
+- 2026-11-25 refactor(ui): reuse formatShutter in the viewer info panel
+- 2026-11-25 refactor(train): share the mm:ss formatter
+- 2026-11-25 refactor(packs): keep one displayGenre
+- 2026-11-25 refactor(ui): share the separator-keeping parent folder
+- 2026-11-25 refactor(ui): read file names through the shared basename
+- 2026-11-25 refactor(common): write settings JSON through the atomic writer
+- 2026-11-25 refactor(common): share one smoothstep
+- 2026-11-25 refactor(diag): score the bench ΔE with the engine's CIEDE2000
+- 2026-11-25 refactor(common): keep the tone band kernels in one source
+- 2026-11-25 refactor(engine): read the Auto's luminance with the working-space luma
+- 2026-11-25 refactor(common): keep the sRGB transfer pair in one place
+- 2026-11-25 refactor(ml): prepend the runtime folder to PATH in one place
+- 2026-11-25 refactor(app-support): share the data root and the settings files
+- 2026-11-25 refactor(ml): hash files through one streaming SHA-256
+- 2026-11-25 build(deps): drop dependencies no crate uses
+- 2026-11-25 refactor(render): drop unused types, constants and timing fields
+- 2026-11-25 refactor(workspace): drop public functions and constants nothing calls
+- 2026-11-25 refactor(library): stop emitting semantic progress nobody listens to
+- 2026-11-25 refactor(develop): drop the style and film sample commands no view calls
+- 2026-11-25 chore(ui): drop global styles for classes no markup uses
+- 2026-11-25 chore(i18n): drop strings no screen reads
+- 2026-11-25 chore(ui): drop exports nothing imports
+- 2026-11-25 chore(i18n): drop translations of keys en.js no longer defines
+- 2026-11-25 chore(ui): stop importing the unused train responsive sheet
+- 2026-11-25 feat(develop): prepare the Auto's face detector on develop open
+- 2026-11-25 refactor(alter-ego): take NIMA out of the feature vector
+- 2026-11-25 feat(alter-ego): answer the five light sliders with the light response
+- 2026-11-25 refactor(alter-ego): drop the shoot baseline
+- 2026-11-25 feat(alter-ego): share the automatic white point across a light sequence
+- 2026-11-25 fix(diag): run the bench's photo fan-outs on the engine's threads
+- 2026-11-25 fix(engine): read a plan's features on threads of their own
+- 2026-11-25 feat(diag): write the review page of a bench render run
+- 2026-11-25 fix(diag): key the bench render cache on the engine
+- 2026-11-25 docs(engine): name the generator the comments point to
+- 2026-11-25 refactor(alter-ego): open the feature cache of training and apply alike
+- 2026-11-25 refactor(train): build the fast-pass progress events from the default
+- 2026-11-25 refactor(alter-ego): drop the sample fields the review feedback used to set
+- 2026-11-25 refactor(train): make the Library adapter and source concrete
+- 2026-11-25 refactor(train): drop the preset-bulk skip counter nothing fills
+- 2026-11-25 refactor(alter-ego): drop the collection names and copy name of the deep pass
+- 2026-11-25 refactor(alter-ego): share the small helpers the fit and the plan repeat
+- 2026-11-25 refactor(alter-ego): build a view's training sample from its dump record
+- 2026-11-25 refactor(train): judge a Library row and its sidecar once
+- 2026-11-25 refactor(alter-ego): extract a photo's features through one set of helpers
+- 2026-11-24 chore: fix the clippy lints left by the pruning
+- 2026-11-24 chore(render): use a compound assignment in the CAM output compression
+- 2026-11-24 fix(develop): name an unreadable photo instead of the raw abstain token
+- 2026-11-24 refactor(build): drop the experimental-raster-export feature gate
+- 2026-11-24 feat(styles): show the planned develop in the style before/after
+- 2026-11-24 fix(apply): resume crashed apply batches at startup
+- 2026-11-24 fix(styles): forget a deleted pack's kept version and evidence
+- 2026-11-24 fix(develop): report a style abstention as the apply failure it is
+- 2026-11-24 refactor(evidence): drop the unread evidence fields and projection
+- 2026-11-24 refactor(alter-ego): drop the backup and the library alter_ego.json
+- 2026-11-24 refactor(develop): drop the look mix and the bundled atmospheres
+- 2026-11-24 perf(styles): skip the histogram pass and scene estimate nobody reads
+- 2026-11-24 refactor(styles): drop AutoPro and the style white-balance signature
+- 2026-11-24 refactor(styles): drop the flash, wheel tilt and horizon level rules
+- 2026-11-24 refactor(settings): drop the overwrite and XMP backup settings
+- 2026-11-24 fix(export): write the XMP export of a style through the apply batch
+- 2026-11-24 refactor(styles): drop the CLIP family routing
+- 2026-11-24 refactor(alter-ego): train only from the Library
+- 2026-11-24 refactor(train): drop the lrcat and XMP folder sources of the wizard
+- 2026-11-24 refactor(styles): drop the substyle merge proposals
+- 2026-11-24 chore(ui): drop four success toasts
+- 2026-11-24 fix(engine): let a one-photo plan take the style
+- 2026-11-24 fix(styles): delete every substyle when deleting a trained pack
+- 2026-11-24 refactor(alter-ego): drop the review feedback chain and its idle job
+- 2026-11-24 refactor(alter-ego): drop the serial copy of the deep pass
+- 2026-11-24 refactor(alter-ego): drop the privacy epsilon and its wizard slider
+- 2026-11-24 refactor(core): drop four colour statistics nothing reads
+- 2026-11-24 refactor(alter-ego): drop the transitional and legacy feature-cache keys
+- 2026-11-24 refactor(develop): drop the uncalled white-balance fit wrapper
+- 2026-11-24 refactor(alter-ego): drop calibration, review queues and the review commands
+- 2026-11-24 refactor(alter-ego): drop the per-style ONNX prediction
+- 2026-11-24 refactor(alter-ego): drop the KNN signal and its stored samples
+- 2026-11-24 refactor(alter-ego)!: drop the additive estimator and its old-pack paths
+- 2026-11-24 refactor(alter-ego): drop the per-mode LUT look
+- 2026-11-24 refactor(alter-ego): drop code without callers
+- 2026-11-24 feat(render)!: drop the global colourfulness trim from the shipped look
+- 2026-11-24 feat(alter-ego): weigh every event the same in the white offset
+- 2026-11-24 perf(core): read a RAW whole before decoding it
+- 2026-11-24 perf(alter-ego): keep each photo's automatic white point across runs
+- 2026-11-24 perf(alter-ego): fit a single-collection style once and share the SVD
+- 2026-11-24 fix(develop): render the variant a photo opens on instead of only cancelling
+- 2026-11-24 feat(diag): judge the Auto with seven damage probes
+- 2026-11-24 feat(develop): decide white, exposure and tone of the open photo with Auto
+- 2026-11-24 perf(develop): read the automatic white point off the open photo's frame
+- 2026-11-24 chore(alter-ego): allow the argument count of the mode-first predictor
+- 2026-11-23 docs(nr): credit PhotonsToPhotos.net for the measured sensor data
+- 2026-11-23 feat(alter-ego)!: carry a retouch to its neighbours and keep hand edits whole
+- 2026-11-23 feat(alter-ego)!: read the light in absolute terms and meter the faces
+- 2026-11-23 feat(alter-ego)!: learn white balance over the Develop's automatic point
+- 2026-11-23 feat(alter-ego): leave a pack that answers the light to its own look
+- 2026-11-22 fix(presenter): retry a failed surface configure instead of going on
+- 2026-11-22 fix(mood): reset the Smart controls with the photo
+- 2026-11-22 fix(develop): write a queued save to the photo it belongs to
+- 2026-11-22 feat(render): refit the grading wheels and read them after exposure
+- 2026-11-22 feat(render): give Texture its full strength without halos
+- 2026-11-22 feat(alter-ego): answer each photo's light and learn the whole grading
+- 2026-11-21 fix(ui): keep slider rows aligned and the lens source on one line
+- 2026-11-21 fix(develop): show the sensor denoise working until its frame lands
+- 2026-11-21 feat(geometry): level and frame in the ratio chosen, auto straighten
+- 2026-11-21 feat(auto-crop): compose on the thirds and keep the source ratio
+- 2026-11-21 fix(auto-crop): budget BiRefNet in RAM and release it after a batch
+- 2026-11-21 fix(develop): paste the photographer's levers and carry the Smart state
+- 2026-11-21 fix(develop): prepare AI denoise after a paste from the develop menu
+- 2026-11-21 fix(export): write the open photo's last edit before an export
+- 2026-11-21 fix(develop): keep an edit made while the last photo still saves
+- 2026-11-21 test(render): re-capture the capture-sharpen goldens
+- 2026-11-21 feat(ui): polish develop chrome, zoom island, smart history and layout fixes
+- 2026-11-21 feat(ui,render): upgrade colorist wheel, grouped effects rack, sharpen coupling and retouch polish
+- 2026-11-21 fix(ui): give a released pan back some of its glide
+- 2026-11-21 chore(trace): time the wait before each viewport redraw
+- 2026-11-21 perf(develop): parse the lens database during the launch warmup
+- 2026-11-21 perf(render): let a native contrast equalizer stop between passes
+- 2026-11-21 perf(develop): outgrow regions once a pan has spent a whole canvas
+- 2026-11-21 fix(ui): glide a released pan less and stop one held still
+- 2026-11-21 test(render): re-capture the glow and vignette GPU goldens
+- 2026-11-21 chore(render): allow the glow gather its exposure argument
+- 2026-11-21 perf(develop): keep one region density and outgrow regions while panning
+- 2026-11-21 fix(masks): resolve local grain at zero exposure
+- 2026-11-21 feat(render,mood): add AP1 color purity, upgrade GPU effects, refine smart UI
+- 2026-11-21 feat(mood): redesign smart sidebar, add recovery knob and b&w color stop
+- 2026-11-21 refactor(develop): name the region guard band and layer cap
+- 2026-11-20 fix(develop): keep overlapping GPU refinements visible during pan
+- 2026-11-20 chore(render): clear clippy warnings in GPU admission and tracing
+- 2026-11-20 fix(ui): pan the zoomed photo 1:1 and let a released drag glide
+- 2026-11-20 fix(ui): count the export time down and style the progress bar
+- 2026-11-20 perf(develop): prefetch the next photo at once and keep the last
+- 2026-11-20 perf(export): hold the device only while it works on a photo
+- 2026-11-20 perf(gpu): count device memory where it lives
+- 2026-11-20 perf(masks): select skin medians, keep curve weights on the device
+- 2026-11-20 perf(demosaic): develop Bayer RCD in GPU bands instead of the CPU
+- 2026-11-20 feat(gpu): recover the render device after a driver reset
+- 2026-11-20 chore(trace): name trace events plainly, skip unplanned route lines
+- 2026-11-20 fix(ml): keep a provider failure for its session until it repeats
+- 2026-11-20 fix(point-color): skip the placeholder record of empty point colours
+- 2026-11-20 perf(render): admit gpu work against driver room, band what does not fit
+- 2026-11-20 fix(denoise): keep the X-Trans input gain under the brightest sites
+- 2026-11-20 fix(nr): read the noise at the effective ISO and after TreeNet
+- 2026-11-20 fix(nr): read sensor noise from measured read noise and gain
+- 2026-11-19 fix(nr): keep the colour cut from driving a channel negative
+- 2026-11-19 build(deps): update the compatible crates again
+- 2026-11-19 fix(develop): ignore viewer events older than the presented frame
+- 2026-11-19 build(deps): take wgpu 30.0.2 on its own
+- 2026-11-19 revert(deps): return the compatible crates to their previous versions
+- 2026-11-19 revert(nr): restore the full luminance mix
+- 2026-11-19 refactor(ui): replace raw spacing and type values with tokens
+- 2026-11-19 chore(ui): merge duplicate selectors and drop arrow glyphs
+- 2026-11-19 chore(deps): drop unused dependencies and workspace fields
+- 2026-11-19 test(render): drop the NR mix-response test and the economic golden
+- 2026-11-19 build(deps): bump rusqlite to 0.43
+- 2026-11-19 build(render): move AVIF export to libavif 1.4.2 and libaom 3.15.3
+- 2026-11-19 build(render): update the vendored jxl-encoder to 0.3.4
+- 2026-11-19 build(deps): update compatible crates
+- 2026-11-19 build(ui): update svelte, stylelint 18 and maplibre-gl 6
+- 2026-11-19 build(toolchain): bump rust to 1.100.0
+- 2026-11-19 feat(develop): reset the photo from a button beside Export
+- 2026-11-19 fix(nr): cap the luminance mix at half the sub-threshold detail
+- 2026-11-19 feat(ui): rework settings around engines, troubleshooting and storage
+- 2026-11-19 feat(app): detect and repair a damaged engine runtime
+- 2026-11-19 ci(tools): fail the gate on a new environment read
+- 2026-11-19 feat(app): take the data root as an argument
+- 2026-11-19 refactor(diag): pass bench settings as arguments
+- 2026-11-19 refactor(render): choose the GPU backend explicitly
+- 2026-11-19 feat(render): take the render-cli options as arguments
+- 2026-11-19 refactor(ml): remove the runtime tuning variables
+- 2026-11-19 refactor(core): remove the decode variables
+- 2026-11-19 refactor(render): remove the tuning variables
+- 2026-11-19 build(app): stage only the pinned ONNX Runtime
+- 2026-11-19 fix(app-support): download runtimes only from pinned, checked archives
+- 2026-11-19 fix(app): drop inherited ORT_ variables at start
+- 2026-11-18 chore(i18n): translate the strings missing from every locale
+- 2026-11-18 fix(develop): add the Purity slider and the colorist module declarations
+- 2026-11-18 feat(develop): bring the Colorist's global saturation back as Purity
+- 2026-11-18 feat(develop): show the Colorist's moves on its wheel and steady the HSL rows
+- 2026-11-18 feat(develop): tell the Colorist wheel where its six colours go
+- 2026-11-18 fix(alter-ego): train on the Classic equivalent of Perceptual and Colorist colour
+- 2026-11-18 fix(catalog): take an outside colour edit over stale colour modes as Classic
+- 2026-11-18 fix(develop): keep the Mood's colour out of the colour-mode switch
+- 2026-11-18 fix(paste): carry only the colour sets the source uses
+- 2026-11-18 feat(develop): show the Colorist's slices on a wheel and keep the last mode
+- 2026-11-18 refactor(ui): share the vectorscope graticule and colours
+- 2026-11-18 feat(develop): read the photo's colours for the Colorist wheel
+- 2026-11-18 feat(render): cut the develop chain at the Colorist's input
+- 2026-11-18 fix(render): make Colorist density darker and richer, as film density
+- 2026-11-18 fix(render): carry a colour edit with the fewest sliders that keep it
+- 2026-11-18 feat(develop): pick the colour mode in the HSL panel
+- 2026-11-18 feat(develop): switch a photo's colour mode through the bridge
+- 2026-11-18 feat(render): read the colour rows' input for the colour-mode switch
+- 2026-11-18 feat(engine): land a style's Classic colour in the photo's colour mode
+- 2026-11-18 feat(render): carry a develop's colour into another colour mode
+- 2026-11-18 feat(engine): paste, sync and style the colour-mode sets without losing them
+- 2026-11-18 feat(render): render the Perceptual equalizer and the Colorist in AP1
+- 2026-11-18 feat(common): store the Perceptual and Colorist sets and the colour mode
+- 2026-11-18 fix(engine): apply only the sliders an imported preset carries
+- 2026-11-18 fix(render): ease colour moves continuously across the gamut edges
+- 2026-11-18 fix(render): read exposure where HSL and the compatible base need it
+- 2026-11-18 fix(render): give HSL bands their own reach and couple colour to tone
+- 2026-11-18 perf(ui): drop the live turbulence grain and light the panels with a gradient
+- 2026-11-17 feat(render): add a measured Standard base for imported develops
+- 2026-11-17 fix(render): cut the fill of a warped photo on the same place at every size
+- 2026-11-17 fix(render): weight HSL luminance by lightness and curve its saturation
+- 2026-11-17 fix(xmp): keep the crop constrained to the image unless RedLnx turns it off
+- 2026-11-17 style(preview): format the develop view files
+- 2026-11-17 fix(render): refit calibration and HSL on reference renders
+- 2026-11-17 refactor(render): remove the operator kill-switches
+- 2026-11-17 fix(app): start from none of the app's own environment variables
+- 2026-11-17 fix(render): stop the HSL gamut knee without dividing by zero
+- 2026-11-17 fix(engine): report a single-style pack as applied
+- 2026-11-17 fix(engine): keep each photo's exposure and bind the job's offset
+- 2026-11-17 fix(engine): let a fresh photo take the style's camera profile
+- 2026-11-17 feat(catalog): mark edited photos in the grid
+- 2026-11-17 feat(onboarding): make the catalog and every import a step of the funnel
+- 2026-11-17 fix(runtime): offer only the engines the machine's GPU can run
+- 2026-11-17 fix(preview): sample the develop view bilinearly and size cropped bases to the screen
+- 2026-11-17 perf(import): keep the source drive streaming through batch commits
+- 2026-11-16 fix(lr-seam): apply the translation seam only when asked
+- 2026-11-16 fix(engine): keep the predicted clarity non-negative
+- 2026-11-16 build(release): use thin lto across default codegen units
+- 2026-11-16 perf(console): slide carousel covers on the compositor
+- 2026-11-16 feat(viewer): draw the filmstrip pile as a GPU heap of prints
+- 2026-11-16 fix(ui): drop self-evident tooltips and complete every locale
+- 2026-11-15 chore(comments): keep two doc lines from reading as markup
+- 2026-11-15 feat(develop): styles in the right rail, on the photo itself
+- 2026-11-15 fix(engine): style strength reaches tone over an existing develop
+- 2026-11-15 feat(develop): show the lens by name and where its profile comes from
+- 2026-11-15 fix(core): name the lens from the makernote when exif does not
+- 2026-11-15 chore(assets): update the lensfun database to 2026-11-04
+- 2026-11-15 feat(catalog): edit the search and read the filters in the panel
+- 2026-11-15 fix(catalog): resolve a maker typed in the search
+- 2026-11-15 feat(ui): strings for filters, lens source and styles
+- 2026-11-15 feat(catalog): one entry per maker, camera and lens
+- 2026-11-15 feat(catalog): say what the grid is showing while it searches
+- 2026-11-15 feat(export): one row per setting and outputs that add up
+- 2026-11-15 feat(ui): quiet the accent beside the photo and polish the shell
+- 2026-11-14 chore(comments): tighten misc and tools comments
+- 2026-11-14 chore(comments): tighten ml and diag comments
+- 2026-11-14 chore(comments): tighten catalog and app-support comments
+- 2026-11-14 chore(comments): tighten app command comments
+- 2026-11-14 chore(comments): tighten app comments
+- 2026-11-14 chore(comments): tighten core, common, xmp and interop comments
+- 2026-11-14 chore(comments): tighten engine comments
+- 2026-11-14 chore(comments): tighten render comments
+- 2026-11-14 chore(comments): tighten render gpu comments
+- 2026-11-14 chore(comments): tighten render operator comments
+- 2026-11-14 chore(catalog): tighten migration comments
+- 2026-11-14 docs(notice): attribute the DNG SDK port, neutral operator credits
+- 2026-11-14 chore(render): read the default Look from a file in lever-sweep
+- 2026-11-14 docs(render): describe the tone LUT monotone projection that runs
+- 2026-11-14 chore(comments): drop personal and third-party references
+- 2026-11-14 fix(styles): show a replaced style cover without a restart
+- 2026-11-14 feat(export): pick the applied style from searchable cover tiles
+- 2026-11-14 feat(import): day size, whole-row day selection, land on the new scope
+- 2026-11-14 style(library): timeline rail accents and a zoom slider in the dock
+- 2026-11-14 feat(library): faster timeline jumps, select-all toggle, reveal on return
+- 2026-11-14 perf(catalog): probe the stacked exclusion per candidate
+- 2026-11-14 feat(library): sort collections by recent imports
+- 2026-11-14 feat(search): colour words as a suggestion, path queries, self-clearing field
+- 2026-11-14 fix(ui): pointer cursor on the resize handle's press tab
+- 2026-11-14 fix(develop): load the edit history once per photo open
+- 2026-11-14 fix(denoise): ask on the open photo and hold the denoise until confirmed
+- 2026-11-14 fix(retouch): store spots on the uncropped canvas
+- 2026-11-14 test(render,engine): bring stale tests and the five-ops golden up to main
+- 2026-11-14 feat(export): export and apply-style modes with live style progress
+- 2026-11-14 feat(batch): parallel style plan with progress and cancel
+- 2026-11-14 fix(render): calibrate HSL bands, slider curves and luminance weight
+- 2026-11-13 feat(defringe): split automatic defringe from lateral CA, both off by default
+- 2026-11-13 feat(models): ship the fine-tuned TreeNet X-Trans weights
+- 2026-11-13 feat(render): blend the TreeNet camera RGB over the original demosaic
+- 2026-11-12 fix(xmp): apply Lightroom CropAngle with its own sign
+- 2026-11-11 chore(tools): masks metro pressure, revisit and isolated-store passes
+- 2026-11-11 perf(render): native 1:1 without whole-frame cuts or a full device
+- 2026-11-11 perf(ml): mask models by raster job, CUDA arena and DirectML adapter
+- 2026-11-11 feat(mood): tone curve, warmth and tint in the smart panel
+- 2026-11-11 fix(nav): open a photo in the edit mode last used
+- 2026-11-11 test(render): bring three stale goldens to the tree they test
+- 2026-11-11 feat(mood): retune the knobs and the rose, refit a photo's own curve
+- 2026-11-11 feat(effects)!: retune the glow effects and add the anamorphic glow
+- 2026-11-10 feat(mood): gallery entry, intensity, style removal and film groups
+- 2026-11-10 feat(ui): edit panel, rail and shell polish
+- 2026-11-10 fix(filmstrip): keep "don't ask again" however the scope is reached
+- 2026-11-10 fix(upright): keep Upright off once the user resets it
+- 2026-11-10 perf(upright): settle automatic Upright once and warp it on the GPU
+- 2026-11-10 feat(ui): one Classic Denoise section with Luminance and Color
+- 2026-11-10 feat(nr): one wavelet shrinkage for luminance and colour noise
+- 2026-11-10 fix(masks): run mask texture and clarity on the halo-gated engine
+- 2026-11-10 fix(develop): keep the haze ambient across a preview base change
+- 2026-11-10 fix(ui): move the Clarity slider onto the halo-gated engine
+- 2026-11-10 fix(common): keep Camera Standard as Standard on a Fuji body
+- 2026-11-10 fix(xmp): read develop fields written as elements
+- 2026-11-10 fix(core): decode each body through its ColorMatrix
+- 2026-11-10 feat(i18n): carry Sensor Denoise, Extra and the strip grip to every locale
+- 2026-11-10 feat(console): one gallery for recent work, imports and favourites
+- 2026-11-10 fix(library): find the favourites collection again by its name
+- 2026-11-10 feat(filmstrip): close the strip from its resize grip
+- 2026-11-10 fix(ui): give point colour and aberration the panel padding
+- 2026-11-10 feat(develop): move tonal zones under effects and reorder the rail
+- 2026-11-10 feat(grading): use the Smart wheel in the manual colour grading
+- 2026-11-10 feat(ui): give each develop rail section a glyph
+- 2026-11-10 feat(detail): feature Sensor Denoise and fold the niche sharpeners
+- 2026-11-10 feat(ui): grab sliders without a jump and widen the held thumb
+- 2026-11-10 fix(ui): keep the alternate rail stripe a neutral grey
+- 2026-11-09 fix(render): start the reference gamut compression at 0.95 of AP1
+- 2026-11-09 test(render): bring the Vibrance and ODT oracles to the AP1 bounds
+- 2026-11-09 test(render): re-capture the GPU goldens the deliberate changes moved
+- 2026-11-09 feat(tone): consolidate the tone pyramid and its levers
+- 2026-11-09 perf(denoise): gather the X-Trans input gain rows in parallel
+- 2026-11-09 perf(nr): split a large NR run into bands without a probe
+- 2026-11-09 fix(render): leave rendered sources uncompressed on the GPU matrix
+- 2026-11-09 perf(colour): skip the AP1 search for colours far inside it
+- 2026-11-09 feat(tone): lift shadows on the local laplacian pyramid
+- 2026-11-09 fix(film): keep the black-and-white toggle from crushing pushed raws
+- 2026-11-09 feat(tone): pull highlights on a local laplacian pyramid
+- 2026-11-06 chore(nr): allow the frame-aware NR entry points' arguments
+- 2026-11-06 feat(nr): fade small lights' colour over the upper Color Amount
+- 2026-11-06 feat(nr): read luma and colour NR against the sensor noise model
+- 2026-11-06 test(render): drop the darktable oracle of the old sharpening
+- 2026-11-06 feat(render): sharpen pixel-scale detail in stops
+- 2026-11-06 fix(nr): raise the X-Trans TreeNet input gain target
+- 2026-11-06 fix(render): skip the X-Trans AA preset under the AI denoiser
+- 2026-11-06 fix(nr): never raise the carried chroma above the neighbourhood's
+- 2026-11-06 fix(render): keep every colour push inside AP1
+- 2026-11-06 fix(render): bring camera colours inside AP1 as ACES does
+- 2026-11-06 fix(nr): carry smoothed chroma to each pixel's luma
+- 2026-11-06 fix(render): keep Saturation and Vibrance pushes inside AP1
+- 2026-11-06 fix(render): keep the X-Trans demosaic sharpen signed
+- 2026-11-06 fix(nr): feed the X-Trans TreeNet a RAW-derived gain
+- 2026-11-05 fix(map): keep waiting pins through any placement and let them move
+- 2026-11-05 fix(geotag): take a geotag in the catalog at once, write sidecars after
+- 2026-11-05 fix(develop): stop announcing scopes past the AI denoise limit
+- 2026-11-05 feat(map): place photos by dragging them onto the map
+- 2026-11-05 feat(map): search places offline from a bundled GeoNames index
+- 2026-11-05 feat(geotag): place photos at a map point
+- 2026-11-05 feat(catalog): filter search by catalog location
+- 2026-11-05 feat(console): fill the screen, add an import dropzone and inline notes
+- 2026-11-05 feat(console): fill the screen, add an import dropzone and inline notes
+- 2026-11-04 feat(library): remember each view's place and show the develop photo
+- 2026-11-04 feat(library): open a timeline year with a double click on its band
+- 2026-11-04 fix(develop): drop the rounded frame over the preview
+- 2026-11-04 feat(ui): draw retouch as an eraser and enlarge the mode menu icons
+- 2026-11-04 feat(retouch): keep each Remove spot's fill and copy it again
+- 2026-11-04 feat(retouch): fade pins at rest, step sizes by ratio, delete by key
+- 2026-11-04 feat(brush): draw straight lines while shift is held
+- 2026-11-04 feat(retouch): remove spots with a content-aware fill
+- 2026-11-04 perf(retouch): solve the heal with a cascaded multigrid
+- 2026-11-04 fix(common): read collections that stored the removed pairing profile
+- 2026-11-04 feat(masks): tell the radial's handles apart
+- 2026-11-04 fix(masks): keep the overlay as it was when a component joins
+- 2026-11-04 fix(masks): start a new gradient in the middle of the photo
+- 2026-11-04 fix(masks): give the photo picker a head and keep it open
+- 2026-11-04 feat(masks): open a brush and mask picker with the right click
+- 2026-11-04 fix(ui): zoom on double click only over the photo itself
+- 2026-11-04 feat(brush): smooth strokes as recorded and share one flow
+- 2026-11-04 fix(retouch): match the suggested source by the ring around the spot
+- 2026-11-04 chore(ml): drop a personal name from a comment
+- 2026-11-04 feat(offer): an integrated GPU on WebGPU takes the light subject tier
+- 2026-11-04 chore(diag): mask_vulkan_probe takes ViTMatte's consumers and fp16 outputs
+- 2026-11-04 feat(masks): the people by the sky matted by ViTMatte without the hair matting
+- 2026-11-04 fix(masks): the CPU as a mask's plan, never its fallback
+- 2026-11-03 chore(masks): clear the clippy lints the split left
+- 2026-11-03 fix(ui): drop the render status once a pass ends without a frame
+- 2026-11-03 fix(ui): keep the viewer's 16 px inset
+- 2026-11-03 fix(masks): matte the sky's edge without a strip along the frame
+- 2026-11-03 fix(ui): open the viewer background menu anywhere outside the photo
+- 2026-11-03 fix(ui): let the mask overlays reach a zoomed photo's edges
+- 2026-11-03 fix(masks): keep the sky off a person's edge over rocks and the sea
+- 2026-11-03 refactor(masks): name the split's free fns after what they do
+- 2026-11-03 refactor(masks): split render session and mask producers by responsibility
+- 2026-11-03 fix(masks): the sky's matte stops at the leaves, the leaves band opens them
+- 2026-11-03 fix(masks): the subject in front of the sky, smooth and without a rim
+- 2026-11-03 fix(masks): the sky takes the whole subject out, without a seam
+- 2026-11-03 fix(masks): people apart on hover, a mask per person, overlay per mask
+- 2026-11-03 feat(engines): compile status on mount, the real engine per model
+- 2026-11-03 fix(catalog): fast start after a kill, no hung library queries
+- 2026-11-03 feat(settings): repair the installed models
+- 2026-11-03 feat(masks): the sky's edge and the crowns near it matted by ViTMatte-B
+- 2026-11-03 perf(ml): ZIM-B's decoder on TensorRT-RTX
+- 2026-11-03 feat(engines): content-keyed compiled graphs, compiled on demand, shown
+- 2026-11-03 docs(notice): drop the ZIM-L files
+- 2026-11-02 perf(masks): one call per gesture, raw mask weights
+- 2026-11-02 refactor(masks): one input, one admission, rasters kept by the history
+- 2026-11-02 perf(ml): mask models on the GPU only, one stage at a time
+- 2026-11-02 feat(render): lens-correct a fitted read on the device
+- 2026-11-02 fix(nr): key the NR collateral on the network, not the engine
+- 2026-11-02 docs(notice): list the model assets served today
+- 2026-11-02 fix(autosave): save once per settled edit
+- 2026-11-02 chore(settings): drop the unread click_model setting
+- 2026-11-02 fix(rawler): decode lossless JPEG restart intervals
+- 2026-11-02 fix(catalog): stop only the cluster its postmaster.pid names
+- 2026-11-02 perf(masks): masks on the GPU, warm across photos, from their collateral
+- 2026-11-02 chore(windows): annotate the WinML catalog transmutes
+- 2026-11-02 feat(masks): drop ZIM-L, the click runs on ZIM-B
+- 2026-11-02 fix(gpu): count the GTT in an AMD integrated GPU's budget
+- 2026-11-02 feat(runtime): Linux cores that load on any distribution, ROCm inside the AMD one
+- 2026-11-02 perf(ml): MIGraphX only for the TreeNet, where it is faster
+- 2026-11-02 build(verify): check only the crates a diff reaches
+- 2026-11-02 feat(ml): run AMD GPUs on MIGraphX, ahead of WebGPU and DirectML
+- 2026-11-02 build(diag): give the diag bins the app's 8 MB main stack
+- 2026-11-02 docs(scene-training): drop a reference to a missing handoff note
+- 2026-11-02 chore: drop ignore entries for paths that no longer exist
+- 2026-11-02 chore(i18n): drop the unused displayCmState key
+- 2026-11-02 feat(packs): bundle sixteen RedLnx film looks
+- 2026-11-02 feat(develop): take the colour of the reference photo
+- 2026-11-02 fix(packs): read the t3mujin cubes as sRGB-encoded
+- 2026-11-02 fix(render): look LUTs blend tetrahedrally in their own domain
+- 2026-11-02 feat(ml): run GeoCalib on TensorRT-RTX in fp16
+- 2026-11-02 feat(ml): run Depth Anything on TensorRT-RTX
+- 2026-11-02 feat(ml): run the search model on TensorRT-RTX in fp16
+- 2026-11-02 feat(ml): run the face parser on TensorRT-RTX in fp16
+- 2026-11-02 feat(ml): run Ansel, the scene, NIMA and face detection on TensorRT-RTX
+- 2026-11-02 feat(ml): run the HR edge, sky and click masks on TensorRT-RTX
+- 2026-11-02 feat(ml): run the X-Trans TreeNet on TensorRT-RTX
+- 2026-11-01 fix(settings): the NVIDIA card names TensorRT-RTX when it runs
+- 2026-11-01 feat(styles): match the set before a style, families included
+- 2026-11-01 feat(develop): match the marked photos to the open one
+- 2026-11-01 fix(set-match): read the tap with the develop's lens profile
+- 2026-11-01 feat(ml): run the hair matting on TensorRT-RTX
+- 2026-11-01 feat(ml): route BiRefNet General to TensorRT-RTX
+- 2026-11-01 feat(ml): run the Bayer TreeNet on TensorRT-RTX, compiled at rest
+- 2026-11-01 fix(render): zoom-region drops its warm frame before the timed arm
+- 2026-11-01 fix(ml): run the DirectML subject chain one model at a time
+- 2026-11-01 feat(develop): release develop memory at rest
+- 2026-11-01 build(linux): pin the ORT 1.31.1 WebGPU and CUDA 13 runtimes
+- 2026-11-01 chore(ui): prune dead rules from the legacy stylesheets
+- 2026-11-01 fix(ui): clear mechanical svelte-check warnings
+- 2026-11-01 fix(ui): tokenize the 24px hit area and allow normal letter spacing
+- 2026-11-01 fix(ui): drop unicode arrows from visible settings and console text
+- 2026-11-01 feat(ui): system status puts state under the name and tucks failures in a mark
+- 2026-11-01 fix(ml): reuse cached graphs of models whose weights sit in sibling files
+- 2026-11-01 feat(ui): search fields take the app's clear mark and focus line
+- 2026-11-01 fix(develop): forward key releases and window focus to the Wayland preview popup
+- 2026-11-01 feat(settings): rework appearance, AI, catalog and shortcuts pages
+- 2026-11-01 feat(ui): 24px hit areas, compact develop photo bar, rounded previews
+- 2026-11-01 chore(tools): a toolchain bump gates every package
+- 2026-11-01 build(ui): bump postcss-html to 2
+- 2026-11-01 build(ui): bump stylelint to 17
+- 2026-11-01 build(ui): bump typescript to 6.0.3
+- 2026-11-01 build(ui): update svelte, svelte-check and the lint plugin within range
+- 2026-11-01 build(deps): bump dirs to 7
+- 2026-11-01 build(catalog): bump sysinfo to 0.40
+- 2026-11-01 build(deps): bump zstd to 0.14
+- 2026-11-01 build(deps): bump zip to 9
+- 2026-11-01 build(catalog): bump postgresql_embedded and postgresql_extensions to 0.22
+- 2026-11-01 build(deps): update the lockfile to the latest semver-compatible versions
+- 2026-11-01 chore(toolchain): bump the pinned stable to 1.99.1
+- 2026-11-01 fix(ml): run MODNet in NCHW on WebGPU
+- 2026-11-01 build(ml): switch DirectML and WebGPU to the ORT 1.31.1 builds
+- 2026-11-01 build(ml): switch to ONNX Runtime 1.31.1 with CUDA 13 and api-31
+- 2026-11-01 feat(common): the System Check offers CUDA only on an R580+ driver
+- 2026-11-01 feat(runtime): prepare the ORT runtime switch on the app side
+- 2026-11-01 build(ml): move the ort binding to rc.15 with one environment
+- 2026-11-01 fix(ml): turn ORT telemetry off before the environment exists
+- 2026-11-01 fix(plugins): the Real-ESRGAN licenses download from a pinned tag
+
+## 2026-10
+
+- 2026-10-31 chore(tools): tests_audit needs no executable gate
+- 2026-10-31 style(catalog): format the lrcat history preflight after the crate rename
+- 2026-10-31 chore(develop): name the monitor matrix builder for what it returns
+- 2026-10-31 chore(render): let the display-tail arms take the preview profile
+- 2026-10-31 build(render): 2048 codegen units for the release-fast render crate
+- 2026-10-31 refactor(render): delete the retired libraw demosaic sources
+- 2026-10-31 feat(develop): preview closes on the monitor gamut
+- 2026-10-31 refactor(render): one export loop, true chain comments, no dead entries
+- 2026-10-31 refactor(render): retire the legacy libraw demosaics and dcraw fallback
+- 2026-10-31 refactor: drop personal paths from the crates
+- 2026-10-31 refactor: rename the lightroom crate to interop
+- 2026-10-31 feat(catalog): rename a photo in place from the viewer info panel
+- 2026-10-31 fix(governor): run the idle scheduler ticks on the app runtime
+- 2026-10-31 feat(ui): console, filmstrip, grading, status and collection polish
+- 2026-10-31 feat(masks): range selection reads the colours before film and B/W
+- 2026-10-31 feat(render): masks, sharpening and lens blur before the glows, grain last
+- 2026-10-31 fix(render): the solo dehaze shortcut hands its ambient to the checkpoint
+- 2026-10-31 refactor(develop): drop the inert output transform and the zeroed chroma levers
+- 2026-10-31 refactor(render): contrast_eq is a row of the operator table
+- 2026-10-31 refactor(render): gpu planners walk the operator table
+- 2026-10-31 fix(masks): JPEG and TIFF photos reach the models with their own rendering
+- 2026-10-31 chore(masks): name the matting tile's predictor and copy the lens profile
+- 2026-10-31 chore(render): the sky selection returns its match directly
+- 2026-10-31 feat(masks): the sky's edge against people drawn at the photo's size
+- 2026-10-31 fix(masks): a tile the HR matting does not recognize keeps the subject
+- 2026-10-30 feat(settings): offer and install the subject's full-size edge model
+- 2026-10-30 feat(masks): the subject's edge at the photo's size, kept as 16-bit collateral
+- 2026-10-30 feat(masks): the subject's edge pixels take its share of their light
+- 2026-10-29 fix(masks): the sky's climb over roofs reads the columns beside it
+- 2026-10-29 feat(masks): people in front of the sky are taken out of it
+- 2026-10-29 fix(masks): the sky's band fades out under the horizon instead of cutting a box
+- 2026-10-29 build(profile): release-fast compiles render in 256 codegen units
+- 2026-10-29 fix(masks): a ridge's edge pixel takes the sky's share of its light
+- 2026-10-29 fix(masks): the sky's colour band draws ridges and buildings again
+- 2026-10-29 feat(masks): the vegetation meets the sky on the sky's colour edge
+- 2026-10-29 fix(masks): the sky's holes in a crown come out round, not square
+- 2026-10-29 fix(masks): the sky's edge stands on the model's mountains again
+- 2026-10-29 revert(masks): the sky's edge reads the vegetation alone again
+- 2026-10-29 fix(masks): the sky's edge stands on the model's mountains
+- 2026-10-29 fix(masks): the sky's edge leaves no line along the leaves
+- 2026-10-29 fix(masks): the sky's edge falls off along the branches
+- 2026-10-29 chore(ui): drop the CA profile note
+- 2026-10-29 fix(defringe): flat neighbours lend their colour, not the brightest
+- 2026-10-29 fix(ca): the X-Trans demosaic owns lateral CA
+- 2026-10-29 fix(masks): lateral CA no longer moves the mask key
+- 2026-10-28 fix(masks): the sky's band reaches the roofs and eases into the leaves
+- 2026-10-28 feat(masks): the landscape planes follow the masks that read them
+- 2026-10-28 feat(masks): the sky opens between the leaves
+- 2026-10-28 fix(release): the Flatpak homepage is the public RedLnx-dev organization
+- 2026-10-28 feat(release): a Flatpak beside the .deb and .rpm
+- 2026-10-28 fix(retouch): the face skin takes the nose with it
+- 2026-10-28 feat(retouch): Skin points to white balance when the photo has a cast
+- 2026-10-28 perf(masks): the skin match reads a grid and its target once
+- 2026-10-28 fix(retouch): faces are looked for only while Skin is open
+- 2026-10-28 feat(retouch): Skin is one click on a person
+- 2026-10-28 feat(masks): Retouch's skin fixes run after the layers and cover none
+- 2026-10-28 feat(retouch): Skin builds its masks with the mask bar on the photo
+- 2026-10-28 feat(masks): the skin match follows the good skin as its mask edits it
+- 2026-10-28 feat(retouch): Skin Tone joins the skin match in one Skin section
+- 2026-10-28 feat(point-color): variance on hue, chroma and lightness alone
+- 2026-10-28 feat(retouch): the skin tone is fixed from Retouch, toward a good-skin mask
+- 2026-10-28 feat(masks): the skin match takes its target from another mask's skin
+- 2026-10-27 feat(masks): a landscape's Subject is everything but the sky
+- 2026-10-27 revert(masks): the sky runs the 768 graph again where the GPU fails it
+- 2026-10-27 fix(develop): detail above the idle tier waits for free RAM
+- 2026-10-27 fix(masks): the Subject reads a zoomed base fitted to its raster
+- 2026-10-28 feat(catalog): optimize the catalog from its health panel
+- 2026-10-27 perf(catalog): fewer round trips to register, import and move photos
+- 2026-10-27 perf(catalog): the unique path index serves prefix matches too
+- 2026-10-27 fix(search): semantic results hide stack members like the relational ones
+- 2026-10-27 fix(sync): short Lightroom sync transaction and an atomic undo
+- 2026-10-27 fix(catalog): build the HNSW index concurrently and serialize collection files
+- 2026-10-27 perf(catalog): index keywords by parent and name, and their photos by keyword
+- 2026-10-27 fix(catalog): one file row per path
+- 2026-10-27 perf(catalog): index ingest_status by stage
+- 2026-10-27 fix(catalog): thumbnails and the viewer open the asset's primary file
+- 2026-10-27 perf(library): search and first paint stop re-aggregating the catalog
+- 2026-10-27 perf(ingest): size the decode admission from the catalog, not a RAW parse
+- 2026-10-27 feat(masks): the sky on a CPU, at 384, keyed through the foliage
+- 2026-10-27 feat(backup): carry unstacked RAW pairs and virtual-copy grading
+- 2026-10-27 feat(catalog): a RAW pair unstacked by hand stays separated at rescan
+- 2026-10-27 fix(masks): the click encoder and the edge matte leave the GPU between uses
+- 2026-10-27 feat(export): a hot folder exports its new photos with a style
+- 2026-10-27 feat(export): an interrupted export resumes from the files it has not written
+- 2026-10-27 feat(masks): ViTMatte-S mattes the subject's edge where the hair matting does not fit
+- 2026-10-27 fix(masks): the light tier composes at the light matting's resolution
+- 2026-10-27 feat(masks): a people draft shows the subject at once where RVM runs on the CPU
+- 2026-10-27 fix(masks): the CPU races only the subject models weighed for it
+- 2026-10-27 fix(masks): the Auto subject plans only the models the System Check offers
+- 2026-10-27 perf(masks): the Auto subject runs on the provider measured faster
+- 2026-10-27 fix(render): a native prebuild yields its develop chain to an interactive waiter
+- 2026-10-27 fix(masks): the click embedding is encoded as the masks open, on the upright photo
+- 2026-10-27 feat(masks): skin match moves a mask's skin toward a sampled target
+- 2026-10-27 feat(ml): SigLIP 2 L/16 replaces SigLIP as the image embedding model
+- 2026-10-27 fix(masks): a face's entire person keeps its body points inside the frame
+- 2026-10-27 perf(masks): a click binds ZIM's whole-base pass without its edge tiles
+- 2026-10-27 feat(settings): only the models this machine runs are downloadable
+- 2026-10-27 feat(masks): the click's embedding is encoded as the masks open
+- 2026-10-27 feat(masks): the Subject's edge is placed on the photo's own edges
+- 2026-10-27 fix(masks): the sky starts on the CPU where this GPU failed it
+- 2026-10-27 fix(masks): a click on the CPU binds when the CPU is the plan
+- 2026-10-27 fix(ml): RVM runs on the CPU where WebGPU leads
+- 2026-10-27 fix(ml): a CPU device loads the core of the installed flavour
+- 2026-10-27 feat(masks): BiRefNet lite at 512 is the Subject of CPU and WebGPU machines
+- 2026-10-27 feat(masks): a small subject graph draws the subject again on its own box
+- 2026-10-27 perf(app): the embedding pass decodes previews scaled and oriented
+- 2026-10-27 feat(app): choose the library search model in Settings
+- 2026-10-27 feat(ml): EmbeddingGemma 2 text and image towers behind the CLIP types
+- 2026-10-27 fix(common): unlisted ONNX models count their external weights
+- 2026-10-27 diag(masks): the light tier reports its cold and warm run
+- 2026-10-26 fix(styles): a colour substyle is never proposed to merge with B&W
+- 2026-10-26 fix(styles): the style editor keeps its sliders together
+- 2026-10-26 fix(app): the app frozen by a training stays readable
+- 2026-10-26 fix(core): ColorMatrices are normalized before the white is read
+- 2026-10-26 fix(core): Canon, Sony and Olympus bodies read their own calibration
+- 2026-10-26 fix(core): a DNG's calibration and stated white reach the camera white
+- 2026-10-26 fix(render): the camera HueSatMap follows the white balance
+- 2026-10-26 fix(core): a written white balance decodes with the calibration in use
+- 2026-10-25 fix(engine): a member without a learned white balance starts from the scene
+- 2026-10-25 feat(styles): a style without a learned white balance starts from the scene
+- 2026-10-25 feat(engine): a photo in an anchor's light takes the job's white balance
+- 2026-10-25 fix(diag): the alter-ego bench loads the ONNX core of the pinned device
+- 2026-10-25 feat(render): the color grading wheels follow fitted zone tables
+- 2026-10-25 fix(diag): the alter-ego bench renders a denoised develop without the denoise runtime
+- 2026-10-25 perf(diag): the alter-ego bench renders photos in parallel and caches what no pack changes
+- 2026-10-25 feat(app): the app is frozen while a training runs
+- 2026-10-25 feat(styles): Affina refines a style from the photos marked redo
+- 2026-10-25 feat(styles): Develop and Smart journal what a style predicted
+- 2026-10-25 feat(catalog): a style's prediction can be marked redo
+- 2026-10-25 perf(render): a decoded export source can reuse its demosaic across develops
+- 2026-10-25 perf(import): identity passes read past the page cache on Linux
+- 2026-10-25 fix(import): adapt the registration test and the job sort to the gate
+- 2026-10-25 fix(library): a failed grid thumbnail logs why
+- 2026-10-25 fix(import): a paused import survives a restart
+- 2026-10-25 perf(core): a RAF's geometry no longer copies its sensor data
+- 2026-10-25 perf(import): a photo already registered at its path is known without reading it
+- 2026-10-25 perf(import): Leave in place reads only the photos it must identify
+- 2026-10-25 fix(import): a portrait thumbnail fills its card
+- 2026-10-25 perf(import): a path already in the catalog is not probed
+- 2026-10-25 perf(core): metadata reads map a RAW without reading it ahead
+- 2026-10-25 perf(import): hash ahead while the batch before registers
+- 2026-10-25 perf(import): read, hash and probe on the import's share of the cores
+- 2026-10-25 fix(import): the grid fills past a collapsed day and loads what is on screen
+- 2026-10-25 fix(import): a RAW and its JPEG register in successive rounds
+- 2026-10-25 Revert "fix(library): the store runtime keeps serving its connections"
+- 2026-10-24 perf(import): list a folder's sidecars once
+- 2026-10-24 fix(library): the store runtime keeps serving its connections
+- 2026-10-25 feat(diag): alter-ego bench measures white balance, unlearned levers and training variants
+- 2026-10-25 feat(engine): a photo takes the job's recipe from its nearest hand-edited photo
+- 2026-10-24 feat(diag): the alter-ego bench, train_bench_rs --works
+- 2026-10-24 refactor(render): split the export develop into decode and develop
+- 2026-10-24 fix(display-cm): import the Wayland sys crate by its library name
+- 2026-10-24 fix(mood): the rose and the 3D scope read the photo in the built app
+- 2026-10-24 feat(nav): EDIT opens Classic or Smart develop
+- 2026-10-24 feat(mood): recalibrate the knobs and the rose on screen
+- 2026-10-24 feat(mood): tools and gallery open under the scopes
+- 2026-10-24 feat(mood): the colour wheel grades the global zone too
+- 2026-10-24 feat(mood): colour box on the Color knob, resizable scope split
+- 2026-10-24 feat(mood): the wheel picks zones on a tone ramp above it
+- 2026-10-24 feat(mood): the rose frames its edge names and hints each direction
+- 2026-10-24 feat(mood): each knob's track shows what it does
+- 2026-10-24 feat(mood): scopes card, profile and white balance bar, knobs card
+- 2026-10-24 fix(mood): edits land on the open photo and find it from any entry
+- 2026-10-24 feat(mood): the panel drops the left rail handle and the empty header
+- 2026-10-24 perf(fileops): the operation journal appends each change
+- 2026-10-24 feat(settings): the catalog section lists its disks and whether each is connected
+- 2026-10-24 revert(export): the watermark comes back
+- 2026-10-24 revert(cull): the face and eye models go back to the CPU
+- 2026-10-24 refactor(render): the orphaned highlight-tail golden tests go
+- 2026-10-24 refactor(render): the scope binning drops its unreachable GPU timing path
+- 2026-10-23 chore(export): format the multi export after the merge
+- 2026-10-23 refactor(render): drop the wrappers only tests reached
+- 2026-10-23 refactor(render): drop the entry points nothing calls
+- 2026-10-23 refactor(develop): drop the frame envelope decoder only a test read
+- 2026-10-23 refactor(xmp): drop write_rating_label, which nothing calls
+- 2026-10-23 refactor(app-support): drop the wrappers nothing calls
+- 2026-10-23 refactor(engine): drop the helpers nothing calls
+- 2026-10-23 refactor(core): drop the decoders and test hooks nothing calls
+- 2026-10-23 refactor(common): drop the helpers nothing calls
+- 2026-10-23 refactor(catalog): drop the store methods nothing calls
+- 2026-10-23 refactor(ml): drop the provider probes and genre helper nothing calls
+- 2026-10-23 refactor(engine): drop modules nothing reaches
+- 2026-10-23 refactor(app): drop the commands no screen calls
+- 2026-10-23 refactor(export): the recipe and watermark files go
+- 2026-10-23 refactor(export): the mask-quota helpers only recipes called go
+- 2026-10-23 refactor(export): the export watermark is removed
+- 2026-10-23 refactor(export): the export recipe system is removed
+- 2026-10-23 refactor(export): the output path helpers move to the multi export
+- 2026-10-23 refactor(ui): the files the dead-code cleanup orphaned go
+- 2026-10-23 refactor(ui): exports no module reads go
+- 2026-10-23 refactor(ui): modules nothing imports go
+- 2026-10-23 chore(notice): drop the mini-gl entries, whose vendored file nothing imports
+- 2026-10-23 refactor(ui): vanilla shell leftovers with no markup go
+- 2026-10-23 refactor(i18n): strings no code reads go
+- 2026-10-23 refactor(ui): components no entry or component imports go
+- 2026-10-23 refactor(motion): drop settingsFor, which nothing imports
+- 2026-10-23 refactor(ui): events with only a sender or only a listener go
+- 2026-10-23 refactor(ui): bridge wrappers and events no island reads go
+- 2026-10-23 refactor(ui): host listeners nothing emits go, with the cover modal they fed
+- 2026-10-23 fix(governor): a pass waiting on its prepares hands the idle device over
+- 2026-10-23 perf(ml): one scene-classifier cache for every caller
+- 2026-10-23 perf(auto-crop): the BiRefNet provenance is hashed once per model file
+- 2026-10-23 perf(cull): the face and eye models run on the GPU provider chain
+- 2026-10-23 perf(train): NIMA scores on the GPU unless REDLNX_NIMA_DEVICE=cpu
+- 2026-10-23 perf(look): the phase key reads the photo's embedding from the open pool
+- 2026-10-23 perf(ml): genre detection and auto-crop read photos before the GPU token
+- 2026-10-23 perf(search): memory pressure can reclaim the idle CLIP text tower
+- 2026-10-23 fix(masks): click-select picks the spot under the pointer after a zoom
+- 2026-10-23 perf(library): the sidebar probes the volumes only when its roots change
+- 2026-10-23 perf(console): the hidden Console no longer refreshes on home data
+- 2026-10-23 perf(library): an open filter drawer stops loading outside Collection
+- 2026-10-23 perf(settings): the page reads its state when shown, not at launch
+- 2026-10-23 fix(library): the favourites hearts follow changes made elsewhere
+- 2026-10-23 perf(console): photo covers find their asset by exact path
+- 2026-10-23 perf(develop): opening a photo reuses the collection tree
+- 2026-10-23 perf(jobs): idle stages are counted only while System status is open
+- 2026-10-23 perf(library): gestures that leave the folders alone keep the folder scan
+- 2026-10-23 perf(masks): a density drag keeps one mask preview in flight
+- 2026-10-23 perf(catalog): a collection reorder rewrites only the moved siblings
+- 2026-10-23 perf(fileops): a carry rewrites its journal at most once a second
+- 2026-10-23 perf(library): a trash restore rewrites only the collections it revives
+- 2026-10-23 perf(library): grading skips unchanged sidecars, off the async workers
+- 2026-10-23 perf(train): the train sources resolve off the async workers, indexed
+- 2026-10-23 perf(library): the idle trash purge runs at most once every six hours
+- 2026-10-23 fix(dedup): a merge onto a saved keeper updates its catalog develop
+- 2026-10-23 refactor: drop the uncalled dedup, folder and train xmp commands
+- 2026-10-23 fix(export): an XMP export's style becomes the saved photo's develop
+- 2026-10-23 perf(develop): the tonal-zone histogram reads back 640 px, not the frame
+- 2026-10-23 perf(develop): film-carousel thumbnails rerun the settled tail on the device
+- 2026-10-23 fix(develop): the neighbour prefetch decodes in a named flush-to-zero pool
+- 2026-10-23 perf(library): photo preview loads decode in their DevelopPreview share
+- 2026-10-23 perf(develop): the open photo's A/B style sample develops on the device
+- 2026-10-23 perf(train): trainings run in their Training share, off the async workers
+- 2026-10-23 perf(catalog): Lightroom import and sync parse in their Import share
+- 2026-10-23 perf(train): the evidence rewrite no longer holds the style-library lock
+- 2026-10-23 perf(styles): applying an imported style runs off the main thread
+- 2026-10-23 perf(develop): a .cube import runs off the main thread
+- 2026-10-23 perf(settings): the runtime and model status run off the main thread
+- 2026-10-23 perf(styles): a launch rewrites the library only when a preset changed
+- 2026-10-23 perf(masks): producers prepare their input before the GPU token
+- 2026-10-23 perf(develop): the WB pick reads the device base off the session lock
+- 2026-10-23 perf(styles): duplicating a style runs off the main thread
+- 2026-10-23 perf(masks): the mask overlay's weights build off the main thread
+- 2026-10-23 perf(export): mask bases of an export wait in the render part
+- 2026-10-23 perf(denoise): the precompute takes the device only for the base
+- 2026-10-23 fix(governor): a background pass hands the device to masks and AI NR
+- 2026-10-23 fix(export): a denoise export with generated masks no longer hangs
+- 2026-10-23 chore(catalog): box the external develop in SidecarChange
+- 2026-10-23 feat(train): a group its names leave undecided gets its genre from its photos
+- 2026-10-23 refactor: drop code left without callers, with the tests that only fed it
+- 2026-10-23 perf(catalog): pin, colour and icon no longer rewrite every folder copy
+- 2026-10-23 perf(develop): the styles drawer renders its cards on the device, once their tab is picked
+- 2026-10-23 perf(mood): the drag preview runs off the main thread
+- 2026-10-23 refactor(library): drop the uncalled workspace similarity and shot data commands
+- 2026-10-23 chore(develop): the exit drain timeout says what it waited for
+- 2026-10-23 perf(denoise): a waiting ONNX run takes back the idle ncnn batch network
+- 2026-10-23 perf(mood): applying a style resolves the photos on the Governor's share
+- 2026-10-23 perf(library): a watched folder registers only what the catalog does not hold
+- 2026-10-23 perf(catalog): the collection tree counts smart collections without their previews
+- 2026-10-23 fix(library): path lookups and a vanished workspace ignore the lens
+- 2026-10-23 perf(library): a workspace switch reloads the photos, not the folder scan
+- 2026-10-23 perf(render): the lens remap gathers once where there is no lateral CA
+- 2026-10-23 perf(render): the reference base no longer copies the RAW for an empty stage
+- 2026-10-23 perf(render): the open photo's device stages go ahead of background ones
+- 2026-10-23 perf(catalog): a workspace lens is two set conditions, not one per name
+- 2026-10-23 perf(library): a burst of preview updates re-reads the grid once per frame
+- 2026-10-23 fix(develop): coming back to Manual reopens the photo the leave closed
+- 2026-10-23 perf(develop): the display profile status reads the monitor ICC once, off the main thread
+- 2026-10-23 perf(ui): WebGL motion stops when it is not on screen
+- 2026-10-23 perf(ui): hidden suite pages stop working for the library
+- 2026-10-23 perf(styles): the style library commands run off the main thread
+- 2026-10-23 fix(app): the Windows main thread gets the 8 MB stack other platforms have
+- 2026-10-23 perf(denoise): the batch precompute decodes on its share, not on the global pool
+- 2026-10-23 fix(mood): background bases go one at a time behind the open photo
+- 2026-10-23 perf(library): the catalog panel asks for the training flags, not their summary
+- 2026-10-23 perf(develop): the develop open's pool connects with the library
+- 2026-10-23 perf(catalog): folder copies read the workspaces once and skip unchanged ones
+- 2026-10-23 perf(import): an XMP lookup lists the folder only on Linux
+- 2026-10-23 perf(catalog): a new catalog copies its assets off the main thread
+- 2026-10-23 perf(catalog): the backup check reads manifests, the restore pick runs off the main thread
+- 2026-10-23 fix(develop): RedLnx's own XMP writes keep the catalog develop current
+- 2026-10-23 feat(mood): the Mood page is Manual's panel with the Mood column
+- 2026-10-23 fix(mood): Mood's previews go Manual's way, off the open photo
+- 2026-10-23 fix(develop): the autosave and the batch paste no longer overflow the main stack
+- 2026-10-23 feat(ui): two 3D scopes for the Mood panel, colour cloud and luminance relief
+- 2026-10-23 feat(ui): the Mood colour wheel, one wheel for the three zones
+- 2026-10-23 feat(ui): the Mood knobs, five in one canvas
+- 2026-10-23 feat(ui): the Mood rose, a pad over the photo as the mood makes it
+- 2026-10-23 feat(mood): the Mood controls write real levers, photo by photo
+- 2026-10-23 feat(effects): add Crisp, an Orton with the detail kept
+- 2026-10-23 feat(export): the queue plays a transfer scene while it runs
+- 2026-10-23 refactor(styles): remove the retired a/b evaluation
+- 2026-10-23 feat(export): the page in Collection's frame, with latest, queue and advanced
+- 2026-10-23 feat(export): noise reduction on every photo of a multi-target run
+- 2026-10-23 feat(train): a trained style wears one of its photos
+- 2026-10-23 feat(train): the run shows in Styles' form
+- 2026-10-22 fix(train): what is picked is the catalog's own flags
+- 2026-10-22 feat(train): drop what to learn from, nothing runs before Train
+- 2026-10-22 feat(train): Train takes Collection's frame
+- 2026-10-22 feat(develop): the styles drawer shows the Essentials' photographs
+- 2026-10-22 feat(styles): the built-in styles wear Daniele's photographs
+- 2026-10-22 feat(styles): Edit uses Manual edit's sliders and merge cards
+- 2026-10-22 feat(styles): the overview takes Collection's frame
+- 2026-10-22 feat(ui): the motion map's effects on their surfaces
+- 2026-10-22 feat(ui): button fill tokens from the theme's base
+- 2026-10-22 fix(ui): a lighter veil that fades when pointed at
+- 2026-10-22 fix(develop): opening a photo no longer overflows the main stack
+- 2026-10-22 fix(ui): a button's fill shrinks with its corners
+- 2026-10-22 feat(ui): framed buttons sit on a faint veil
+- 2026-10-22 fix(library): sidebar buttons grow on press, not on hover
+- 2026-10-22 feat(library): squishy settings and import side by side
+- 2026-10-22 fix(library): import at the sidebar foot is the app's primary button
+- 2026-10-22 fix(ui): no eyebrows, no Lightroom name, a slimmer sidebar foot
+- 2026-10-22 feat(library): settings and import at the foot of the sidebar
+- 2026-10-22 fix(styles): the tone fingerprint says its name once
+- 2026-10-22 feat(suite): Train and Export become suite pages
+- 2026-10-22 feat(styles): the Styles page is a suite page
+- 2026-10-22 feat(develop): the styles drawer follows the Styles sidebar
+- 2026-10-22 feat(catalog): this catalog and another one sit apart in Settings
+- 2026-10-22 feat(styles): a style carries the photographer's correction
+- 2026-10-22 feat(import): the Import is the only door
+- 2026-10-22 feat(import): one window takes photos, RedLnx folders and catalogs
+- 2026-10-22 feat(ui): logo motion effects load precomputed WebP textures
+- 2026-10-22 feat(ui): motion overlays cap their frame rate and warm their shaders behind the launcher
+- 2026-10-22 feat(ui): port the motion lab overlay without the logo raster
+- 2026-10-22 fix(library): a workspace's folders sit under their disks
+- 2026-10-22 feat(import): the source tree marks folders with RedLnx work and catalogs
+- 2026-10-22 fix(styles): covers are named relative to the catalog, so a move keeps them
+- 2026-10-22 feat(import): one door tells what a dropped path is and where it goes
+- 2026-10-22 feat(import): a folder's RedLnx work comes in with its photos
+- 2026-10-22 feat(catalog): the photo folder carries its collections, workspaces and culls
+- 2026-10-22 perf(develop): opening a photo does not queue behind library indexing
+- 2026-10-22 feat(develop): a photo saved in RedLnx keeps its version over the XMP
+- 2026-10-22 feat(library): a new catalog from a workspace
+- 2026-10-22 feat(onboarding): add your photos, or a Lightroom catalog as a workspace
+- 2026-10-22 feat(catalog): backups are .redlnxbackup bundles in the catalog's backups folder
+- 2026-10-22 feat(catalog): the catalog is one folder the user opens, makes and moves
+- 2026-10-22 feat(library): workspaces from lightroom catalogs, held delete, multi-select
+- 2026-10-21 feat(library): workspaces remember their defaults where chosen
+- 2026-10-21 fix(library): keep the dock and buttons clear of an open drawer
+- 2026-10-21 feat(library): one header bar and workspaces in the library
+- 2026-10-21 refactor(library): drop the name-based workspace proposals
+- 2026-10-21 fix(library): keep a closed missing-photos banner closed across launches
+- 2026-10-21 feat(library): propose workspaces from names and similar photos
+- 2026-10-21 feat(library): import photos dropped in a watched workspace folder
+- 2026-10-21 feat(catalog): add workspaces as portable files with a lens facet
+- 2026-10-21 fix(catalog): resolve a rebuilt member to the photo at its path
+- 2026-10-21 feat(library): add a target collection toggled with B
+- 2026-10-21 feat(catalog): add any/none groups, relative dates and develop facet
+- 2026-10-21 feat(catalog): make smart collections collections
+- 2026-10-21 fix(cull): treat closed eyes as uncertain, not a reject
+- 2026-10-21 fix(cull): never reject a twin of the series best
+- 2026-10-21 fix(cull): rank by relative focus, never reject on it
+- 2026-10-21 fix(diag): judge undecodable photos from stored evidence in cull_bursts --verdict
+- 2026-10-21 fix(cull): log choices with a stable series key and the saved grading
+- 2026-10-21 fix(cull): reject a single photo only when its subject is nearly black
+- 2026-10-21 fix(cull): count usual open eyes with the lower median
+- 2026-10-21 feat(cull): log smart cull choices to cull_choice
+- 2026-10-21 feat(diag): judge folders with the smart cull verdict in cull_bursts
+- 2026-10-20 perf(nr): run TreeNet on CUDA with SkipLayerNormalization graphs
+- 2026-10-20 chore(display-cm): name the 3x3 matrix type for clippy type_complexity
+- 2026-10-20 feat(system-check): offer each machine its engine and the models that fit
+- 2026-10-20 feat(i18n): translate the display-cm preview strings in every locale
+- 2026-10-20 fix(presenter): tag the macOS Metal layer sRGB so ColorSync converts it
+- 2026-10-20 feat(display-cm): show Daniele's own photo under the toggle
+- 2026-10-15 feat(display-cm): show who converts the preview and to which profile
+- 2026-10-15 feat(display-cm): monitor profile on Linux, system colour management on macOS
+- 2026-10-20 fix(export): refuse a recipe's own watermark on TIFF32f before the job
+- 2026-10-20 fix(ui): hide and drop export plugins for TIFF32f as the backend gate does
+- 2026-10-20 fix(diag): stop xtrans_maze_delta outside --cpu
+- 2026-10-20 fix(ui): name the runtime Settings recommends and reveal files in their folder
+- 2026-10-20 fix(ui): resolve the islands' external imports from dist/ under bun test
+- 2026-10-20 fix(ui): make keyboard grades and keyboard sidebar resizes instant
+- 2026-10-20 fix(app): bound the denoise collateral drain at exit
+- 2026-10-20 fix(catalog): say a catalog is from a newer RedLnx instead of offering Restart
+- 2026-10-20 chore(repo): track the jxl-encoder patch note NOTICE cites
+- 2026-10-20 fix(nr): check the ncnn denoise output before its final clamp
+- 2026-10-20 fix(diag): let the sidecar turn AI denoise off in denoise_bench
+- 2026-10-20 fix(i18n): translate the keys every locale was missing
+- 2026-10-20 chore(repo): move internal docs, drafts and dataset tooling out of the repo
+- 2026-10-20 fix(core): name Nikon High Efficiency NEFs instead of a decode error
+- 2026-10-20 fix(core): read a lone DNG strip to EOF in a vendored rawler
+- 2026-10-20 refactor(nr): name the frames AI denoise skips in one predicate
+- 2026-10-20 fix(core): open monochrome linear DNGs as black-and-white
+- 2026-10-20 fix(nr): skip AI denoise on DNGs without a sensor mosaic
+- 2026-10-20 fix(diag): take every RAW extension the app imports in export_batch_bench
+- 2026-10-20 refactor(ui): remove dead rules from the remaining stylesheets
+- 2026-10-20 refactor(ui): remove dead pack rules and unread tokens
+- 2026-10-20 perf(export): encode WebP with method 2 and AVIF with libaom
+- 2026-10-20 fix(diag): size the export bench pool like the app export
+- 2026-10-20 chore(perf-metro): measure the masked photos and keep the env clean
+- 2026-10-19 fix(preview): keep a zoom reference across a base change
+- 2026-10-19 fix(preview): map a region's EV plane from a grid at the canvas's cell
+- 2026-10-19 perf(preview): develop a region with a mask's local skin rotation
+- 2026-10-19 refactor(render): remove the uncalled batch LUT shortcut
+- 2026-10-19 feat(engine): count batch overlaps in BatchReport
+- 2026-10-19 fix(export): keep scene-linear TIFF targets out of the job watermark
+- 2026-10-19 fix(render): embed EXIF and XMP in scene-linear TIFF32f exports
+- 2026-10-19 perf(gate): open the GPU on Vulkan first and run the GPU suite in one process
+- 2026-10-19 perf(gate): build the tests while clippy lints
+- 2026-10-19 test(render): judge the GPU path against itself, CPU parity to just parity
+- 2026-10-19 feat(diag): run dev binaries on the app's GPU path unless --cpu
+- 2026-10-19 fix(render): split the area resize of tiny targets into two passes
+- 2026-10-19 build(deps): build libjpeg-turbo on the MSVC DLL CRT
+- 2026-10-19 fix(app): depend on serde for the appearance commands
+- 2026-10-19 fix(ui): readable light themes in develop, timeline and console
+- 2026-10-19 fix(ui): apply the theme before first paint, splash included
+- 2026-10-19 feat(settings): personal theme, logo and fonts
+- 2026-10-19 fix(ui): make the badge stamp readable
+- 2026-10-19 feat(ui): draw checkboxes as the buttons' viewfinder
+- 2026-10-19 feat(ui): split the pill by role
+- 2026-10-19 fix(ui): size open sidebar sections with an auto row
+- 2026-10-19 feat(ui): give every theme a light and a dark variant
+- 2026-10-19 refactor(ui): drop dead manual-edit CSS and add the theme contract
+- 2026-10-19 revert(ml): stop fusing the convolution bias in CUDA denoiser sessions
+- 2026-10-19 perf(ml): fuse the convolution bias in the CUDA denoiser sessions
+- 2026-10-19 perf(ml): rebuild the first DirectML denoiser session from its graph
+- 2026-10-19 refactor(nr): retire LibRaw with the last NR input that used it
+- 2026-10-18 feat(ui): tune motion on role tokens with a reduced state
+- 2026-10-18 perf(models): rewrite the TreeNet graphs for the GPU providers
+- 2026-10-18 perf(nr): prepare the Bayer input on the GPU and pipeline TreeNet batches
+- 2026-10-18 fix(ml): apply the WebGPU provider options ORT was ignoring
+- 2026-10-18 fix(denoise): close the finished batch dialog with Close
+- 2026-10-18 fix(settings): keep WebGPU in the macOS engine order
+- 2026-10-18 perf(ml): run the macOS sensor denoiser on CoreML's GPU path
+- 2026-10-18 chore: fix lints that only fire on macOS
+- 2026-10-18 fix(catalog): watch for inserted media on macOS
+- 2026-10-18 feat(develop): present the macOS develop preview natively on Metal
+- 2026-10-18 fix(common): stop using libc's deprecated mach bindings
+- 2026-10-18 fix(settings): report the macOS engines the bundle carries
+- 2026-10-18 fix(ml): run macOS inference on WebGPU over Metal
+- 2026-10-18 feat(app): bundle ONNX Runtime and MoltenVK in the macOS app
+- 2026-10-18 fix(ncnn-sys): resolve the Apple static MoltenVK fallback to null
+- 2026-10-18 fix(common): declare mach_port_deallocate on macOS
+- 2026-10-18 fix(app): declare libgomp and the Vulkan loader in the Linux packages
+- 2026-10-18 fix(develop): fill a filmstrip opened after a seek that ran closed
+- 2026-10-18 fix(paste): recognise AI denoise in a copy that carries single controls
+- 2026-10-18 fix(render): stop the native zoom waiting on its own memory permit
+- 2026-10-18 fix(develop): bound the render drain at exit
+- 2026-10-18 fix(presenter): resolve the window handle outside the presenter lock
+- 2026-10-18 fix(render): point the warm shadow push at yellow and keep it in shadows
+- 2026-10-18 feat(render): resample lens and transform warps with lanczos3
+- 2026-10-18 feat(camera-profile): remove the standard (lr pairing) profile
+- 2026-10-18 fix(render): lower the standard profile curve foot by 1 DN
+- 2026-10-18 fix(render): spare foliage from the warm shadow push
+- 2026-10-17 fix(catalog): pair a RAW and its JPEG by folder, name and capture time
+- 2026-10-17 fix(render): index the RCD half-width planes by row on odd widths
+- 2026-10-17 feat(catalog): stack a RAW with its camera JPEG or HEIC as one photo
+- 2026-10-17 perf(preview): reuse a tier's haze ambient on the same dehaze input
+- 2026-10-17 perf(preview): develop a region with a mask's local dehaze
+- 2026-10-17 perf(preview): narrow a regional development cut by cut
+- 2026-10-17 fix(preview): count a derived tier's retained base once
+- 2026-10-16 fix(ui): translate the ncnn Vulkan engine card title
+- 2026-10-16 fix(develop): name a failed AI denoise in one translated sentence
+- 2026-10-16 fix(core): read the camera matrix of DNGs for AI denoise input
+- 2026-10-15 feat(tools): add a standard review page for visual evidence
+- 2026-10-16 feat(console): favourites in place of recent packs
+- 2026-10-16 feat(console): open About from the brand mark
+- 2026-10-16 fix(i18n): name the Styles section in each language
+- 2026-10-16 fix(ui): sans for content titles only
+- 2026-10-16 fix(viewer): one photo counter, in the header
+- 2026-10-16 fix(ui): card subtitles at normal tracking
+- 2026-10-16 fix(console): put the support CTA on the links' baseline
+- 2026-10-16 fix(viewer): show file and shot values in their own case
+- 2026-10-16 feat(library): open a year across the whole timeline rail
+- 2026-10-16 perf(preview): warm the whole native chain at rest when the quota holds it
+- 2026-10-16 perf(gpu): recycle pass uniforms and work planes across frames
+- 2026-10-16 perf(export): repack a run's host checkpoint only when it is read
+- 2026-10-16 perf(preview): first 1:1 from the reference and a base built at rest
+- 2026-10-16 feat(masks): light a person's subject when the pointer is on their face
+- 2026-10-16 feat(masks): ZIM click from Settings, live hover, lighter matting
+- 2026-10-16 fix(ml): keep idle models while device memory is not short
+- 2026-10-16 diag(probe): pin production consumers, input shapes and NR sidecar
+- 2026-10-16 perf(render): correct the Bayer CA mosaic in place
+- 2026-10-16 perf(app-support): list imported camera profiles without a stat per file
+- 2026-10-16 fix(render): reuse a pooled plane only after its steps reached the queue
+- 2026-10-16 chore(perf): add the render metro harness
+- 2026-10-15 chore(render): remove the disconnected cacorrect_rgb sources
+- 2026-10-15 feat(ui): name the aberration checkbox Remove chromatic aberration
+- 2026-10-15 fix(xmp): read and write Lightroom's 0-20 Defringe amount
+- 2026-10-15 feat(render): rebuild the chromatic aberration family for speed
+- 2026-10-15 fix(develop): resolve the display size import from the bundle
+- 2026-10-15 chore(develop): format the quarter turn changes
+- 2026-10-15 fix(xmp): pass the edit orientation from the mask editor writer
+- 2026-10-15 feat(develop): quarter turns from the Geometry panel
+- 2026-10-15 fix(develop): widen the keystone sliders to the value upright writes
+- 2026-10-15 fix(core): recover RAF tag strings from the preview EXIF in the file head
+- 2026-10-15 fix(i18n): translate the upright estimator and as-shot messages
+- 2026-10-15 fix(catalog): cancel a Lightroom sync apply and report its outcome in recent operations
+- 2026-10-15 fix(develop): pan side-by-side views from either pane
+- 2026-10-15 refactor(ml): pin the scene logit adjustment tau instead of reading it from env
+- 2026-10-15 fix(catalog): name the failing file in folder copy and discard errors
+- 2026-10-15 chore(render): format the display looks call sites
+- 2026-10-15 feat(effects): add Split toning and Colorize, and tint Toned with Colorize
+- 2026-10-14 feat(deps): download runtimes, models and camera looks from RedLnx-deps
+- 2026-10-15 fix(render): compute shader hues with an f32-precise atan2 on DX12
+- 2026-10-15 perf(render): measure the X-Trans lateral CA on the device
+- 2026-10-15 refactor(render): drop the defringe flat fallback and log CPU recoveries
+- 2026-10-15 fix(render): keep green through the manual lens remap on DX12
+- 2026-10-15 feat(defringe): let the hue ends define the band, on a colour line
+- 2026-10-15 fix(render): measure auto lateral CA instead of trusting camera splines
+- 2026-10-15 chore(render): let the audit binaries read the raw-header optics
+- 2026-10-14 fix(launcher): keep the wordmark inside the window
+- 2026-10-15 perf(render): cap the X-Trans Markesteijn band at a megapixel
+- 2026-10-15 fix(render): size an orientation run by the two frames it holds
+- 2026-10-15 perf(render): start the export display run on the parked frame
+- 2026-10-15 perf(render): deflate TIFF strips in parallel
+- 2026-10-15 perf(render): reuse work planes across the operators of a GPU run
+- 2026-10-15 perf(render): store Sharpen Demosaic detail in its vertical blur
+- 2026-10-15 perf(render): stage the CFA upload and prepare it in parallel
+- 2026-10-15 perf(nr): code the denoise plane in parallel bands of JPEG XL
+- 2026-10-14 feat(catalog): let a pause abandon the search index build
+- 2026-10-14 perf(catalog): build the HNSW search index in memory and in parallel
+- 2026-10-14 perf(nr): table the u16 linearization of the JPEG XL encoder
+- 2026-10-14 perf(catalog): run style processing under a Governor quota
+- 2026-10-14 perf(ui): subscribe develop panels to the slices they read
+- 2026-10-14 fix(develop): render tonal drags at the interactive tier
+- 2026-10-14 fix(render): compile X-Trans demosaic and tone curve shaders on DX12
+- 2026-10-14 perf(render): pad the HSL blur tile against bank conflicts
+- 2026-10-14 perf(render): stop waiting for each retouch spot on the host
+- 2026-10-14 perf(render): keep one band queued in cancellable GPU passes
+- 2026-10-14 perf(render): make the Bayer CA mirror branch-free
+- 2026-10-14 perf(render): skip workgroup zero-fill where shaders write it first
+- 2026-10-14 chore(tools): declare assets/brand artwork as needing no gate
+- 2026-10-14 feat(brand): definitive logo and a selectable app icon
+- 2026-10-14 feat(upright): camera-rotation auto with abstention, no AI button
+- 2026-10-14 feat(masks): turned radials, region hover preview, a clearer wait
+- 2026-10-14 fix(masks): stop the working overlay's effects from rerunning themselves
+- 2026-10-14 fix(masks): local white balance, person identity and preview status
+- 2026-10-14 feat(masks): every mask type driven from the photo and its bar
+- 2026-10-13 feat(masks): people and regions as layers, a lighter mask bar
+- 2026-10-13 feat(masks): mask bar on the photo, face portraits, chips in place of checkboxes
+- 2026-10-13 docs(ui): remove the superseded design guide and design kit
+- 2026-10-13 feat(geometry): finish GeoCalib comparison and warp conventions
+- 2026-10-13 chore(develop): log the tonescale tiers when a zoom finds no reference
+- 2026-10-13 perf(denoise): keep the NR blend inputs on the GPU
+- 2026-10-13 fix(develop): persist every fresh AI-NR plane
+- 2026-10-13 chore(render): print render timers from refine-align zoom-region
+- 2026-10-13 chore(render): split the starved chroma admission timer
+- 2026-10-13 fix(render): compile the sensor denoise kernels at start-up
+- 2026-10-13 fix(render): submit the demosaic sharpen channels separately
+- 2026-10-13 perf(denoise): stitch and remosaic Bayer sensor denoise on the GPU
+- 2026-10-13 fix(render): compile the starved chroma admission shader
+- 2026-10-13 chore(render): check the tier material region in refine-align
+- 2026-10-13 perf(develop): develop refine regions on the tier sharpening material
+- 2026-10-13 fix(develop): keep the zoom reference across the native base build
+- 2026-10-13 chore(render): measure zoom regions in refine-align
+- 2026-10-13 perf(develop): develop the zoom region under tone and chroma levers
+- 2026-10-13 perf(render): sharpen the three demosaic channels in one submission
+- 2026-10-13 fix(masks): reuse the session's Subject for face-part hair
+- 2026-10-13 chore(masks): satisfy clippy and rustfmt on the mask stages
+- 2026-10-13 fix(masks): place interactive face parts and continue their hair
+- 2026-10-13 feat(masks): draw face parts on the photo's edges and hair past the crop
+- 2026-10-13 feat(masks): offer the hair matting model in Settings again
+- 2026-10-13 feat(masks): select by click with ZIM-B in place of SAM 2.1
+- 2026-10-13 feat(diag): compare the mask edge stage on CPU and device in mask_light_smoke
+- 2026-10-13 fix(masks): show the click model the photo upright
+- 2026-10-13 feat(masks): draw sky and click edges from the photo's colours
+- 2026-10-13 perf(develop): overlap source loading and prefetch neighbours
+- 2026-10-13 perf(develop): retain valid work and gate visible scopes
+- 2026-10-13 perf(denoise): cache sensor planes and stitch on GPU
+- 2026-10-13 perf(render): keep RAW reference resident on GPU
+- 2026-10-12 feat(diag): bind an external raster and run face parts in mask_light_smoke
+- 2026-10-12 test(xmp): verify native light wrap round trip
+- 2026-10-12 feat(effects): add resident diffusion and light wrap controls
+- 2026-10-12 fix(masks): resolve the installed matting model without env
+- 2026-10-12 feat(masks): reduce the mask models to the six-pieces schema
+- 2026-10-12 feat(diag): run a click selection in mask_light_smoke
+- 2026-10-12 feat(masks): select by click with SAM 2.1 base-plus
+- 2026-10-12 feat(diag): export a Subject mask through the render in mask_light_smoke
+- 2026-10-12 refactor(ml): read the UperNet and BiRefNet input side from the graph
+- 2026-10-12 feat(geometry): port GeoCalib pinhole LM calibration
+- 2026-10-12 fix(masks): show mask models the photo upright
+- 2026-10-12 fix(masks): start a new Sky mask without edge softness
+- 2026-10-12 feat(masks): show the effect's edge in the mask overlay
+- 2026-10-12 feat(masks): set AI mask edges on the photo's pixels at every render size
+- 2026-10-12 fix(masks): quiet the mask quality link
+- 2026-10-12 feat(masks): choose a person or the whole subject in the Subject mask
+- 2026-10-12 feat(masks): mask panel in two families, in the photographer's words
+- 2026-10-12 feat(masks): snap landscape mask edges to the photo on the GPU
+- 2026-10-11 fix(i18n): translate the Masks setting and landscape regions
+- 2026-10-11 fix(xmp): decide mask merges on what the sidecar holds
+- 2026-10-11 chore(settings): format the runtime model imports
+- 2026-10-11 test(engine): find the photo's gradient in Lightroom's mask groups
+- 2026-10-11 chore(xmp): name the dab list type for clippy
+- 2026-10-11 feat(xmp): keep masks in Lightroom's mask groups
+- 2026-10-11 feat(lightroom): read each catalog correction as one mask
+- 2026-10-11 feat(masks): run face parts on the GPU, the whole graph on every provider
+- 2026-10-11 fix(masks): keep drawn selections in step with Develop and export
+- 2026-10-11 feat(masks): draw people parts and objects from their own prompt
+- 2026-10-11 feat(masks): one feather in percent of the rendered image
+- 2026-10-11 fix(masks): never plan the people-only light tier in Auto
+- 2026-10-11 feat(settings): one Masks control with Advanced model choices
+- 2026-10-11 feat(installer): offer all app languages in NSIS
+- 2026-10-11 feat(i18n): localize all supported languages
+- 2026-10-11 build(ncnn): share one native build across every cargo profile
+- 2026-10-11 build(ncnn): build the native library once and in parallel on MSVC
+- 2026-10-11 chore(export): group the multi-export develop maps for clippy
+- 2026-10-11 fix(ml): cap the CUDA arena only at a measured device peak
+- 2026-10-11 fix(liberation): count style apply, exports and denoise
+- 2026-10-11 fix(liberation): count multi-style batches and ignore a 0-minute baseline
+- 2026-10-11 fix(ui): right-align the liberation strip on the console
+- 2026-10-11 feat(ui): tighten English copy and Liberation CTA
+- 2026-10-11 fix(ui): spread the export progress photos across the width
+- 2026-10-11 fix(export): clear the processing status after a stopped export
+- 2026-10-11 fix(develop): grade the lit filmstrip row, not the store's photo
+- 2026-10-11 feat(ui): give the export progress the denoise dialog's scene
+- 2026-10-11 feat(develop): Enter applies the crop and confirms a copy name
+- 2026-10-11 fix(export): render virtual copies from their own develop
+- 2026-10-11 fix(export): give the multi-target export the AI denoise plan and planes
+- 2026-10-11 feat(ui): say what each saved copy carries in the clipboard list
+- 2026-10-11 feat(paste): ask what a copy carries at copy time, paste without asking
+- 2026-10-11 feat(library): give each view its own photo order and filter
+- 2026-10-11 fix(ui): keep the filmstrip order across contexts and restarts
+- 2026-10-10 feat(nr): add ncnn Vulkan inference for sensor denoise
+- 2026-10-10 feat(ui): echo quick cull grades in the status chip
+- 2026-10-10 fix(ui): one voice at a time in the status chip, saved fades out
+- 2026-10-10 feat(paste): give the noise model auto-ISO switch its own control
+- 2026-10-10 fix(ui): fold every footer voice into the status chip
+- 2026-10-10 feat(ui): move the status chip to the footer and light it while jobs run
+- 2026-10-10 feat(denoise): time the progress animation to each photo
+- 2026-10-10 perf(nr): overlap the collateral encode with the next photo
+- 2026-10-10 perf(nr): build TreeNet X-Trans input from the frame demosaic
+- 2026-10-10 fix(denoise): keep progress photo positions in sync
+- 2026-10-10 fix(denoise): improve batch progress and avoid repeated CPU work
+- 2026-10-10 fix(nr): scan full develop scope for missing planes
+- 2026-10-10 feat(nr): prepare missing denoise planes from develop scope
+- 2026-10-10 fix(nr): use fp32 TreeNet X-Trans on WebGPU
+- 2026-10-10 fix(nr): compress sensor denoise collaterals with JPEG XL
+- 2026-10-10 fix(render): disable automatic Bayer AA for comparison
+- 2026-10-10 fix(nr): preserve sensor highlights through TreeNet Bayer
+- 2026-10-10 feat(nr): integrate TreeNet and Ansel across preview and export
+- 2026-10-10 fix(develop): isolate candidate preview strength from export
+- 2026-10-10 feat(develop): add temporary NR engine preview comparison
+- 2026-10-09 fix(develop): open the filmstrip on a photo entered from the console
+- 2026-10-09 fix(library): say plainly what deleting from disk frees
+- 2026-10-09 feat(library): collapse every stack behind its top photo
+- 2026-10-09 style(develop): quiet copies and stacks in the filmstrip
+- 2026-10-09 fix(develop): step the filmstrip one row at a time
+- 2026-10-09 fix(variants): adopt imported copies the sidecar never received
+- 2026-10-09 fix(library): keep virtual copies from breaking keyed lists
+- 2026-10-09 fix(panorama): devignette sources and center seams
+- 2026-10-09 feat(fileops): move across volumes fast by default
+- 2026-10-09 feat(library): stack merge sources behind their result
+- 2026-10-09 fix(library): act on the clicked photo outside the selection
+- 2026-10-09 feat(merge): run merges live with develop preview and auto tone
+- 2026-10-09 style(merge): format module wiring
+- 2026-10-09 chore(engine): satisfy panorama iteration lints
+- 2026-10-09 chore(core): satisfy linear DNG writer lints
+- 2026-10-09 feat(merge): add RAW panorama and shared preview workflow
+- 2026-10-09 fix(hdr): expose merge in library selection actions
+- 2026-10-09 feat(hdr): merge RAW brackets into float DNG stacks
+- 2026-10-09 feat(develop): prepare pasted AI denoise in the background
+- 2026-10-09 feat(develop): close the crop tool back to where R opened it
+- 2026-10-08 refactor(develop): split the filmstrip into bar, cell and modules
+- 2026-10-08 fix(develop): make filmstrip selection, arrows and delete reliable
+- 2026-10-08 feat(library): toggle a grading value that is already set
+- 2026-10-08 fix(develop): copy and paste settings on virtual copies
+- 2026-10-08 fix(develop): duplicate a photo that has no virtual copy yet
+- 2026-10-08 fix(masks): drag gradient handles and paint from off the frame
+- 2026-10-08 fix(catalog): index a grading cleared back to none
+- 2026-10-08 feat(ui): share one about island and open project links in the browser
+- 2026-10-08 feat(ui): mark the current page with the pressed button state
+- 2026-10-08 feat(library): move catalog settings into the library drawer
+- 2026-10-08 feat(catalog): review duplicates as folder pairs a photographer can judge
+- 2026-10-08 feat(catalog): find, relink or fold missing photos without guessing
+- 2026-10-08 fix(library): keep a newly created folder in the folder tree
+- 2026-10-08 feat(library): delete photos from disk with a hold-to-confirm
+- 2026-10-08 feat(import): show imports and folder moves as a live transfer
+- 2026-10-08 fix(viewer): scroll the filmstrip with the wheel, tidy keywords and similar
+- 2026-10-08 feat(search): let keyword matches lead semantic results
+- 2026-10-08 perf(import): settle imported photos in micro-batches
+- 2026-10-08 feat(ui): replace the launcher mark sweep with a layered neon glow
+- 2026-10-08 feat(catalog): rework the Collection map around photos
+- 2026-10-07 chore(common): remove obsolete canonical writer path guard
+- 2026-10-07 fix(geo): align GPX and map code with current Rust APIs
+- 2026-10-07 feat(catalog): add GPX geotagging and Collection map view
+- 2026-10-07 feat(nr): let the Bayer model run past hotpixel fixes
+- 2026-10-07 perf(nr): keep the device busy through the AI NR tile loop
+- 2026-10-07 perf(render): drop the readback after the post-NR GPU matrix
+- 2026-10-07 fix(app): restore Linux build after crate split
+- 2026-10-07 perf(render): keep Bayer NR raw corrections on the GPU
+- 2026-10-07 fix(render): run post-NR colour matrix on GPU
+- 2026-10-07 fix(render): keep X-Trans NR raw corrections on GPU
+- 2026-10-07 fix(app): embed Windows controls manifest in library tests
+- 2026-10-07 fix(app): inspect typed shell handlers in IPC probe
+- 2026-10-07 fix(app): specify shell handler runtime
+- 2026-10-07 fix(app): resolve domain handler command macros
+- 2026-10-07 refactor(app): split Tauri commands into domain crates
+- 2026-10-07 build(app): track git head only in installable builds
+- 2026-10-07 build(workspace): drop cross-crate lto from release-fast
+- 2026-10-07 chore(render): gate chain_cost on render-audit alone
+- 2026-10-07 build(app): leave the onnx runtime providers to the settings download
+- 2026-10-07 test(workspace): drop support code orphaned by the suite prune
+- 2026-10-07 test(workspace): prune suites and extract retained contract tests
+- 2026-10-07 feat(resources): replace adaptive admission with a fixed memory budget
+- 2026-10-07 build(workspace): share one compiled variant across app, tests and tools
+- 2026-10-06 fix(export): keep exports with AI NR on the GPU, cancellable
+- 2026-10-06 fix(nr): take the grid out of AI denoise under saturated light
+- 2026-10-06 docs(ui): align design and product guides with current interface
+- 2026-10-06 feat(onboarding): mark open source and proprietary engines
+- 2026-10-06 fix(app): ship ui/assets in the production frontend
+- 2026-10-06 feat(installer): ask the language every time and hand it to the app
+- 2026-10-06 feat(onboarding): one large modal, real photos and a system check
+- 2026-10-06 fix(library): relocate, import and removal found by content
+- 2026-10-05 feat(library): search bar, sort control and timeline rail
+- 2026-10-05 feat(console): changelog dialog, update check and panel polish
+- 2026-10-05 feat(ui): viewfinder buttons
+- 2026-10-05 feat(ui): borderless topbar nav with a sliding active line
+- 2026-10-05 feat(ui): keyboard focus as the app's fading accent line
+- 2026-10-05 feat(develop): before/after views on the presenter, base photo before
+- 2026-10-05 fix(develop): open a photo without activating a variant it does not list
+- 2026-10-05 chore(ui): mock the previews retry export in the recent-ops test
+- 2026-10-05 fix(render): stop compounding highlight headroom on the cached NR camera RGB
+- 2026-10-05 fix(ml): keep each model's optimized graph and cache CoreML's compiled model
+- 2026-10-05 test(render): time a tonal lever's whole-frame cost in the 1:1 clarity measurement
+- 2026-10-05 perf(render): reuse the mask candidate and read a lone mask's base in place
+- 2026-10-05 perf(render): stage the colour equalizer's blurs in workgroup tiles
+- 2026-10-05 perf(render): develop frame-wide point color on the 1:1 region
+- 2026-10-05 perf(render): develop the halo-gated clarity on the 1:1 region
+- 2026-10-05 fix(render): smooth the film-look tone curves that banded smooth gradients
+- 2026-10-05 feat(develop): start new edits on the halo-gated clarity
+- 2026-10-05 feat(render): run the halo-gated clarity on the GPU
+- 2026-10-05 feat(render): contrast & texture with a halo gate as a hidden clarity mode
+- 2026-10-04 test(app): run the real mask and scheduling proofs on any box
+- 2026-10-04 chore(diag): measure the export bench on Windows and try mimalloc
+- 2026-10-04 fix(export): keep batch exports on the GPU instead of the CPU fallback
+- 2026-10-04 fix(ui): draw the lens blur focus band like a develop slider
+- 2026-10-04 fix(ml): admit measured model peaks on CPU and GPU
+- 2026-10-04 fix(resources): wait or progress instead of failing admission
+- 2026-10-04 fix(masks): keep the editor usable when a selection cannot resolve
+- 2026-10-04 fix(app): dither the editor's webview frames and library previews
+- 2026-10-04 fix(render): dither 8-bit exports like the viewer
+- 2026-10-04 feat(render): contrast & texture as a hidden clarity mode
+- 2026-10-04 feat(import): Lightroom preset folders and standalone .cube looks
+- 2026-10-04 feat(masks): persist owned selections and add local face parts
+- 2026-10-04 fix(ml): defer WebGPU probing until a real session exists
+- 2026-10-03 fix(masks): preserve export rasters and bound native model loads
+- 2026-10-03 fix(resources): share adaptive admission across render and ML
+- 2026-10-03 feat(ui): focus by click, focus view and aperture for lens blur
+- 2026-10-03 fix(app): measure depth again when lens corrections change
+- 2026-10-03 feat(render): lens blur at frame scale with bladed apertures
+- 2026-10-03 docs(readme): use the redlnx.dev brand, screenshots and manifesto
+- 2026-10-03 docs(readme): describe RedLnx as it is at 1.0 RC
+- 2026-10-03 fix(render): one neutral axis in every measured Fuji film look
+- 2026-10-03 fix(fileops): expose resumable cleanup failures and verify Linux volumes
+- 2026-10-03 fix(fileops): make cross-volume moves reclaim sources safely
+- 2026-10-03 chore(tools): map the vibrance oracle's JSON golden to the render gate
+- 2026-10-03 test(render): rebake the masked canary goldens for Lightroom's WB scale
+- 2026-10-03 fix(xmp): As Shot stays As Shot; Custom always names its tint
+- 2026-10-03 fix(wb): read Temperature/Tint the way Lightroom does
+- 2026-10-03 feat(render): read Lightroom Point Colors as RedLnx samples with selection bars
+- 2026-10-03 docs: reword two provenance comments
+- 2026-10-03 fix(masks): give the mask sliders short labels and real colour tracks
+- 2026-10-03 feat(render): apply Point Color to the whole frame after Color Grading
+- 2026-10-03 fix(ui): offer only display-referred export for an open JPEG
+- 2026-10-02 feat(ui): edit tonal zones on a chroma-by-tone graph
+- 2026-10-02 feat(masks): show what Point Color selects and what Skin Tone decides
+- 2026-10-02 feat(library): develop JPEG, PNG and TIFF from the library
+- 2026-10-02 fix(develop): keep a JPEG beside its RAW off the RAW's XMP
+- 2026-10-02 feat(render): lower the dehaze transmission floor to the fitted depth
+- 2026-10-02 fix(render): take the dehaze frame peak on every pixel
+- 2026-10-02 test(render): declare the tail-sharpen chain p99 for active dehaze
+- 2026-10-02 test(app): size the economic region fixture for the dehaze support
+- 2026-10-02 fix(render): keep positive dehaze inside the haze model
+- 2026-10-02 fix(ui): paste settings opens as a dialog from the photo menu
+- 2026-10-01 feat(ui): folder and collection cards are their photo
+- 2026-10-01 feat(ui): folder and collection cards that respond
+- 2026-10-01 feat(ui): folder and collection cards with a readable title
+- 2026-10-01 feat(ui): a calmer library search
+- 2026-10-01 feat(ui): a quieter filter drawer that pushes or covers by screen
+- 2026-10-01 fix(ui): dropdowns without option groups open again
+- 2026-10-01 feat(ui): the smart filter becomes a live drawer on the right
+- 2026-10-01 feat(ui): the library dock acts on a selection, and Import says so
+- 2026-10-01 feat(ui): a collection header with a hierarchy
+- 2026-10-01 fix(ui): the filmstrip tab drops its grey outline
+- 2026-10-01 feat(ui): chromatic aberration moves to Edit, after Detail
+- 2026-10-01 feat(ui): two even rows of crop ratios and a frame tools row
+- 2026-10-01 feat(ui): a calmer Geometry panel built around the work
+- 2026-10-01 fix(ui): virtual copies take no filmstrip number of their own
+- 2026-10-01 fix(ui): open copy stacks wrap in the docked filmstrip
+- 2026-10-01 fix(ui): the docked filmstrip bar keeps one tool per row
+- 2026-10-01 feat(ui): a filmstrip bar that says what each group does
+- 2026-10-01 fix(develop): a virtual copy opens on its own settings
+- 2026-10-01 fix(ui): plain-language errors and steady focus in the filmstrip
+- 2026-10-01 fix(develop): a retired paste control no longer breaks the clipboard
+- 2026-10-01 fix(library): Lightroom-imported develops publish their previews too
+- 2026-10-01 fix(develop): a save flushed by navigation still publishes on leave
+- 2026-10-01 fix(library): previews follow a size change and failures can retry
+- 2026-10-01 perf(library): keep develop previews off the hot paths
+- 2026-10-01 fix(library): republish edits made before the develop previews existed
+- 2026-10-01 feat(library): a preview rebuild keeps the developed renditions
+- 2026-10-01 perf(develop): publish library previews when the photo is left
+- 2026-10-01 fix(develop): publish library previews without waiting on timers
+- 2026-10-01 feat(library): large tiles trade thumbnails for the viewer tier
+- 2026-10-01 feat(ui): styles modal compares films against the current edit
+- 2026-10-01 feat(library): edited photos show their develop in the library
+- 2026-10-01 perf(develop): film samples rerun only the display tail
+- 2026-10-01 perf(develop): sharper film look cards at 320px
+- 2026-10-01 fix(develop): persist film looks per photo
+- 2026-10-01 fix(ui): steady styles modal and a working apply after reset
+- 2026-10-01 feat(ui): calmer Effects and Calibration panels
+- 2026-10-01 feat(ui): make the grading luminance arc explain itself
+- 2026-10-01 feat(ui): engine-calibrated OKLCH color grading wheel
+- 2026-10-01 fix(ui): right-align the whole All profiles footer
+- 2026-10-01 feat(ui): quieter selects, clearer rail controls, self-hiding island
+- 2026-10-01 feat(ui): develop actions section and a floating preview island
+- 2026-10-01 feat(ui): gliding develop tabs, auto WB wand and panel tidy-up
+- 2026-10-01 feat(ui): customizable develop sidebars and panel polish
+
+## 2026-09
+
+- 2026-09-30 fix(ui): let develop sidebar sections shrink with the rail
+- 2026-09-30 feat(ui): make System status compact and calm
+- 2026-09-30 feat(ui): sharpen the launcher's retro boot screen
+- 2026-09-30 feat(render): apply display curves in a shared ProPhoto domain
+- 2026-09-30 feat(ui): copy the photo path and reveal the photo in its library scope
+- 2026-09-30 feat(catalog): reset a Lightroom source's develops to its .lrcat
+- 2026-09-30 fix(catalog): plan a Lightroom sync without holding every develop
+- 2026-09-30 test: drop the calibration tests and trim the curve-stack golden
+- 2026-09-30 feat(render): build Landscape and Portrait on the retuned Standard
+- 2026-09-30 fix(app): stop naming one profile twice in the camera profile menu
+- 2026-09-30 feat(render): render the Fuji film simulations from the camera's own output
+- 2026-09-29 chore(tools): measure Standard's curve from the cameras' own JPEGs
+- 2026-09-29 fix(render): open Standard's shadows and soften its shoulder
+- 2026-09-29 feat(core): calibrate each body with RawTherapee's camera profiles
+- 2026-09-29 fix(xmp): bring Lightroom's grain onto RedLnx's scale
+- 2026-09-29 fix(build): read CARGO_MANIFEST_DIR at runtime in build scripts
+- 2026-09-29 fix(develop): retire colour contrast and the zone chroma levers
+- 2026-09-29 fix(render): keep highlights above white through a DCP HueSatMap
+- 2026-09-29 fix(ui): drop the Contrast sub-sliders and shorten the chroma contrast hint
+- 2026-09-29 fix(render): scale detail kicks along chromaticity and measure detail perceptually
+- 2026-09-28 feat(render): remove Color NR's chroma blotches with an edge-avoiding stage
+- 2026-09-28 fix(render): fit HSL Luminance to Lightroom's chroma and lightness response
+- 2026-09-28 fix(xmp): read and write crop and masks in Lightroom's sensor frame
+- 2026-09-28 fix(xmp): read pre-11 Lightroom gradients and brushes from sidecars
+- 2026-09-28 fix(catalog): find photos by any part of the file name
+- 2026-09-28 test(render): anchor the radial_known CA oracle at two f32 ulps
+- 2026-09-28 fix(lightroom): carry the Lightroom B&W mix into the HSL luminance
+- 2026-09-28 feat(catalog): import Lightroom smart collections as RedLnx smart collections
+- 2026-09-28 fix(catalog): resolve Lightroom colour labels in every language
+- 2026-09-28 fix(catalog): place Lightroom geometry and spots where Lightroom drew them
+- 2026-09-28 fix(lightroom): import pre-11 corrections, brushes and disabled panels
+- 2026-09-28 fix(render): make HSL Luminance a bounded lightness shift
+- 2026-09-28 fix(render): bound HSL gains on saturated and out-of-gamut colors
+- 2026-09-28 feat(cull): abstain on what the evidence cannot read and group series by SigLIP
+- 2026-09-28 fix(cull): trust closed eyes only on frontal heads and tidy the smart cull view
+- 2026-09-27 feat(library): smart cull inside folders and collections
+- 2026-09-27 feat(cull): judge frames inside their series instead of on absolute scores
+- 2026-09-27 test(render): allow bounded HSL reference rounding drift
+- 2026-09-27 test(render): make geometry fixture vignette explicit
+- 2026-09-27 fix(render): preserve Bayer CA subpixel sampling precision
+- 2026-09-27 fix(render): stabilize Bayer CA interpolation on flat fields
+- 2026-09-27 fix(diag): retain the CA estimate buffer for tracing
+- 2026-09-27 chore(diag): isolate Bayer CA parity operands
+- 2026-09-27 revert(core): retain DNG decoding until enhanced JPEG XL is supported
+- 2026-09-27 fix(core): reject fallback from the selected enhanced DNG image
+- 2026-09-27 fix(core): select enhanced RGB data in Lightroom DNG files
+- 2026-09-27 fix(render): preserve tiny highlights and start vignette neutral
+- 2026-09-27 refactor(ui): remove the standalone Cull Assist page
+- 2026-09-27 fix(wb): keep synthetic scalar fixtures explicit
+- 2026-09-27 style(core): align WB imports with workspace edition
+- 2026-09-27 fix(wb): preserve unclipped linear chromaticity in CCT estimates
+- 2026-09-27 fix(catalog): recover from unsupported optional vector settings
+- 2026-09-27 chore(presenter): remove redundant route fact defaults
+- 2026-09-27 fix(develop): peek at the before on a held shortcut and label the photo
+- 2026-09-27 fix(develop): keep the before view on the state the photo opened with
+- 2026-09-27 feat(develop): show before/after on the native presenter
+- 2026-09-27 chore(export): remove superseded encoding wrapper
+- 2026-09-27 chore(engine): satisfy white balance test lint
+- 2026-09-27 fix(core): resolve white balance gate diagnostics
+- 2026-09-27 fix(ui): simplify plugin controls and hide unavailable tools
+- 2026-09-27 fix(ui): resolve plugin IPC imports in generated bundles
+- 2026-09-27 feat(pipeline): add enhancer plugins and native white balance anchors
+- 2026-09-27 feat(cull): set real pick flags, show measured face and eye state, log burst choices
+- 2026-09-27 feat(cull): measure eye state per face with open-closed-eye-0001
+- 2026-09-27 feat(cull): decide on one persisted evidence record and true bursts
+- 2026-09-27 feat(retouch): correct red eyes manually and by local eye detection
+- 2026-09-27 feat(liberation): integrate approved local-first page redesign
+- 2026-09-26 fix(ui): validate complete localized slider numbers
+- 2026-09-26 test(render): make abort-position counter fixture deterministic
+- 2026-09-26 feat(import): persist preflight ratings and colors through canonical XMP
+- 2026-09-26 test(render): compare phone ICC after linear resize
+- 2026-09-26 fix(core): normalize preview pixels at WebP cache boundary
+- 2026-09-26 fix(engine): use rendered CA defaults for mode-first fallback
+- 2026-09-26 fix(render): preserve neutral rendered color at gamut boundaries
+- 2026-09-26 fix(render): keep sensor chroma repair off rendered sources
+- 2026-09-26 chore(app): simplify keyword paths and preserve test permissions
+- 2026-09-26 chore(render): return nonraw transform match directly
+- 2026-09-26 fix(xmp): resolve namespace reader borrows and gate lints
+- 2026-09-26 feat(render): develop rendered photos through the shared pipeline
+- 2026-09-26 feat(core): extract declared Canon CR3 JPEG previews
+- 2026-09-26 feat(catalog): author canonical XMP keywords from viewer
+- 2026-09-26 fix(core): read bounded Nikon MakerNote previews
+- 2026-09-26 fix(core): extract declared Canon CR2 JPEG previews
+- 2026-09-26 fix(core): retain small declared root JPEG previews
+- 2026-09-26 fix(core): accept vendor byte orders for declared previews
+- 2026-09-26 fix(nr): requeue the latest disarmed collateral request
+- 2026-09-26 merge(core): integrate native EXIF with incoming runtime work
+- 2026-09-26 test(core): reject unknown EXIF oracle contexts explicitly
+- 2026-09-26 chore(core): remove unit binding in HEIF detection
+- 2026-09-26 fix(nr): bound collateral memory and drain work before exit
+- 2026-09-26 refactor(core): use native EXIF reader in production
+- 2026-09-26 perf(render): reuse capture sharpening convolution scratch
+- 2026-09-26 fix(cache): enforce checkpoint provenance and device validity
+- 2026-09-26 fix(gate): resolve clippy before formatting and tests
+- 2026-09-26 feat(export): write EXIF sub-IFDs into TIFF and gate identity metadata behind a privacy opt-in
+- 2026-09-26 fix(mask): keep explicit GPU selection off CPU and publish the auto plan providers
+- 2026-09-26 feat(paths): redirect every RedLnx store under REDLNX_DATA_ROOT
+- 2026-09-26 fix(ml): isolate ONNX numeric locale on Linux
+- 2026-09-26 fix(wb): keep the loupe live through zoom and tighten the neutral verdict
+- 2026-09-26 fix(export): write upright orientation and the capture date in exported EXIF
+- 2026-09-26 fix(lens): reconcile the Fuji camera preview with the developed geometry
+- 2026-09-26 feat(wb): ring the loupe in the red-to-white gradient and show a neutral verdict
+- 2026-09-26 fix(wb): make the picker loupe a plain magnifier with RGB values
+- 2026-09-26 fix(wb): sample the picked patch through lens corrections and applied Upright
+- 2026-09-26 fix(lens): paint the Sony camera preview once the develop open boots the library
+- 2026-09-25 fix(lens): defer Sony in-camera-corrected preview unless develop matches it
+- 2026-09-25 test(lens): probe auto-scale field of view off the gradient's zero corner
+- 2026-09-25 fix(lens): defer Sony camera preview when imported lens state is unknown
+- 2026-09-25 fix(lens): align first Sony camera preview with embedded geometry
+- 2026-09-25 feat(lens): apply embedded RAW corrections through preview render and export
+- 2026-09-25 feat(exif): bound MakerNote reads and keep GPS out of private catalog
+- 2026-09-25 style(mask): collapse provider capability guard for clippy
+- 2026-09-25 style(diag): align smoke imports with cargo fmt
+- 2026-09-25 fix(diag): reject unsupported Auto tier in standalone mask smoke
+- 2026-09-25 style(gate): format scoped prerelease candidate files
+- 2026-09-25 test(catalog): match similar embedding fixture to schema dimension
+- 2026-09-25 feat(batch): integrate completed local delivery lanes
+- 2026-09-25 fix(gate): bind parked residual manifest to candidate evidence
+- 2026-09-25 fix(wb): preserve flat picker command under local Clippy exception
+- 2026-09-25 fix(wb): align bounded GPU picker ROI with displayed refinement
+- 2026-09-25 test(wb): audit varied real RAW fallback branches
+- 2026-09-25 fix(wb): resolve picker vanilla imports from dist bundle
+- 2026-09-24 feat(wb): add bounded preview loupe and source picking
+- 2026-09-24 feat(wb): add progressive Auto Pro fallback and GPU audit
+- 2026-09-24 fix(gate): require diff verification before pilot publication
+- 2026-09-24 feat(tools): add single technical batch gate
+- 2026-09-24 feat(develop): add white balance and subtle radial accents
+- 2026-09-24 fix(develop): unify constrained geometry and add radial adjustments
+- 2026-09-24 fix(develop): complete gesture lifecycles and cancel stale CPU HSL
+- 2026-09-24 fix(scopes): hold readouts through gestures and avoid flicker
+- 2026-09-24 perf(preview): keep large viewport regions resident on the GPU
+- 2026-09-24 perf(preview): defer native sharpening capture to silent warm
+- 2026-09-23 feat(app): develop large viewports as the whole frame
+- 2026-09-23 fix(render): take the guided upsample's block origin in integers
+- 2026-09-23 feat(app): add a portable test kit for fresh Linux and macOS machines
+- 2026-09-23 fix(render): keep the regional CA gathers on canvas coordinates
+- 2026-09-23 perf(render): reduce the dehaze ambient on the device
+- 2026-09-23 feat(app): develop masked regions with the session's mask rasters
+- 2026-09-23 feat(render): develop regions through retouch, masks and lens blur
+- 2026-09-23 fix(render): constrain HSL hue to adjacent colors
+- 2026-09-23 feat(app): map regional requests onto the canvas the geometry leaves
+- 2026-09-23 feat(render): develop regions across orientation, crop, straighten and perspective
+- 2026-09-23 refactor(render): let the bilinear window and transform resamples place a region
+- 2026-09-23 feat(app): develop regions from the base and warm the canvas checkpoints after
+- 2026-09-23 feat(render): develop regions from the preview base through every cut
+- 2026-09-23 test(app): build the economic-region fixtures with struct initializers
+- 2026-09-23 feat(app): develop a viewport region from the economic checkpoint
+- 2026-09-23 feat(render): develop regions of the spatial cut from the economic checkpoint
+- 2026-09-23 feat(render): derive the regional support of the contrast equalizer
+- 2026-09-23 feat(render): derive regional supports for HSL, late capture and output sharpening
+- 2026-09-23 feat(render): develop soften, bloom and halation regions with a derived support
+- 2026-09-23 feat(render): develop vignette and grain regions at their canvas coordinates
+- 2026-09-23 perf(render): keep the native sharpening capture and its materials on the device
+- 2026-09-23 fix(engine): mark the edit on screen before its frame leaves the actor
+- 2026-09-23 perf(render): keep the raw corrections on the device when NR is refused on raw CA
+- 2026-09-23 feat(app): name what a refine covers in the footer, without flicker
+- 2026-09-23 fix(render): average the covered area when a preview or export is reduced
+- 2026-09-23 fix(app): let the neighbour prefetch yield to the open photo's renders
+- 2026-09-23 perf(render): count the tone-log anchor histogram on the device
+- 2026-09-23 perf(render): keep the Tonescale checkpoint on the device, host copy on demand
+- 2026-09-23 perf(app): stop needless frontend relinks, measure diag on release-fast
+- 2026-09-23 fix(render): keep an engaged HSL out of the zero-support regional middle tail
+- 2026-09-23 feat(render): keep preview checkpoints on the device between cuts
+- 2026-09-23 fix(render): make the dehaze ambient light reduction deterministic
+- 2026-09-23 docs(render): record X-Trans preview threshold measurement
+- 2026-09-23 feat(render): develop a sharpened middle tail on the viewport region with its halo
+- 2026-09-22 perf(render): reuse the upload staging buffer instead of creating each frame mapped
+- 2026-09-22 fix(app): draw a region refinement only while the view outgrows its base
+- 2026-09-22 fix(app): refine the edit on screen for a viewport ask instead of republishing it
+- 2026-09-22 perf(render): keep the region analysis on the device and cut the region there
+- 2026-09-22 fix(app): compose a native region over the lower-tier base of the same revision
+- 2026-09-22 fix(render): key the region analysis on its own inputs and resolve it on the device
+- 2026-09-22 perf(render): reuse the canvas region analysis across pans and qualify the cut
+- 2026-09-22 feat(render): cut the pointwise-only middle tail on the viewport region
+- 2026-09-22 test(app): prove the session region is the crop of the whole-frame route
+- 2026-09-22 feat(app): ask the viewport region in the render session and compose it in the presenter
+- 2026-09-22 feat(render): execute a viewport region on the device with full-canvas analysis
+- 2026-09-22 feat(develop): say which colour tables are grading the photo
+- 2026-09-22 feat(render): develop a viewport region with full-canvas tail analysis
+- 2026-09-22 feat(render): refuse a buffer region that the canvas cannot cover
+- 2026-09-22 chore(lint): dereference the Copy transform settings in the flat-crop test
+- 2026-09-22 test(render): sample the flat crop through the productive row, not by helper
+- 2026-09-22 chore(test): keep the clarity cancellation case on the cut's own planner
+- 2026-09-22 test(render): measure where the gamut compression sits relative to the export boundary
+- 2026-09-22 chore(fmt): keep the catalog test files rustfmt-clean
+- 2026-09-22 feat(render): carry the authoritative frame context through the full-frame chain
+- 2026-09-22 chore(lint): factor the over-complex types and array literal clippy flags
+- 2026-09-22 perf(jobs): coalesce Status refreshes onto a single in-flight request
+- 2026-09-22 feat(similar): add the N7 Elsewhere mode (similar photos from other collections)
+- 2026-09-22 feat(engine): add the deterministic relevance-vs-redundancy policy core (N7)
+- 2026-09-22 perf(app): cache the query text embedding across scrolls and index rebuilds
+- 2026-09-22 perf(catalog): apply one GPU embedding batch as a single bounded transaction
+- 2026-09-22 fix(catalog): require a valid HNSW index, not just its name, for Similar ready
+- 2026-09-22 refactor(dedup): share the monotone Hermite and retire dead findings
+- 2026-09-22 feat(render): measure device memory and size gpu admission by adapter class
+- 2026-09-22 fix(profiles): align the DCP reader and Standard profile routing
+- 2026-09-21 refactor(render): remove the retired highlight channel rolloff control
+- 2026-09-21 perf(render): keep the channel-rolloff display tail on the device
+- 2026-09-21 fix(app): keep the shortcut registry out of reactive effects
+- 2026-09-21 fix(app): stop develop prefetch when its session ends
+- 2026-09-21 fix(render): stage the preview raw corrections on the cfa device span
+- 2026-09-21 perf(render): composite the negative dehaze veil on the device
+- 2026-09-21 perf(app): stop the edit path paying for notifies that cannot render
+- 2026-09-21 feat(render): editable tonal zones with per-zone chroma on a shared EV guide
+- 2026-09-21 feat(app): feed models the neutral display-referred input they were qualified on
+- 2026-09-21 fix(render): carry highlight headroom through DNG List3 opcodes
+- 2026-09-21 feat(app): resolve display colour management per monitor and report its real state
+- 2026-09-21 feat(render): interpret embedded ICC profiles on the non-raw ingest
+- 2026-09-21 Merge pull request #4 from dagnele89/docs/architecture-n4-interactive-scheduling
+- 2026-09-21 fix(app): close N4 QC findings on handoff credit, provider attribution and quota admission
+- 2026-09-21 feat(app): attribute the GPU permit to the provider that runs and expose the handoff state
+- 2026-09-21 feat(app): report a pause requested during the non-cancellable finalize
+- 2026-09-21 feat(app): bound prepared payloads and re-quota at the consumed unit
+- 2026-09-21 feat(app): hand the GPU to interactive requests between background units
+- 2026-09-21 fix(render): orient the native extent into the transform frame
+- 2026-09-21 fix(render): correct checkpoint dependency identity
+- 2026-09-21 Merge pull request #2 from dagnele89/docs/architecture-n2-render-context
+- 2026-09-21 fix(render): close the N2 QC follow-up on geometry, transport and preview
+- 2026-09-21 test(render): pin that a covered display-seam row is never re-applied
+- 2026-09-21 refactor(render): resolve clarity and dehaze once for both backends
+- 2026-09-21 refactor(render): resolve vignette terms once for both backends
+- 2026-09-21 refactor(render): resolve white balance once for both backends
+- 2026-09-20 refactor(render): resolve manual geometry once and share it with selections
+- 2026-09-20 Merge pull request #1 from dagnele89/docs/architecture-n1-canonical-writes
+- 2026-09-20 fix(common): serialize canonical writes and report publication outcomes
+- 2026-09-20 docs(color): specify end-to-end color domain and output contract
+- 2026-09-20 docs(architecture): index eight draft specifications and dispatch dependencies
+- 2026-09-20 docs(architecture): specify cooperative interactive job scheduling
+- 2026-09-20 docs(architecture): specify render context and resolved plan
+- 2026-09-20 docs(architecture): specify canonical write concurrency contract
+- 2026-09-20 fix(app): use native as-shot profile when matching DCP is absent
+- 2026-09-20 fix(ui): restore develop actions and collection navigation
+- 2026-09-20 fix(app): preserve valid import defaults and camera profiles
+- 2026-09-18 fix(render): clear the clippy gate on the mask stack surface
+- 2026-09-18 fix(render): close the mask stack build and its selection carrier type
+- 2026-09-18 feat(render): complete the mask stack with local curves at the display seam
+- 2026-09-17 fix(render): port darktable color equalizer to CPU and GPU
+- 2026-09-17 fix(render): make HSL desaturation reach neutral endpoints
+- 2026-09-17 perf(preview): retain GPU buffers across checkpoint cuts
+- 2026-09-17 fix(preview): match crop backdrop and accelerate reference X-Trans
+- 2026-09-17 fix(preview): reuse resident checkpoint for first display frame
+- 2026-09-17 fix(library): suspend hidden browser work outside catalog
+- 2026-09-17 fix(ui): isolate module mocks so the Bun suite passes as a whole
+- 2026-09-17 test(ui): drop stale UI tests and widen bayer CA parity bounds
+- 2026-09-17 fix(render): activate luma smoothness and audit high-ISO NR
+- 2026-09-17 fix(retouch): reduce upload latency and clarify source interactions
+- 2026-09-17 feat(retouch): add resident GPU heal and clone with shared brush tools
+- 2026-09-17 perf(library): remove selection and layout work from pointer dragging
+- 2026-09-17 fix(library): repair import selection, collections and viewer grading
+- 2026-09-17 fix(ml): satisfy strict lint for idle cache eviction
+- 2026-09-17 fix(masks): share skin admission and expose unsupported adjustments
+- 2026-09-17 fix(ml): retain inference budgets across recovery and workers
+- 2026-09-17 test(render): refresh stale parametric curve stack golden
+- 2026-09-17 chore(lint): resolve existing strict clippy findings
+- 2026-09-17 refactor(render): consolidate tonal coefficients and retire inert toggle
+- 2026-09-17 refactor(profiling): split training ladders into phases
+- 2026-09-16 perf(render): widen Oklab lanes and reuse blur buffers
+- 2026-09-16 fix(render): align harness metrics with measured axes
+- 2026-09-16 chore(ui): add Bun test recipe
+- 2026-09-15 fix(profiles): use Standard defaults and complete native and DCP routing
+- 2026-09-15 fix(lenses): resolve sensor calibrations and simplify geometry controls
+- 2026-09-15 fix(library): clarify scoped browsing and preserve viewer zoom
+- 2026-09-15 refactor(library): share scoped timeline browser and retain view state
+- 2026-09-15 feat(develop): add toned monochrome and refine virtual copies
+- 2026-09-15 fix(develop): expose black and white treatment and rebalance curve layout
+- 2026-09-15 feat(workbench): refine editing UI and add reusable settings clipboard
+- 2026-09-15 feat(brand): adopt lynx symbol and mirrored-D wordmark
+- 2026-09-14 feat(wb): add GPU Auto and Auto Pro to manual edit
+- 2026-09-14 feat(render): integrate AA100 demosaic sharpening and stabilize GPU CA
+- 2026-09-14 fix(render): neutralize provisional highlights in white-balanced space
+- 2026-09-14 chore(test): retire stale preview matrix goldens
+- 2026-09-14 chore(test): isolate native material parity from tier admission
+- 2026-09-14 feat(render): keep Bayer CA and hotpixels in resident CFA stage
+- 2026-09-14 perf(render): reuse scratch across local mask operators
+- 2026-09-14 fix(app): box cold preview base work after Arc conversion
+- 2026-09-14 perf(app): share preview bases and reuse resident edit checkpoints
+- 2026-09-14 fix(render): stop serving native detail material to reduced previews
+- 2026-09-14 fix(render): neutralize clipped highlights on the preview bridge
+- 2026-09-13 fix(library): prepare browser modes before first switch
+- 2026-09-13 fix(ui): restore reliable photo navigation shortcuts
+- 2026-09-13 fix(library): speed up catalog mode switches
+- 2026-09-12 test(render): isolate defringe parity from upstream chain drift
+- 2026-09-12 test(render): refresh defringe preview goldens and lock brush scale
+- 2026-09-12 fix(render): detect defringe edges in Lab and preserve boundary selection
+- 2026-09-11 Stabilize depth blur sampling and aperture edges across CPU and GPU
+- 2026-09-11 Add cached native-aspect depth masks and resident lens blur with focal range UI
+- 2026-09-10 feat(library): list recent destructive operations with a durable undo
+- 2026-09-10 feat(library): recover missing files by folder and volume
+- 2026-09-10 fix(ui): fall back to enabled shortcut handlers and layer toasts over modals
+- 2026-09-10 fix(runtime): retain worker quotas and recover model load panics
+- 2026-09-10 fix(ui): align native crop geometry and unclipped controls
+- 2026-09-10 fix(render): align GPU skin deadband reference
+- 2026-09-10 fix(render): make skin tone correction conservative
+- 2026-09-10 fix(render): parallelize mask reductions
+- 2026-09-09 fix(catalog): make library lifecycle cancellation-safe
+- 2026-09-09 fix(catalog): protect persistent startup and contain opening failures
+- 2026-09-09 fix(masks): unify range controls and enable canvas geometry dragging
+- 2026-09-09 fix(masks): persist deletions and composite ordered image layers
+- 2026-09-08 fix(masks): integrate brush shortcuts and recover panel mount errors
+- 2026-09-08 fix(ui): clarify mask hierarchy and empty-state creation
+- 2026-09-08 fix(masks): clarify selection editing and mask stack hierarchy
+- 2026-09-08 feat(masks): author nested mask combinations in the editor
+- 2026-09-08 chore: trim the QC findings from this branch's own diff
+- 2026-09-08 fix(ui): write one control gesture as one store change
+- 2026-09-08 fix(ui): hit-test the luminance ring where the ring is actually drawn
+- 2026-09-07 fix(render): compare the base cache on the pass the sensor admits
+- 2026-09-07 fix(color): anchor chroma contrast at the achromatic end, not mid-distribution
+- 2026-09-07 fix(ui): declare the wheel and curve drags, and commit a wheel move once
+- 2026-09-07 fix(ui): let a history gesture cover nested fields, not just top-level ones
+- 2026-09-07 test(render): gate both signs of every tone lever, and the shader constants
+- 2026-09-07 refactor(render): let every GPU port read the CPU operator's constants
+- 2026-09-07 feat(color): add chroma contrast, a pivot-slope on the CAM M axis
+- 2026-09-07 feat(color): open the chroma coupling's ceiling, keep the measured cut
+- 2026-09-07 feat(color): give the chroma coupling its own zone shape and arrival curve
+- 2026-09-07 fix(render): restore chromatic aberration correction
+- 2026-09-07 fix(color): calibrate the contrast-chroma coupling on paired pixels
+- 2026-09-07 ci(release): give dispatch builds a link profile of their own
+- 2026-09-07 ci(release): install a prebuilt tauri-cli and stop building the app twice
+- 2026-09-06 test(render): use measured parity fallback floors
+- 2026-09-06 fix(app): let autosave precede variant deletion
+- 2026-09-06 fix(app): preserve grading and filmstrip row updates
+- 2026-09-06 fix(app): a copy draws the photo's thumbnail, and deleting one stops at the row
+- 2026-09-06 feat(app): grade, spray, select and export a photo variant on its own
+- 2026-09-06 feat(app): make a photo variant a row everywhere the library lists photos
+- 2026-09-06 perf(render): parallelise the haze probe marking, and guard the shape that broke it
+- 2026-09-06 fix(render): stop the mask skin statistics from killing the GPU device
+- 2026-09-06 fix(render): name the buffer in the initialized-map failure
+- 2026-09-06 fix(render): do not hold the mask tone memo lock across its bake
+- 2026-09-06 perf(render): collapse the duplicated anchor rows of the mask tone table
+- 2026-09-06 fix(render): skip provably zero-weight masks and give brush orientation one source
+- 2026-09-06 perf(render): memoise the mask tone gain bake instead of rebuilding it per frame
+- 2026-09-06 feat(app): draw the essentials strip as halftone instrument plates
+- 2026-09-06 Revert "refactor(app): drop the volume-availability command with its chip"
+- 2026-09-06 refactor(app): drop the volume-availability command with its chip
+- 2026-09-06 refactor(app): drop the offline-volume chip from the footer
+- 2026-09-06 feat(app): give local mask sliders the global track treatment
+- 2026-09-05 style(app): give the tray bar vertical padding
+- 2026-09-05 revert(app): drop the adaptive cell ratio and the motion pass
+- 2026-09-05 feat(app): size the filmstrip cell to the shoot, share the resize handle
+- 2026-09-05 feat(app): give the filmstrip cell back to the photo
+- 2026-09-05 fix(app): stop the navigator frame growing to the photo
+- 2026-09-05 fix(app): contain the navigator photo instead of hoping the viewBox does
+- 2026-09-05 fix(app): hold the navigator frame at one height
+- 2026-09-05 fix(app): zoom to the rectangle the navigator was actually given
+- 2026-09-05 fix(app): publish the oriented frame to the preview presenter
+- 2026-09-05 feat(render): keep masks resident on GPU
+- 2026-09-05 fix(app): size the navigator from the oriented frame
+- 2026-09-05 feat(app): put photo variants on the photo
+- 2026-09-05 fix(app): restore the dock quick bar, rework the navigator head
+- 2026-09-05 fix(app): paste onto the open photo, quieter cells, usable side dock
+- 2026-09-05 feat(app): give the develop tray uniform cells and a legible bar
+- 2026-09-05 feat(app): rebuild the develop photo tray around the filmstrip
+- 2026-09-05 fix(app): stop the develop tray resetting on every photo
+- 2026-09-05 feat(app): fill the develop tray for a photo opened from the console
+- 2026-09-05 feat(app): tell develop where the photo lives, and resume it with D
+- 2026-09-05 refactor(app): move the develop status readouts to the footer
+- 2026-09-05 feat(app): one timeline for the whole history, git-style
+- 2026-09-05 fix(app): delete a history step instead of appending its inverse
+- 2026-09-05 feat(app): translate history labels and keep the field visible
+- 2026-09-05 fix(app): stop an autosave from listing the same edit twice
+- 2026-09-05 fix(app): stop the history from repeating itself
+- 2026-09-05 feat(app): one history list, and a revert that does not move the row
+- 2026-09-05 feat(app): undo a single history step without walking back
+- 2026-09-05 style(app): take the save time out of the history rows
+- 2026-09-05 feat(app): read the history as before and after per parameter
+- 2026-09-05 feat(app): show the develop history the catalog already keeps
+- 2026-09-05 feat(app): make develop history a list you can read
+- 2026-09-05 style(app): quiet the develop chrome and make collapse-all readable
+- 2026-09-05 perf(app): widen the filmstrip window to sixty
+- 2026-09-05 fix(app): let the filmstrip walk past its window
+- 2026-09-05 fix(app): keep load more reachable after the first page
+- 2026-09-05 style(app): size the pile up a notch
+- 2026-09-05 style(app): read the pile as paper, not as a smudge
+- 2026-09-05 style(app): spread the pile wider and let it reach twenty
+- 2026-09-05 style(app): scatter the polaroid pile
+- 2026-09-05 style(app): hold the counter still and let the pile be seen
+- 2026-09-05 style(app): let the polaroid pile actually look like a pile
+- 2026-09-05 feat(app): stack the filmstrip polaroids as you move through the set
+- 2026-09-05 style(app): keep the filmstrip polaroid monochrome
+- 2026-09-05 style(app): mark the filmstrip counter with a polaroid
+- 2026-09-05 style(app): quiet the viewer rules
+- 2026-09-05 fix(app): letterbox the viewer stage in the panel tone
+- 2026-09-05 feat(app): share the develop resize handle with the filmstrip
+- 2026-09-05 fix(preview): bound zoom refinement to viewport resolution tiers
+- 2026-09-05 feat(diagnostics): log Linux memory and GPU allocation pressure
+- 2026-09-05 fix(app): stop the gear from landing on the search field
+- 2026-09-04 feat(app): give sidebar folders the same menu as collections
+- 2026-09-04 feat(app): cull, resize and navigate from the photo viewer
+- 2026-09-04 fix(app): stop a fresh profile from rendering the sidebar at zero
+- 2026-09-04 feat(app): give the volume meter a readable gauge
+- 2026-09-04 fix(app): restore the preflight epoch and cancel token
+- 2026-09-04 feat(app): keep the import selection across close and folder switches
+- 2026-09-04 feat(app): collapse import day groups and fix the viewer escape
+- 2026-09-04 feat(app): cull from the import viewer and select a whole day
+- 2026-09-04 fix(app): let import thumbnails fill their justified box
+- 2026-09-04 feat(app): make import selection read by weight, not by a red ring
+- 2026-09-04 feat(app): put the import target folder last and shorten the duplicate choice
+- 2026-09-04 feat(app): rework the import modal funnel and collection picker
+- 2026-09-04 fix(ml): bound CPU matting memory patterns
+- 2026-09-04 feat(app): catalog settings modal, sidebar volumes and library appearance
+- 2026-09-04 feat(app): rework console, system status, toasts and folder volumes
+- 2026-09-04 feat(tooling): add just dev-inspect for CDP on the real webview
+- 2026-09-04 test(app): satisfy tonescale cache lint
+- 2026-09-04 perf(render): seed display tail from gpu checkpoint
+- 2026-09-04 fix(app): make crop preview gpu fluid
+- 2026-09-04 fix(render): keep preview geometry gpu resident
+- 2026-09-03 feat(render): close the display tail on the selected output profile
+- 2026-09-03 test(render): keep the sRGB neutral-key bound where it was
+- 2026-09-03 feat(render): close the CAM Output Transform on the selected output gamut
+- 2026-09-03 fix(render): take the OPPOSED clip threshold from each channel's own ceiling
+- 2026-09-03 fix(app): keep the trash edge compiling where the OS cannot be read
+- 2026-09-03 fix(render): hold magetypes at the last NEON-compatible release
+- 2026-09-03 fix(render): read the sRGB matrix in the convention rvm expects
+- 2026-09-03 ci(release): stage the frontend before tauri validates it
+- 2026-09-03 ci(release): stop duplicating tag builds into the artifact store
+- 2026-09-03 fix(render): key the highlight recovery on the working pixel, not the output matrix
+- 2026-09-03 fix(render): preserve signal through the highlight tail
+- 2026-09-03 feat(render): make the audit harnesses prove which binary wrote the pixels
+- 2026-09-02 fix(render): make the develop breakdown tell the truth about the GPU arm
+- 2026-09-02 fix(xmp): round-trip combined mask trees
+- 2026-09-02 test(render): measure the contrast-equalizer parity floor on Vulkan
+- 2026-09-02 test(xmp): let the parser-corpus harness own its golden
+- 2026-09-02 fix(core): compute dct_scaled from the scale jpeg-decoder applied
+- 2026-09-02 refactor(ml): share the ONNX inference stack constant
+- 2026-09-02 fix(library): keep name matches semantic
+- 2026-09-02 fix(styles): update reimported style packs
+- 2026-09-02 fix(ml): recover poisoned clip sessions
+- 2026-09-02 docs: dev-rc is Daniele's gesture, not a running process
+- 2026-09-02 fix(core): stop dropping a decoded preview over missing preview EXIF
+- 2026-09-02 fix(core): recover embedded previews of lossy DNG
+- 2026-09-02 feat(library): move folder trees across volumes
+- 2026-09-02 chore(deps): bump rusqlite 0.32 -> 0.39
+- 2026-09-02 fix(library): unblock cross-volume folder moves
+- 2026-09-01 fix(library): complete folder move interactions
+- 2026-09-01 fix(library): route mutations incrementally
+- 2026-09-01 fix: share state across svelte islands
+- 2026-09-01 fix(ui): widen the console canvas on 2k and 4k screens
+- 2026-09-01 fix: close library view state and menu gaps
+- 2026-09-01 fix: bootstrap managed ort in the real-model test gates
+- 2026-09-01 fix: run clip inference on safe stacks
+- 2026-09-01 fix: scale the desktop shell on wide screens
+- 2026-09-01 fix(render): satisfy contrast equalizer test lint
+- 2026-09-01 fix(render): satisfy contrast equalizer gpu lint
+- 2026-09-01 feat(render): port contrast equalizer to gpu
+- 2026-09-01 feat(render): port cacorrect rgb to gpu
+- 2026-09-01 refactor(render): route supported edits through active gpu
+
+## 2026-08
+
+- 2026-08-31 fix(app): use from_display_and_window for native preview surface
+- 2026-08-31 refactor(gpu): migrate wgpu to 30
+- 2026-08-31 chore(deps): update pre-release numeric stack
+- 2026-08-31 chore(deps): align direct dependency majors
+- 2026-08-31 chore(deps): remove unused direct dependencies
+- 2026-08-31 fix(deps): close quick-xml advisories
+- 2026-08-31 chore(deps): refresh compatible lockfile
+- 2026-08-31 chore(render): record calibrated halation cost
+- 2026-08-31 fix(render): tune glow controls and halation falloff
+- 2026-08-31 feat(render): port glow effects to GPU
+- 2026-08-31 fix(mask): name border refinement as edge band
+- 2026-08-31 fix(mask): complete refinement integration gate
+- 2026-08-31 fix(mask): keep oracle output out of source tree
+- 2026-08-31 test(render): map refinement goldens to crate gate
+- 2026-08-31 feat(render): refine mask selections
+- 2026-08-30 fix(app): restore accelerated Wayland overlay compositing
+- 2026-08-30 docs: quiet progress during awaited operations
+- 2026-08-30 fix(preview): repaint native Wayland surface after host damage
+- 2026-08-30 docs: record GPU operator parity audit
+- 2026-08-30 feat(export): write physical resolution metadata
+- 2026-08-30 chore(app): satisfy current clippy lint
+- 2026-08-30 feat(preview): host native GPU presenter on Wayland
+- 2026-08-30 fix(preview): align progressive work with viewport demand
+- 2026-08-29 fix(preview): settle native full demand cleanly
+- 2026-08-29 fix(preview): defer fit demand refinement
+- 2026-08-29 fix(preview): preserve viewport full intent
+- 2026-08-29 fix(preview): arm demand debt from viewport edge
+- 2026-08-29 fix(preview): edge-trigger viewport demand escalation
+- 2026-08-28 fix(preview): reveal parent surface through webview
+- 2026-08-28 fix(preview): present through main window surface
+- 2026-08-28 fix(preview): reveal native surface through webview
+- 2026-08-28 fix(render): refresh native surface capabilities
+- 2026-08-28 fix(app): create Vulkan-compatible preview surface
+- 2026-08-28 fix(render): satisfy colour fusion clippy
+- 2026-08-28 perf(render): fuse middle colour gpu passes
+- 2026-08-28 fix(render): preserve gpu box window parity
+- 2026-08-28 perf(render): slide gpu vertical box windows
+- 2026-08-28 fix(render): satisfy readback pool clippy
+- 2026-08-28 perf(render): reuse gpu readback staging buffer
+- 2026-08-28 fix(render): satisfy local laplacian clippy
+- 2026-08-28 perf(render): bound gpu clarity and texture work
+- 2026-08-27 perf(render): bound gpu noise reduction preemption
+- 2026-08-27 fix(render): make color noise reduction effective
+- 2026-08-27 fix(render): restore visible manual sharpening
+- 2026-08-27 perf(render): keep manual sharpening on native detail
+- 2026-08-27 fix(preview): keep webview input above native surface
+- 2026-08-27 perf(preview): keep resident scopes in a bounded viewport
+- 2026-08-26 fix(preview): hold the first paint for the settled denoise
+- 2026-08-26 perf(scopes): bin the scopes on the device at full resolution
+- 2026-08-26 fix(scopes): keep main preview native with dedicated samples
+- 2026-08-26 perf(presenter): select viewport-sized resident presentation tiers
+- 2026-08-26 fix(render): keep the starved-chroma probe outcome typed
+- 2026-08-26 fix(render): preempt stale full operators and prioritize interactive
+- 2026-08-26 fix(preview): fill the native viewer backdrop
+- 2026-08-26 fix(preview): preempt stale native and NR work
+- 2026-08-26 feat(preview): present manual edits on native surface
+- 2026-08-25 feat(render): the presenter core — terminal seam, display pipeline, anti-banding
+- 2026-08-25 feat(gpu): the display run starts at its first real row
+- 2026-08-25 fix: keep NR plane authoritative in memory, defer JXL collateral (NR-6)
+- 2026-08-25 fix: restore interactive NR preemption
+- 2026-08-25 fix: keep ORT version overrides on managed host
+- 2026-08-25 fix: host Windows CUDA ORT in runtime deps
+- 2026-08-25 fix: restore accelerated interactive AI NR
+- 2026-08-24 feat(render): integrate Bayer raw denoise pipeline
+- 2026-08-24 test(render): gate GPU WYSIWYG by distribution
+- 2026-08-24 test(diag): add Bayer packing oracle
+- 2026-08-24 fix(render): make the CFA-stage GPU parity gate cross-adapter
+- 2026-08-24 feat(diag): add linear NR preprocessing oracle
+- 2026-08-24 fix(develop): bind frame acks to their delivery
+- 2026-08-24 fix(develop): bound preview delivery and camera navigation
+- 2026-08-21 perf(develop): stream frames and restore camera preview
+- 2026-08-21 feat(perf): instrument interactive render envelope
+- 2026-08-20 perf(render): use pure Rust JPEG XL collaterals
+- 2026-08-20 feat(render): store denoise planes with JPEG XL
+- 2026-08-15 fix(engine): scope highlight parity constants to tests
+- 2026-08-15 fix(render): recover channel-dominant highlights
+- 2026-08-15 chore(ui): remove channel rolloff from develop panel
+- 2026-08-14 fix(render): strengthen contrast highlight rolloff
+- 2026-08-14 fix(render): roll off contrast in highlights
+- 2026-08-14 chore(tools): map tone oracle JSON as doc-only
+- 2026-08-14 fix(ui): resolve a browse scope by query and refresh every island after an import
+- 2026-08-14 fix(ui): keep import paging alive and scope the filmstrip to the view
+- 2026-08-14 feat(render): add per-channel highlight rolloff
+- 2026-08-13 feat: extend classic luma NR headroom
+- 2026-08-13 test: sweep classic NR bite and texture retention
+- 2026-08-13 test: measure classic NR auto seed on real RAWs
+- 2026-08-13 fix(ui): the sort subjects carry their glyph
+- 2026-08-13 fix(ui): the library sidebar keeps its width across launches
+- 2026-08-13 fix(ui): the photo order lives in the library toolbar
+- 2026-08-13 fix(ui): the library dock selection actions speak in icons
+- 2026-08-13 fix(export): fall back to catalog develop without XMP
+- 2026-08-13 feat(catalog): persist master develop on every settle
+- 2026-08-13 feat(ui): shift-click extends the selection in the library grid
+- 2026-08-13 perf(import): journal the import manifest per item instead of rewriting it
+- 2026-08-13 docs(catalog): keep the collection_move notes inside the comment ceiling
+- 2026-08-13 feat(catalog): a collection can be dragged inside another one
+- 2026-08-13 feat(ui): folders can be renamed from the library sidebar
+- 2026-08-13 feat(ui): the photos of a folder or collection can be sorted
+- 2026-08-13 feat(ui): shift-click marks a run of photos in the browser views
+- 2026-08-13 fix(ui): a window with unsaved develop edits does not close
+- 2026-08-13 feat(ui): develop export takes the marked photos of the tray
+- 2026-08-13 feat(ui): the wheel scrolls the develop tray
+- 2026-08-12 fix(app): the CLIP warmup asks the machine for its free memory first
+- 2026-08-12 fix(app): the library shows an import while it lands
+- 2026-08-12 fix(app): guard WebKit DMA-BUF rendering on Linux
+- 2026-08-12 fix(ui): the slider gesture has one owner, the pointer
+- 2026-08-12 perf(ui): a develop drag stops paying scopes and a scene IPC on every frame
+- 2026-08-12 fix(ui): the range input goes back to one owner for its DOM value
+- 2026-08-12 fix(ui): the develop controls read the store's declared intent instead of timing it
+- 2026-08-12 fix(ui): the develop slider stops fighting the browser for the value being dragged
+- 2026-08-12 fix(ui): the modal scrim owns a real z token and the tray drops its paste hint
+- 2026-08-12 chore(release): the workspace and the desktop shell name themselves 1.0.0-rc.3
+- 2026-08-12 fix(ui): the paste group names the profile and film simulation it carries
+- 2026-08-12 fix(xmp): a stroke painted after the first save reaches the sidecar
+- 2026-08-12 feat(ui): the library selection panel moves off the filmstrip's height
+- 2026-08-12 chore(settings): the runtime DTOs stop naming what they no longer describe
+- 2026-08-12 feat(ui): an export-only run keeps the way back to its origin view
+- 2026-08-12 feat(ui): the batch wizard can enter export straight from the style step
+- 2026-08-12 chore(tooling): LICENSE maps to doc-only and a killed verify can be unlocked
+- 2026-08-12 feat(ui): library drag and drop reuses the menu actions for membership and moves
+- 2026-08-11 fix(render): the texture band stops clipping shadow detail to black
+- 2026-08-11 feat(catalog): a move across volumes copies, verifies, and trashes the source last
+- 2026-08-11 fix(catalog): a photo deleted from disk keeps its membership as a tombstone
+- 2026-08-11 chore(ui): drop the state left behind by the removed auto-tag and privacy surfaces
+- 2026-08-11 chore(app): cull and preflight pools go through the single worker builder
+- 2026-08-11 chore(common): remove the ownerless HDR auxiliary DTOs
+- 2026-08-11 fix(catalog): an emptied folder does not hide its own trashed items
+- 2026-08-11 chore(app): drop the unreachable new-collection branch from import start
+- 2026-08-11 chore(app): export_current_jpg drops its inert unified-tone-curve argument
+- 2026-08-11 chore(test): consolidate fixtures and isolate heavy benches
+- 2026-08-11 feat(ui): the batch recap says which targets come out branded
+- 2026-08-11 fix(ui): the console load-up stops showing its scaffolding
+- 2026-08-11 fix(catalog): one lateral pass for the collection card aggregates
+- 2026-08-11 chore(common): remove unused vignette types
+- 2026-08-11 feat(catalog): the collection browse bar sorts by capture date
+- 2026-08-11 feat(ml): the optimized-graph cache reclaims the keys it can no longer produce
+- 2026-08-11 feat(render): diet AI denoise plane collateral
+- 2026-08-11 feat(render): the dehaze ambient is estimated from a probe lattice
+- 2026-08-11 fix(render): clarity keeps the silhouette edge instead of rimming it
+- 2026-08-11 feat(render): the develop chain names its boundaries for an rss sampler
+- 2026-08-11 feat(ui): the batch wizard carries the watermark row the dialog already has
+- 2026-08-11 docs(render): the new comments to the voice contract's ceilings
+- 2026-08-11 feat(render): measure the fixed cost of a dispatch and of a submit
+- 2026-08-11 feat(render): the interactive cost line says which part was the bus
+- 2026-08-11 feat(ui): the save dialog and the import source browse remember too
+- 2026-08-11 feat(ui): a folder dialog reopens where the flow last left it
+- 2026-08-11 fix(ui): an import day compares its raw key, not its decorated one
+- 2026-08-11 feat(denoise): the AI-NR setting lives in the XMP, its result lives beside the photo
+- 2026-08-11 feat(ui): the styles drawer ends at Apply, and a coverless style says its name
+- 2026-08-11 feat(ui): the warning surfaces speak one language, and a radio is an atom
+- 2026-08-11 feat(ui): a warning wears a circle, a danger wears a triangle
+- 2026-08-11 fix(render): clarity, texture, dehaze and halation measure in frame, not in buffer
+- 2026-08-11 feat(import): the polish pack from the live test — nine points on the modal
+- 2026-08-11 feat(ui): the warning accent is a margin note, not a traffic light
+- 2026-08-11 feat(ui): the styles drawer shows what is active, what a style is, and when apply fails
+- 2026-08-11 fix(styles): one naming rule, one export artifact, and a variant that keeps what it owns
+- 2026-08-11 docs(import): the scan comments state the constraint, not the transition
+- 2026-08-11 fix(import): the source scan stops on demand, reports, and pages its grid
+- 2026-08-10 feat(diag): the export bench sizes like the app and can trace its rss
+- 2026-08-10 fix(export): the gpu arm is armed at export start and stated in the batch line
+- 2026-08-10 feat(export): the worker count answers to the bytes, not only to the cores
+- 2026-08-10 fix(fmt): drop the useless vec in the migration golden
+- 2026-08-10 fix(core): the preview store shards on the random half of the uuid
+- 2026-08-10 docs(export): the export pool hosts the scope, it does not own the operators
+- 2026-08-10 feat(diag): the export loop gets a headless stopwatch
+- 2026-08-10 fix(gate): the summary line keeps its scope when the gate goes red
+- 2026-08-10 fix(fmt): reformat the model-cache retry arm
+- 2026-08-10 fix(app): an error shown to the user leaves a line in the log
+- 2026-08-10 fix(ml): a failed model load is retried, not remembered for the session
+- 2026-08-10 fix(ui): the watermark studio keeps itself, and a handle finds its own layer
+- 2026-08-10 feat(curve): the point curve keeps the x the photographer gave it
+- 2026-08-10 fix(ui): the watermark panel gets its own chrome, and the studio a shape
+- 2026-08-10 docs(styles): say what the lever cap is, not where its sliders live
+- 2026-08-10 fix(styles): a style variant is a substyle, not a second pack identity
+- 2026-08-10 fix(engine): an empty model path is no model, not the model root
+- 2026-08-10 perf(develop): a photo you left stops paying for its own presentation
+- 2026-08-10 docs(watermark): drop the comments the code already states
+- 2026-08-10 feat(watermark): the panel becomes a module, and the export picks a mark by name
+- 2026-08-10 feat(watermark): a library of multi-layer marks behind one export gate
+- 2026-08-10 fix(render): turn the film hue bands the right way up, and refit their strengths
+- 2026-08-10 feat(camera-profiles): let an imported DCP outrank the look, and preselect the one the shot asks for
+- 2026-08-10 feat(gpu): put starved_chroma on the device and close the break it forced
+- 2026-08-10 fix(render): read the same hue as the CPU when two channels clamp together
+- 2026-08-10 test(gpu-parity): the parity tolerances follow the adapter floor
+- 2026-08-10 feat(render): put the NR amount on the mix so the whole slider run works
+- 2026-08-10 fix(xmp): keep the crop alive across a reopen, and let a reset stay reset
+- 2026-08-10 fix(render): seed the export NR from the capture ISO the develop reads
+- 2026-08-10 feat(crop): frame the photo whole while cropping, and give it the guides photographers use
+- 2026-08-10 feat(render): quiet the chroma a starved channel writes into the wash
+- 2026-08-10 perf(previews): stop paying a full store walk on every viewer open
+- 2026-08-10 feat(gpu): carry the display seam to the look LUTs in one run
+- 2026-08-10 feat(gpu): rebuild clipped highlights on the CFA plane the demosaic reads
+- 2026-08-10 feat(gpu): keep deterministic grain resident
+- 2026-08-10 fix(develop): keep opening previews on RedLnx pixels
+- 2026-08-09 feat(catalog): let the photographer arrange the collections sidebar
+- 2026-08-09 feat(catalog): delete a photo without leaving its work on disk
+- 2026-08-09 render(gpu): calibrate sharpen chain costs
+- 2026-08-09 render(gpu): port capture and output sharpening
+- 2026-08-09 feat(catalog): move a shoot without losing the work that hangs off it
+- 2026-08-09 feat(catalog): plan a file move that can refuse it, and record what it did
+- 2026-08-09 feat(gpu): keep geometry resampling resident
+- 2026-08-09 feat(catalog): resolve every collateral a photo owns on disk
+- 2026-08-09 feat(gpu): cover the vignette and the post-develop LUTs
+- 2026-08-09 feat(ui): give RedLnx one context menu, driven by a per-surface action registry
+- 2026-08-09 perf(core): hand the oriented decode's EXIF to the batch paths
+- 2026-08-09 feat(ui): let the import destination create folders, nest collections and search styles
+- 2026-08-09 feat(gpu): cover MiddleTail colour operators
+- 2026-08-09 feat(ui): sort the import by date, grade it, and suspend the keys under it
+- 2026-08-09 feat(ui): give the import grid the collection's zoom, order, keys and preview
+- 2026-08-09 feat(core): add a native EXIF parser beside kamadak, proved equivalent
+- 2026-08-09 feat(gpu): derive chroma scale in the display run
+- 2026-08-09 feat(gpu): cover pointwise economic chain breaks
+- 2026-08-09 perf(core): parse the EXIF of a TIFF container from its head
+- 2026-08-09 feat(gpu): keep tone log in the display run
+- 2026-08-09 test(app): give each cached fixture file distinct bytes
+- 2026-08-09 perf(core): read the preview orientation from the root IFD
+- 2026-08-09 chore(gpu): organize spatial kernels under ops
+- 2026-08-09 test(app): create the user packs dir the dedupe golden needs
+- 2026-08-09 perf(import): put import thumbs on the shared preview scheduler
+- 2026-08-09 fix(gpu): re-measure the USM's cost constant on the shipped tree
+- 2026-08-09 feat(import): open the import modal on a filesystem source tree
+- 2026-08-09 feat(gpu): let the USM sharpening row ride the export chain run
+- 2026-08-09 feat(gpu): port the X-Trans Markesteijn demosaic to WGSL
+- 2026-08-09 feat(gpu): give the interactive tail the CAM ODT arm
+- 2026-08-08 fix(gpu): put the resident frame under the external-compute pause
+- 2026-08-08 feat(gpu): warm spatial pipelines at startup
+- 2026-08-08 feat(gpu): keep the export tail resident through CAM ODT
+- 2026-08-08 fix(demosaic): give the X-Trans border pass darktable's position and border
+- 2026-08-08 chore(demosaic): pin the X-Trans oracle to darktable release-5.6.0
+- 2026-08-08 fix(demosaic): restore the RCD tile overlap darktable requires
+- 2026-08-08 feat(gpu): demosaic the export's CFA on the device
+- 2026-08-07 perf(export): resolve demosaic by target scale
+- 2026-08-07 fix(import): make folder selection the honest primary entry
+- 2026-08-07 feat(import): show workspace before duplicate hash
+- 2026-08-07 fix(preview): the style sample reaches the webview, and carries the camera look
+- 2026-08-07 fix(styles): the A/B sample renders the style the library holds, not the card
+- 2026-08-07 feat(export): the native look is the default, Lightroom is the mode you ask for
+- 2026-08-07 fix(styles): the style sample takes the sliders the card actually carries
+- 2026-08-07 refactor(render): the chromatic aberration correction leaves the pipeline
+- 2026-08-07 fix(batch): the compare steps to the next photo with the same chevrons as the viewer
+- 2026-08-07 fix(batch): the applied batch can be exported, and the compare shows the original
+- 2026-08-07 perf(batch): the compare panel stops searching the catalog back, photo by photo
+- 2026-08-07 feat(batch): the Export step exports to N targets in one pass, like manual-edit
+- 2026-08-07 feat(batch): the compare panel reads the shot data the catalog already stores
+- 2026-08-07 fix(batch): the compare shows two comparable images, or says why it cannot
+- 2026-08-07 fix(batch): the overlap is said once with a number, and the batch lands somewhere
+- 2026-08-07 feat(batch): Batch Edit leaves the menu, and the wizard skips the Load it already has
+- 2026-08-07 refactor(geometry): one control per concept in the Geometry panel
+- 2026-08-07 fix(preview): the crop overlay tells the preview it is dragging
+- 2026-08-07 fix(train): the stage clock belongs to the stage, and a Library group that resolves to nothing dies loudly
+- 2026-08-07 fix(train): start the work before the progress promises it
+- 2026-08-07 feat(crop): straighten by dragging outside the box
+- 2026-08-07 fix(runtime): the Linux WebGPU core is judged by its provider symbol, not by a file name
+- 2026-08-07 fix(crop): one intent per frame, a ratio that holds, an angle you can aim
+- 2026-08-07 fix(ui): the profile rows say the profile, and the list reopens in place
+- 2026-08-07 fix(train): a style bakes a payload only when the corpus agrees
+- 2026-08-07 fix(train): resolve Library sidecars and share one pack pipeline
+- 2026-08-07 fix(train): build a pack from one materialized corpus
+- 2026-08-06 chore(styles): built-in presets stop claiming a per-profile .onnx
+- 2026-08-06 chore(bench): the default dataset manifest lives outside target/
+- 2026-08-06 fix(packs): deduplicate scan roots by filesystem identity
+- 2026-08-06 fix(runtime): make core selection and engine switching truthful
+- 2026-08-06 fix(runtime): a restarted process must not inherit its own core pick
+- 2026-08-06 fix(runtime): scope a flavour to its own directory and refresh the panel
+- 2026-08-06 fix(runtime): tag the Linux CUDA vendor archives by what they carry
+- 2026-08-06 refactor(runtime): one directory per ONNX flavour, one core pick, one truth
+- 2026-08-06 refactor(ml): ask wgpu which GPU this is, not the adapter name
+- 2026-08-06 fix(ml): an NVIDIA card vetoes the DirectML auto-pick, and the probe moves off boot
+- 2026-08-06 fix(ui): the engine panel says what is loaded and the order picks the core
+- 2026-08-06 fix(ui): make AI engine drag ordering work in WebView2
+- 2026-08-06 fix(ml): the installed runtime flavour wins and Ready means registered
+- 2026-08-06 fix(look): the phase lookup says why the library index did not serve
+- 2026-08-06 feat(train): the shoot's phases become the look key, named by CLIP
+- 2026-08-06 fix(train): learn WB as camera-relative trend
+- 2026-08-06 chore(train): delete the phase layer, stop declaring a model file that is never written
+- 2026-08-06 feat(train): the JPG folder becomes a look-only pack that says so
+- 2026-08-05 feat(ui): remove-from-catalog reaches every selected photo
+- 2026-08-05 feat(train): collection-first multistyle, no modes on the union
+- 2026-08-05 refactor(ui): the three library views share palette and chrome
+- 2026-08-05 docs(engine): state the anchor binding invariant on the input vector
+- 2026-08-05 feat(engine): anchor the batch on the job hand-edited photos
+- 2026-08-05 chore(develop): expand viewer backdrop palette
+- 2026-08-05 style(develop): tighten photo arrival overlay
+- 2026-08-05 feat(develop): show photo arrival metadata
+- 2026-08-05 fix(develop): make manual edit navigation latest-wins
+- 2026-08-05 fix(develop): the pass-through asks whether the bytes know they are rotated
+- 2026-08-05 perf(develop): the full-res refine waits out navigation, not a slider
+- 2026-08-05 perf(develop): the arrow no longer waits for the save of the photo you left
+- 2026-08-05 fix(develop): a profile the app chose for you is not an edit
+- 2026-08-05 perf(develop): the first frame is the one the camera already made
+- 2026-08-05 fix(develop): looking at a photo no longer owes a save
+- 2026-08-05 perf(develop): the newest navigation supersedes the bases nobody will see
+- 2026-08-05 fix(develop): changing photo stops accusing you of an edit you finished
+- 2026-08-05 perf(develop): the base of the photo you left waits for the way back
+- 2026-08-05 chore(develop): the navigation cost lines tell the whole truth
+- 2026-08-05 fix(ui): the profile dropdown orders itself for humans
+- 2026-08-05 chore(ui): the retired highlight-recovery note leaves the panel
+- 2026-08-05 feat(ui): the export GPU preference reaches Settings
+- 2026-08-05 perf(render): yield cacorrect to stale refinements
+- 2026-08-04 fix(render): the virgin photo stops running defringe at 50
+- 2026-08-04 feat(render): the Pairing profile carries the tonal half its name promised
+- 2026-08-04 fix(wb): a named illuminant can no longer leave the spectral boundary
+- 2026-08-04 feat(ui): the grading controls reach the folder and collection tiles
+- 2026-08-04 perf(catalog): the sync prepare stops sorting a gigabyte nobody reads
+- 2026-08-04 fix(render): every preview tier frames the crop the native render frames
+- 2026-08-04 perf(develop): a returning photo shows its edit at once, and its neighbours decode ahead
+- 2026-08-04 feat(develop): the full-res refine waits for a pause and lands in a dissolve
+- 2026-08-04 fix(catalog): a re-imported lrcat reuses the collection, keyword and stack identities
+- 2026-08-04 fix(app): a close request always closes the window
+- 2026-08-04 fix(ui): the window closes again, and grading stops re-running the query
+- 2026-08-03 fix(app): the rating menu is one row, the source badge is gone, and the exit path leaves a record
+- 2026-08-03 feat(ui): the grid cell grades from three small buttons, and spray reaches every view
+- 2026-08-03 perf(catalog): develop envelopes travel as text, not as Value trees
+- 2026-08-03 feat(ui): the scope cards stop redrawing themselves at every launch
+- 2026-08-03 feat(catalog): the missing files get a scan that does not freeze the app, and a way out
+- 2026-08-03 feat(ui): the viewer metadata becomes something you can click
+- 2026-08-03 refactor(ui): the native tooltips stop following the pointer everywhere
+- 2026-08-03 perf(catalog): read the sidecar only where Lightroom moved
+- 2026-08-03 feat(ui): the folder and collection trees stop looking like one list
+- 2026-08-03 fix(render): preserve film simulation negative lobes
+- 2026-08-03 perf(catalog): the sync stops being one round-trip per photo
+- 2026-08-03 feat(catalog): the resync says which fields stayed native
+- 2026-08-03 feat(catalog): the sidecar keywords arrive, and the resync fills the holes
+- 2026-08-03 fix(render): default auto CA to off
+- 2026-08-03 feat(catalog): the store keeps the metadata the chain already reads
+- 2026-08-03 fix(app): the window always closes, one instance, no orphaned postgres
+- 2026-08-03 fix(preview): the adjustment-blind base bakes the default it promises
+- 2026-08-03 perf(develop): retain checkpoints per render tier
+- 2026-08-03 feat(develop): autosave settled edits
+- 2026-08-03 feat(library): turn spray into a grading painter
+- 2026-08-03 feat(library): grade from the thumbnail overlay
+- 2026-08-03 feat(library): make the grading dock actionable
+- 2026-08-03 feat(library): grade selections from the keyboard
+- 2026-08-03 feat(exif): the chain reads GPS, the ingest indexes it, a privacy switch governs it
+- 2026-08-03 feat(rating): the index follows the file in the same gesture
+- 2026-08-03 feat(ingest): one probe for both doors, and the sidecar is read at registration
+- 2026-08-03 feat(raw): correct Bayer lateral CA before demosaic
+- 2026-08-03 fix(catalog): file.path has one spelling, and the store writes it
+- 2026-08-03 fix(import): the capture date comes from the whole EXIF chain, not kamadak alone
+- 2026-08-03 fix(library): an import re-analyses the catalog so the photo total moves
+- 2026-08-03 perf(develop): the session keeps a derived base per render tier
+- 2026-08-03 feat(preview): every slider gesture writes its cost line to client.log
+- 2026-08-02 feat(lens): auto CA is darktable cacorrectrgb, the global estimator retires
+- 2026-08-02 chore(toolchain): the bump rule covers fmt and clippy churn
+- 2026-08-02 fix(set-match): the WB forward model carries the tint authority curve
+- 2026-08-02 chore(deps): refresh the lockfile within semver, resolver 3, pin ort to the runtime-deps dylib
+- 2026-08-02 chore(toolchain): bump the pinned stable to 1.97.1
+- 2026-08-02 feat(lr-seam): the base fit reads Lightroom's real default, Look included
+- 2026-08-02 feat(lr-seam): the look grid measures Lightroom's real default profile
+- 2026-08-02 feat(wb): the tint travel reaches the Lightroom one, progressively
+- 2026-08-02 feat(vibrance): the negative branch reaches the LR travel
+- 2026-08-02 chore(devspeed): lld linka il target Linux, sweep ha una recipe, i doc-comment puntano a release-fast
+- 2026-08-02 feat(clarity): the UnsharpBands authority reaches the LR travel
+- 2026-08-02 feat(tone-log): retarget the shadows/blacks amplitudes on the ladder LR anchor
+- 2026-08-02 feat(tone-log): the frame anchor is re-derived on the current raw normalisation
+- 2026-08-02 feat(profile): the Standard curve carries the whole body, not just the Look
+- 2026-08-02 test(highlights): the opposed oracle tolerance follows the platform floor
+- 2026-08-02 feat(raw-norm): the scene-grey baseline is keyed on the camera model
+- 2026-08-02 fix(ml): the ORT environment outlives the WebGPU teardown
+- 2026-08-02 chore(dev): the dev recipes carry the webview inspector
+- 2026-08-02 fix(manual-edit): the styles tab goes vertical and the side dock keeps its chrome row
+- 2026-08-02 fix(ui): the grain stops stretching, the dialogs land centred, the footer slims
+- 2026-08-02 feat(console): the bento tells the work, and the cards become galleries
+- 2026-08-01 feat(profile): the Standard profile carries a baseline tone curve
+- 2026-08-01 feat(lr-seam): the ladder emits Lightroom's default Look and the minus rungs
+- 2026-08-01 feat(tone-log): retarget the whites/highlights amplitudes on the ladder LR anchor
+- 2026-08-01 feat(tone-log): anchor the tonal bands to the frame instead of to absolute EV
+- 2026-08-01 chore(render): the 13 measurement harnesses leave the default build
+- 2026-08-01 perf(lr-seam): put the seam statistics on rayon, output unchanged
+- 2026-08-01 feat(lr-seam): chroma bands and clip metrology in the seam measure
+- 2026-08-01 fix(masks): the auto tier believes the settled session, not the provider chain
+- 2026-08-01 feat(settings): the sky model joins the download catalog
+- 2026-08-01 feat(diag): sky mode and mask PNG dump in the light-tier smoke
+- 2026-08-01 feat(lr-seam): the ladder grid for the whites/highlights end-of-travel
+
+## 2026-07
+
+- 2026-07-31 feat(ml): let the graph probe time warm runs past the WGSL compile
+- 2026-07-31 feat(masks): light matting tier (RVM/MODNet) with mask-engine auto-selection
+- 2026-07-31 feat(lr-seam): the composition oracle, and darktable in the same measurement space
+- 2026-07-31 feat(lr-seam): the seam stats can see the ceiling
+- 2026-07-31 feat(lr-seam): the combo grid measures the law of composition
+- 2026-07-31 feat(diag): let the graph probe measure the CPU reference too
+- 2026-07-31 feat(diag): probe whether a mask graph builds and runs on a pinned provider
+- 2026-07-30 feat(lr-seam): topup grid — the base pair and tint past +/-50
+- 2026-07-30 fix(diag): the train_bench_rs module dir follows its bin
+- 2026-07-30 refactor(diag): the 14 diagnostic bins leave the bundled app package
+- 2026-07-30 chore(app): the Linux CUDA staging drops a single-element loop
+- 2026-07-30 feat(ui): add develop metadata section
+- 2026-07-30 fix(bench): pin decontaminated manifest
+- 2026-07-30 feat(lr-seam): the fit learns transport floors, base curves and a v2 emission
+- 2026-07-30 feat(lr-seam): sweep v2 — the grid reaches clarity/texture/dehaze and the probes learn to see local work
+- 2026-07-30 chore: the justfile stops choking on parentheses, the scene-20 residue goes
+- 2026-07-30 docs(gpu): why the frame stays f32 in both directions, with the numbers
+- 2026-07-30 feat(governor): the cull acquires a quota instead of sizing itself
+- 2026-07-30 refactor(render): three flat twins die, two lying kill-switches get their name
+- 2026-07-30 fix(ui): reset and the HUD hold stop erasing the camera's tint
+- 2026-07-30 test(gpu): the WYSIWYG canary now covers the arm users actually take
+- 2026-07-30 test(render): two gates that believed they were protecting, and now do
+- 2026-07-30 feat(settings): where the user's files live is chosen in the app
+- 2026-07-30 feat(build): every binary says what it contains before it does anything
+- 2026-07-29 refactor(env): the dead knobs go, the half kill-switch falls, the harnesses stop lying
+- 2026-07-29 refactor(export): the comments say only what the code cannot
+- 2026-07-29 feat(export): the modal says what the run will cost, then what it did
+- 2026-07-29 feat(export): one selection, several recipes, one pass
+- 2026-07-29 feat(export): a recipe can sign its own output
+- 2026-07-29 feat(console): the Console tells you the work, not the product
+- 2026-07-29 feat(ui): the section that exports is called Export, in the words of who uses it
+- 2026-07-29 fix(ui): a shortcut that shadows a global one is a conflict, and a shared one is shown
+- 2026-07-29 fix(ui): resetting the vignette amount returns it to neutral, not to -30
+- 2026-07-29 fix(color): the Balance slider spends its whole travel, not half of it
+- 2026-07-29 perf(export): the JPEG codec is cut into bands the restart markers can carry
+- 2026-07-29 perf(gpu): the readback copy takes every core, and the bus is timed apart from it
+- 2026-07-29 perf(colour): the CAM path runs on the eight lanes the build already assumes
+- 2026-07-29 perf(gpu): a chain engages on the milliseconds it saves, not on the ops it counts
+- 2026-07-28 fix(gpu): an allocation the card cannot serve is an Err, not a dead app
+- 2026-07-28 feat(detail): capture sharpening defaults to the point measured against the PDE
+- 2026-07-28 refactor(render): Sharpen Demosaic leaves the engine
+- 2026-07-28 docs(color): the WB diagonal names both consumers that can only scale channels
+- 2026-07-28 fix(gpu): the chain log names the chain, not the preview that used to own it
+- 2026-07-28 feat(export): the export develops on the GPU, and the CPU arm becomes a setting
+- 2026-07-28 feat(export): the export becomes a Governor foreground job, and the RAM reserve becomes the user's
+- 2026-07-28 fix(nr-seed): the 25 of Color NR becomes the floor of the chroma seed, not its ceiling
+- 2026-07-28 fix(calibration): the profile dropdown names the active maker variant
+- 2026-07-28 fix(wb): the camera tint survives the first touch out of As Shot
+- 2026-07-28 feat(film-sim): the pack decides a film simulation, so now it emits one
+- 2026-07-28 fix(nr-seed): the Auto-ISO ramp starts at ISO 400, and a known body is not punished
+- 2026-07-27 fix(blend): one style applies at 100%, it is not an abstention
+- 2026-07-27 feat(clip-vocab): give the CLIP probe a dictionary it can be handed
+- 2026-07-27 feat(diag-bins): measure CLIP against the scene model instead of guessing
+- 2026-07-27 feat(profiling): gate the train with a pre-flight report before it is paid for
+- 2026-07-27 chore(diag-bins): drop the argument feature_source_parity no longer passes
+- 2026-07-27 refactor(profiling): drop three instruments that cannot report a real number
+- 2026-07-27 fix(catalog): re-link a moved photo instead of skipping it on import
+- 2026-07-26 feat(masks): make a clicked person a mask that survives the reopen
+- 2026-07-26 feat(catalog): give each photo its own text .redlnx sidecar
+- 2026-07-25 feat(app): install the CUDA runtime on Linux, not only on Windows
+- 2026-07-25 feat(ml): report a settled CPU session that lost an accelerator
+- 2026-07-25 fix(ui): name the active key by its legend, not by its code
+- 2026-07-25 feat(ui): put the keyboard in the overlay that promised one
+- 2026-07-25 feat(ui): filter the shortcut list with the palette's own scorer
+- 2026-07-25 feat(ui): show the shortcut conflict before the key is pressed
+- 2026-07-25 feat(ui): draw the keyboard the shortcuts panel only promised
+- 2026-07-25 feat(ui): add the KeyCap atom and fold the two inline kbd into it
+- 2026-07-25 fix(ui): stop Settings claiming shortcuts are unavailable
+- 2026-07-25 docs(ui): dry out the hold-edit comments
+- 2026-07-25 feat(ui): hold a key and drag to edit a lever over the photo
+- 2026-07-25 test(render): measurement harness for mask-aware NR-AI
+- 2026-07-25 feat(ui): let the photo tray be docked bottom, left or right
+- 2026-07-25 fix(ui): resolve the camera profile selection in the backend, and stop racing the sidecar
+- 2026-07-25 perf(detail): stop Sharpen Demosaic allocating a plane per PDE step
+- 2026-07-25 fix(app): budget export workers against RAM, not just cores
+- 2026-07-25 refactor(ui): make core/state observable, so the islands can react to it
+- 2026-07-25 fix(ui): say what Blending and Balance do, and when they do it
+- 2026-07-25 feat(ui): drag a rectangle in the navigator to zoom into it
+- 2026-07-25 feat(ui): let the manual-edit viewer backdrop be chosen and remembered
+- 2026-07-25 fix(ui): stop the viewer chrome casting shadows onto the photo
+- 2026-07-25 feat(ui): give Lens Blur a control, in the Masks panel
+- 2026-07-25 feat(ui): move lens corrections into Geometry and untangle the panel
+- 2026-07-25 fix(ui): make the tone-curve handles grabbable and show what they do
+- 2026-07-25 feat(app): surface the ISO-seeded NR amounts and retire REDLNX_NR_AUTO_ISO
+- 2026-07-25 feat(develop): Color NR cold-start 25/40/40 + an Auto ISO control in Detail
+- 2026-07-25 perf(render): indexed write for the legacy crop
+- 2026-07-25 perf(render): indexed write for the geometry warp and its crop
+- 2026-07-25 perf(render): indexed write for the lens correction remap
+- 2026-07-25 perf(render): indexed write for the reduced CFA downsamples
+- 2026-07-25 perf(render): indexed write for the non-CFA demosaic passthrough
+- 2026-07-25 perf(render): add fill_rows and use it for the bilinear downscale
+- 2026-07-25 perf(render): run the OPPOSED full-plane passes row-parallel
+- 2026-07-25 docs(render): state the real Bayer demosaic defaults
+- 2026-07-25 fix(render): make the FTZ/DAZ flush structural instead of order-dependent
+- 2026-07-25 perf(build): optimise render and engine in the test profile
+- 2026-07-25 fix(mask): gate the interior fill on the matting's own opacity
+- 2026-07-25 test(ml): lock the opt level and the cached graph to the same output
+- 2026-07-25 fix(app): stop the startup log claiming Level1 on Windows
+- 2026-07-25 feat(detail): default Sharpen Demosaic to 50 and move it under Calibration
+- 2026-07-25 feat(ui): make the Effects on/off state readable and switchable
+- 2026-07-25 refactor(render): drop two dead operator modules
+- 2026-07-25 fix(export): carry the look mix to the exported file
+- 2026-07-25 refactor(engine): extract large inline tests to sidecars
+- 2026-07-25 build(verify): map the three build/doc paths that forced the full gate
+- 2026-07-25 fix(export): feed the active preset name to the {preset} token
+- 2026-07-25 feat(export): saveable export presets over the existing persistence
+- 2026-07-25 feat(export): name template with live preview, and no silent overwrite
+- 2026-07-25 fix(ui): three measurement defects in the develop scopes
+- 2026-07-25 feat(ui): multi-select in the develop tray, wired to the batch paste
+- 2026-07-25 feat(ui): make the develop history panel a real, clickable timeline
+- 2026-07-25 fix(app): seed develop capture metadata from EXIF, not only the sidecar
+- 2026-07-25 fix(core): resolve preview orientation through the full EXIF chain
+- 2026-07-25 perf(ml): give every CPU session a thread budget, not just two
+- 2026-07-25 perf(ml): pick the ONNX optimization level by provider, and cache the graph
+- 2026-07-25 build: make x86-64-v3 the architectural baseline
+- 2026-07-25 perf(app): warm the subject sessions during preload
+- 2026-07-24 feat(app): unflag a training source from the wizard list
+- 2026-07-24 feat(app): train from the library flags without a file picker
+- 2026-07-24 test(engine): bound the whites/highlights co-carry in the single-axis parity
+- 2026-07-24 docs: golden-or-scratch tests, scope-first comments
+- 2026-07-24 docs: align verify contract with the RC workflow
+- 2026-07-24 feat(app): one library chrome — shared sort/breadcrumb, scoped auto-cull
+- 2026-07-24 feat(app): library browse sort select + flag/star smart filters
+- 2026-07-24 feat(app): streamline RC iteration
+- 2026-07-24 chore: retire stale design docs and reference files to gitignored legacy/
+- 2026-07-24 test(engine): cut trivial tests
+- 2026-07-24 test(render): cut trivial tests
+- 2026-07-24 test(xmp): cut trivial tests
+- 2026-07-24 test(ml): cut trivial tests
+- 2026-07-24 test(core): cut trivial tests
+- 2026-07-24 test(common): cut trivial tests
+- 2026-07-24 test(catalog): gate real-Postgres tests behind heavy-catalog ignore
+- 2026-07-24 fix(ui): drop height animation on manual-edit section handles
+- 2026-07-24 fix(app): commit render checkpoints at completion seams, guard by context revision
+- 2026-07-24 fix(render): wire demosaic sharpening into render paths
+- 2026-07-23 style(onnx): satisfy capability routing lint
+- 2026-07-23 perf(mask): govern BiRefNet CPU sessions
+- 2026-07-23 fix(onnx): route denoise by runtime capability
+- 2026-07-23 fix(mask): defer unsafe preload and preserve preview
+- 2026-07-23 fix(mask): preload models and correct feather falloff
+- 2026-07-23 fix(mask): stabilize ONNX inference and GPU lifecycle
+- 2026-07-23 fix(mask): band-compose coarse+matting to kill subject-interior dither
+- 2026-07-22 feat(mask): selectable BiRefNet matting refinement in subject producer
+- 2026-07-22 feat(app): subject-model selector + fix BiRefNet dir precedence
+- 2026-07-22 fix(ui): refine manual edit controls
+- 2026-07-22 feat(ui): polish manual edit and library interactions
+- 2026-07-22 feat(ui): refine library motion and loading
+- 2026-07-22 feat(ui): manual edit UX pass from live photographer review
+- 2026-07-22 feat(ui): photographer-first develop panel order and flush styles tab
+- 2026-07-22 feat(ui): add slide-out styles drawer with lazy film looks and pack cards
+- 2026-07-22 feat(ui): restructure left rail to navigator/scopes/history sections
+- 2026-07-22 fix(ui): stop shortcut registry update loop
+- 2026-07-22 feat(ui): add shortcut registry and command palette
+- 2026-07-21 test(render): lock vibrance and chroma lever oracles
+- 2026-07-21 test(render): lock color grading wheel oracle goldens
+- 2026-07-21 chore(render): cfg-gate AI denoise blend helper
+- 2026-07-21 test(render): lock HSL OkLCh oracle goldens
+- 2026-07-21 fix(core): adapt embedded cam-to-xyz from scene white to D50
+- 2026-07-21 feat(render): port demosaic sharpening
+- 2026-07-21 feat(develop): add spot heal and clone retouch
+- 2026-07-21 feat(ui): clarify catalog ingest activity
+- 2026-07-21 fix(ui): restore tone curve controls
+- 2026-07-21 fix(tools): map workspace lock in verify diff
+- 2026-07-21 fix(manual-edit): prevent chrome effect loop
+- 2026-07-21 feat(catalog): add portable photo variants
+- 2026-07-21 feat(app): expose Lightroom history import
+- 2026-07-21 feat(catalog): persist develop history
+- 2026-07-21 feat(lightroom): read develop history steps
+- 2026-07-21 fix(library): converge preview loaders
+- 2026-07-21 feat(styles): add routed pack families
+- 2026-07-21 feat(lightroom): add one-way catalog sync
+- 2026-07-21 fix(core): compose imported DCP with capture white balance
+- 2026-07-21 feat(catalog): support multiple Lightroom sources
+- 2026-07-20 feat(train): ingest catalog-native develops
+- 2026-07-20 feat(library): unify collection and folder galleries
+- 2026-07-20 fix(jobs): persist user-paused stages
+- 2026-07-20 fix(copy): simplify English UI language
+- 2026-07-20 test(export): satisfy strict master reuse lint
+- 2026-07-20 perf(export): reuse compatible develop masters
+- 2026-07-20 refactor(export): plan compatible recipe targets
+- 2026-07-20 feat(jobs): expose embedding failure causes
+- 2026-07-20 fix(catalog): stabilize semantic paging
+- 2026-07-20 fix(library): retry dropped grid synchronization
+- 2026-07-20 fix(i18n): refine pre-release locale copy
+- 2026-07-20 feat(i18n): complete pre-release locale batch
+- 2026-07-20 fix(app): serialize runtime staging
+- 2026-07-20 refactor(engine): declare wb fusion couplings
+- 2026-07-20 feat(library): surface missing and offline sources
+- 2026-07-20 feat(jobs): expose semantic failure causes
+- 2026-07-20 fix(jobs): correct manual policy and collection matching
+- 2026-07-19 feat(train): emit one honest fit-phase progress event and surface it
+- 2026-07-19 fix(crop): satisfy strict app clippy
+- 2026-07-19 test(crop): add real GPU audit harness
+- 2026-07-19 feat(ui): fuse tone-curve parametric view into one LR-style graph
+- 2026-07-19 feat(render): apply DNG FixVignetteRadial
+- 2026-07-19 feat(render): apply DNG WarpRectilinear
+- 2026-07-19 feat(export): encode crop variants from one master
+- 2026-07-19 feat(render): apply DNG GainMap opcodes
+- 2026-07-19 feat(crop): wire adjustable develop suggestions
+- 2026-07-19 feat(crop): add persisted deterministic suggestions
+- 2026-07-19 feat(core): parse DNG opcode lists
+- 2026-07-19 feat(masks): add depth-range producer
+- 2026-07-19 fix(ui): dispose late job listeners after teardown
+- 2026-07-19 fix(app): preserve imported style layer errors
+- 2026-07-19 fix(app): fail safe when warmup watchdog cannot spawn
+- 2026-07-19 fix(catalog): report failed backup rollback recovery
+- 2026-07-19 fix(ml): bind CLIP cache markers to file sizes
+- 2026-07-19 fix(xmp): preserve unreadable existing sidecars
+- 2026-07-19 fix(render): reject contrast equalizer LUT bakes
+- 2026-07-19 fix(app): unblock producers after job consumer failure
+- 2026-07-19 fix(engine): abort dedup on corrupt donor sidecars
+- 2026-07-19 fix(ui): make background jobs quiet and honest
+- 2026-07-19 feat(masks): add EfficientSAM click selection
+- 2026-07-19 fix(ui): render parametric curve as fifth editor
+- 2026-07-19 fix(curve): match point render to editor spline
+- 2026-07-19 test(xmp): lock parametric curve round trip
+- 2026-07-19 feat(ui): add parametric curve split control
+- 2026-07-19 feat(curve): compose parametric and point layers
+- 2026-07-19 fix(curve): protect black and white points
+- 2026-07-19 chore(source): translate internal prose to English
+- 2026-07-19 fix(xmp): persist mood contrast equalizer
+- 2026-07-19 fix(mood): bound magic glow authority
+- 2026-07-19 feat(mood): compose magic from existing glow
+- 2026-07-19 feat(mood): give matter multiscale texture
+- 2026-07-19 feat(mood): warm intimacy through halation
+- 2026-07-19 feat(mood): route intensity through wavelet contrast
+- 2026-07-19 refactor(mood): isolate recipe tables
+- 2026-07-19 feat(mood): compose atmosphere coordinates and looks
+- 2026-07-19 fix(render): re-anchor highlights to opposed reconstruction
+- 2026-07-19 fix(ui): complete guided upright keyboard flow
+- 2026-07-19 test(wb): add measured AWB distance oracle
+- 2026-07-19 feat(color): couple chroma to tonal contrast
+- 2026-07-19 build(app): gate diagnostic binaries
+- 2026-07-19 feat(manual-edit): page scoped filmstrip assets
+- 2026-07-19 feat(export): add shared manual and library dialog
+- 2026-07-19 refactor(app): share job and modal controls
+- 2026-07-19 feat(models): wire downloadable feature model pack
+- 2026-07-19 docs(models): record feature model provenance
+- 2026-07-19 fix(develop): cache before-after baseline preview
+- 2026-07-19 fix(render): preserve denoise strength in manual export
+- 2026-07-19 fix(batch): unify apply progress and undo flow
+- 2026-07-19 fix(styles): apply develop styles at explicit intensity
+- 2026-07-19 fix(develop): nest chroma controls under contrast
+- 2026-07-19 fix(onboarding): replace placeholder visuals and copy
+- 2026-07-19 feat(catalog): fix library search - filename, collections, facets, pagination, sort
+- 2026-07-18 fix(library): clarify time sync and auto-cull UI
+- 2026-07-18 fix(catalog): clarify duplicate cleanup modal
+- 2026-07-18 feat(render): wire GPU raw denoise into Develop
+- 2026-07-18 feat(app): render real style previews
+- 2026-07-18 fix(common): stabilize mood axis serde ids
+- 2026-07-18 feat(engine): promote Lightroom seam v1
+- 2026-07-18 fix(catalog): relink portable training folders
+- 2026-07-18 feat(catalog): add portable catalog backups
+- 2026-07-18 feat(catalog): separate backup groups in the optimize view
+- 2026-07-18 fix(xmp): write freshly painted masks through the sidecar merge
+- 2026-07-18 feat(cull): auto-cull entry on collection cards
+- 2026-07-18 fix(cull): scope contextual semantic analysis to the gesture
+- 2026-07-18 feat(catalog): review near-duplicates at embedding threshold
+- 2026-07-18 feat(catalog): dedup exact duplicates with keeper merge
+- 2026-07-18 perf(library): bound timeline virtualization work
+- 2026-07-18 feat(library): add time sync and photo compare
+- 2026-07-18 feat(library): browse collections by hierarchy
+- 2026-07-18 fix(library): expose unindexed similar-photo state
+- 2026-07-18 feat(render): add scene-referred chroma levers
+- 2026-07-18 feat(settings): expose background policies and native title bar
+- 2026-07-18 fix(settings): preserve editor cache and remove dead controls
+- 2026-07-18 feat(styles): apply packs in working surfaces
+- 2026-07-18 fix(export): keep nested rayon pool available
+- 2026-07-17 fix(batch): persist JPEG edits through journaled sidecars
+- 2026-07-17 fix(security): pin model downloads and bound style packs
+- 2026-07-17 refactor(render): remove dormant highlight strategies
+- 2026-07-17 fix(core): guard rawloader DNG panics
+- 2026-07-17 chore(env): expand development manifest
+- 2026-07-17 fix(styles): surface imported style packs
+- 2026-07-17 feat(app): add headless style pack export
+- 2026-07-17 fix(cli): bootstrap managed ORT for scene tools
+- 2026-07-17 fix(render): surface CPU denoise retry failures
+- 2026-07-17 feat(app): accessibility quick panel — high contrast, UI scale, colorblind-safe accents
+- 2026-07-17 feat(app): jobs panel redo — one store, honest hierarchy, live train/batch rows
+- 2026-07-17 feat(app): batch from collection — preload the wizard, bridge preview & apply
+- 2026-07-17 feat(app): contextual auto-cull assist — import checkbox + grid bar, assist-only
+- 2026-07-17 feat(app): smart camera-profile list + lens override on the searchable combobox
+- 2026-07-17 feat(app): home jump-in v2 — flow-entry CTAs + Resume card replace the quick-grid
+- 2026-07-17 feat(app): import modal polish — fast batch thumbs, searchable collection, modal-first entry, de-slopped cards
+- 2026-07-17 feat(app): apply-on-import — import modal fetta 3 riding the bridge facade
+- 2026-07-17 fix(app): one .kit-select base for every select — appearance:none + theme-aware chevron
+- 2026-07-17 feat(app): copy/paste develop settings between photos with panel-group subset
+- 2026-07-17 feat(app): manual-edit finishers — WB eyedropper, before/after hold, label reset, Alt mask overlay
+- 2026-07-17 docs(common): guard comments on legacy SceneType vocabulary
+- 2026-07-17 feat(app): add launcher window driving warmup before main
+- 2026-07-17 feat(app): add app_warmup command with real per-step progress
+- 2026-07-17 feat(app): DirectML runtime download button + auto-pick flavor on non-NVIDIA GPUs
+- 2026-07-17 feat(engine): C2 pair-fit — SOOC-to-edit JPEG pairs through the existing lut_fit
+- 2026-07-17 fix(cull): drop needless borrow in probe scope error
+- 2026-07-17 fix(cull): loud error when the burst-probe scope matches nothing
+- 2026-07-17 fix(lightroom): keep minutes-only lrcat capture times, pin full-time import
+- 2026-07-17 feat(catalog): Governor S5 — semantic backfill job, cull reads persisted scores
+- 2026-07-17 feat(catalog): Governor S4 — failure classes, capped transient retry, honest counters
+- 2026-07-17 fix(library): size the search grid viewport when it becomes visible
+- 2026-07-17 feat(engine): Set-Match S4 — uniform pre-stage in plan_batch
+- 2026-07-17 feat(engine): Set-Match S3 — uniform-set plan through the bridge
+- 2026-07-17 feat(engine): Set-Match S2 — real stats tap at the pre-CAM-ODT point
+- 2026-07-17 feat(engine): EXIF software provenance for Source C — classifier, weights, counters
+- 2026-07-17 fix(engine): deterministic delta_from_preset baseline tie-break
+- 2026-07-17 feat(render): remove hot pixels pre-demosaic (darktable hotpixels port)
+- 2026-07-16 chore(app): share the denoise-worker export wrapper, drop unused --manifest
+- 2026-07-16 feat(render): probe GPU adapter limits in nr-worker and app setup
+- 2026-07-16 feat(render): select GPU chain-residency in preview for runs of 2+ ops
+- 2026-07-16 feat(render): add GPU chain-residency executor for contiguous preview runs
+- 2026-07-16 perf(render): deselect net-negative solo GPU ops in preview
+- 2026-07-16 refactor(render): share the GPU box-blur pass recorder in plumbing
+- 2026-07-16 test(render): silence clippy arg-count on NR parity helper
+- 2026-07-16 feat(render): accelerate preview defringe with wgpu
+- 2026-07-16 feat(render): accelerate preview sharpening with wgpu
+- 2026-07-16 feat(render): accelerate preview lens remap with wgpu
+- 2026-07-16 feat(render): accelerate preview noise reduction with wgpu
+- 2026-07-16 perf(color): vectorize gamut compression transport
+- 2026-07-16 perf(color): index cusp lookup by hue degree
+- 2026-07-16 perf(export): quantize into single exact-size buffer
+- 2026-07-16 perf(export): select measured TIFF compression policy
+- 2026-07-16 perf(render): split export codec vs io-flush timing evidence
+- 2026-07-16 feat(training): add router counterfactual harness
+- 2026-07-16 refactor(render): remove unused render entry points
+- 2026-07-16 refactor(ml): remove unused CPU cache loader
+- 2026-07-16 refactor(engine): purge confirmed dead render APIs
+- 2026-07-16 refactor(common): purge confirmed dead APIs
+- 2026-07-16 fix(bench): default manifests to stable app data
+- 2026-07-16 feat(review): wire trusted and new-mode feedback
+- 2026-07-15 feat(bridge): one-door facade for the apply-by-pack flow (S5)
+- 2026-07-15 fix(import): create manifest directory before write
+- 2026-07-15 feat(bridge): preview_batch_samples renders per-group plan samples (S4)
+- 2026-07-15 refactor(previews): remove legacy thumbnail cascade
+- 2026-07-15 refactor(library): serve stored preview bytes
+- 2026-07-15 refactor(styles): consume suggestion preview bytes
+- 2026-07-15 refactor(batch): consume grid preview bytes
+- 2026-07-15 refactor(cull): consume bounded preview bytes
+- 2026-07-15 refactor(training): consume preview facade bytes
+- 2026-07-15 feat(previews): add bytes preview transport
+- 2026-07-15 feat(previews): add core preview facade
+- 2026-07-15 fix(previews): enforce tier budgets and viewer retry
+- 2026-07-15 refactor(profiling): shared stats/fit/assembly stage in the service
+- 2026-07-15 refactor(profiling): one deep executor, bounded two-stage, for XMP and LRCAT
+- 2026-07-15 refactor(profiling): extract XMP training ladder into profiling_core
+- 2026-07-15 test(profiling): add deterministic training equivalence harness
+- 2026-07-15 fix(ml): make prediction and pool outcomes explicit
+- 2026-07-15 fix(manual-edit): protect sessions and invalid sidecars
+- 2026-07-15 feat(benchmark): immutable dataset/feature manifests, pick schema, offline audit
+- 2026-07-15 feat(dev): add diff-scoped verify gate
+- 2026-07-15 fix(geocalib): satisfy exporter lint
+- 2026-07-15 feat(geocalib): wire AI upright fallback
+- 2026-07-15 feat(geocalib): fit robust roll from gravity fields
+- 2026-07-15 feat(geocalib): add CUDA perspective field inference
+- 2026-07-15 feat(geocalib): add reproducible ONNX export
+- 2026-07-15 fix(upright): use oriented dimensions for guided solve
+- 2026-07-15 test(geometry): satisfy grid parity lint
+- 2026-07-15 fix(masks): replay geometry in overlay preview
+- 2026-07-15 feat(ui): compose geometry control surface
+- 2026-07-15 feat(ui): add guided upright gesture
+- 2026-07-15 feat(app): expose guided upright command
+- 2026-07-15 feat(geometry): add guided upright solve
+- 2026-07-15 fix(masks): align overlays with display orientation
+- 2026-07-15 chore(app): keep nr worker test lint-clean
+- 2026-07-15 perf(library): avoid hidden grid cold-load
+- 2026-07-15 chore(app): keep platform scan lint-clean
+- 2026-07-15 feat(app): run AI denoise off process
+- 2026-07-15 feat(render): add strict batch NR worker
+- 2026-07-15 feat(ui): add develop rail modes
+- 2026-07-15 feat(ui): add chroma cues to develop controls
+- 2026-07-14 fix(ui): harden develop slider interactions
+- 2026-07-14 feat(ui): restyle develop sliders
+- 2026-07-14 feat(library): unify lightbox navigation
+- 2026-07-14 fix(masks): refine brush stroke feel
+- 2026-07-14 fix(masks): repair mask interactions and geometry
+- 2026-07-14 fix(training): group deep progress counters
+- 2026-07-14 fix(library): restructure sidebar navigation
+- 2026-07-14 fix(library): tighten collection chrome
+- 2026-07-14 feat(training): report deep pass progress
+- 2026-07-14 feat(camera-profiles): scan and search DCP profiles
+- 2026-07-14 fix(xmp): preserve subtract mask components
+- 2026-07-14 fix(masks): restore feather and adjustment parity
+- 2026-07-14 fix(ml): retry inference on CPU and surface mask failures
+- 2026-07-14 fix(settings): add engine order guidance
+- 2026-07-14 feat(settings): make engine fallback order editable
+- 2026-07-14 feat(onboarding): rebuild welcome flow
+- 2026-07-14 fix(library): open import modal from collections
+- 2026-07-14 feat(library): add resumable import modal
+- 2026-07-14 feat(masks): add brush painting UI
+- 2026-07-14 ci(render): complete diagnostic suite after failures
+- 2026-07-14 ci(render): retain cache after diagnostic failures
+- 2026-07-14 fix(masks): align subject raster with lens geometry
+- 2026-07-14 test(render): add macOS Metal color parity check
+- 2026-07-14 fix(ui): restore app shell runtime imports
+- 2026-07-14 fix(xmp): make mask parsing locale-neutral
+- 2026-07-14 test(lightroom): isolate local corpus golden
+- 2026-07-14 feat(import): watch mounted media
+- 2026-07-14 fix(xmp): preserve brush eraser per stroke
+- 2026-07-14 feat(ui): redesign color grading wheel
+- 2026-07-14 feat(manual-edit): add layered masks panel
+- 2026-07-14 fix(manual-edit): stabilize chrome layers and filmstrip
+- 2026-07-14 fix(manual-edit): refine selection filmstrip and actions
+- 2026-07-14 fix(manual-edit): replace photos panel with selection tray
+- 2026-07-13 feat(manual-edit): relocate editing chrome controls
+- 2026-07-13 feat(ui): add resizable manual edit sidebars
+- 2026-07-13 feat(ui): add scopes navigator controls
+- 2026-07-13 refactor(ui): port scopes panel to Svelte
+- 2026-07-13 refactor(app): initialize parity pipeline config
+- 2026-07-13 refactor(engine): group set prediction context
+- 2026-07-13 test(engine): measure estimator reset event disjoint
+- 2026-07-13 fix(engine): align batch apply with training semantics
+- 2026-07-13 feat(engine): clamp predictions to observed style support
+- 2026-07-13 feat(engine): fit bounded exposure-state responses
+- 2026-07-13 feat(engine): make signature modes the prediction base
+- 2026-07-13 fix(training): surface preset bulk pruning in progress
+- 2026-07-13 fix(training): plan preset provenance before deep pass
+- 2026-07-13 docs(repo): clarify final push verification gate
+- 2026-07-13 fix(core): validate bounded RAF WB layouts
+- 2026-07-13 fix(training): gate fallbacks and split I/O timings
+- 2026-07-13 fix(build): target desktop app binary
+- 2026-07-13 fix(core): restore manual edit preview path
+- 2026-07-13 test(core): cover RAF as-shot IFD parsing
+- 2026-07-13 fix(core): bound RAF as-shot WB parsing
+- 2026-07-13 fix(core): read RAF preview and WB in one session
+- 2026-07-13 refactor(training): separate embedded packets from decode
+- 2026-07-13 fix(training): separate CPU quota from I/O safety
+- 2026-07-13 fix(training): push collection filter into catalog query
+- 2026-07-13 fix(core): preserve embedded preview semantics
+- 2026-07-13 feat(training): report embedded EXIF coverage
+- 2026-07-13 test(app): gate feature source parity
+- 2026-07-13 fix(core): reuse embedded preview metadata
+- 2026-07-12 fix(training): use canonical I-O clamp
+- 2026-07-12 fix(training): satisfy metadata parser lints
+- 2026-07-12 fix(training): surface headless stage diagnostics
+- 2026-07-12 test(training): gate scaled source parity
+- 2026-07-12 perf(training): report metadata-only WB stages
+- 2026-07-12 perf(training): share scaled feature source
+- 2026-07-12 fix(training): align foreground resource contract
+- 2026-07-12 perf(training): scale deep RAW-prep with the quota; headless quota
+- 2026-07-12 perf(training): single deep-pass resource contract from the quota
+- 2026-07-12 feat(governor): foreground-exclusive training + sticky user-stop
+- 2026-07-12 perf(training): pipeline raw preparation and inference
+- 2026-07-12 perf(train): reuse extracted photo features across packs
+- 2026-07-12 fix(previews): decode tagged DNG thumbnails
+- 2026-07-12 fix(catalog): hide pg_ctl console on Windows
+- 2026-07-12 fix(camera-looks): satisfy canary lint
+- 2026-07-12 feat(camera-profile): support explicit local DCP paths
+- 2026-07-12 feat(camera-looks): apply automatic and manual looks
+- 2026-07-12 feat(camera-looks): add managed F-series assets
+- 2026-07-12 feat(alter-ego): add interactive review loop
+- 2026-07-12 feat(train): event-block calibration, parallel fit, verdict-only curve
+- 2026-07-12 feat(train): add exemplar calibration policy
+- 2026-07-11 test(train): gate per-mode LUT rollout
+- 2026-07-11 feat(train): route weighted mode looks
+- 2026-07-11 feat(train): fit per-mode basis LUTs
+- 2026-07-11 feat(ui): wire status bar to governor jobs
+- 2026-07-11 fix(train): update bench parity check
+- 2026-07-11 fix(train): satisfy final clippy gate
+- 2026-07-11 feat(train): fit logistic mode router
+- 2026-07-11 feat(train): add per-shoot baseline channel
+- 2026-07-11 fix(render): close taratura parity canaries
+- 2026-07-11 fix(render): tame deconvolution halo range
+- 2026-07-11 fix(render): extend halation into live highlights
+- 2026-07-11 fix(render): add diffusion to negative dehaze
+- 2026-07-11 fix(render): strengthen positive vibrance response
+- 2026-07-11 fix(render): couple highlight recovery to exposure
+- 2026-07-11 fix(evidence): close evidence store slice one
+- 2026-07-11 fix(library): expose training include on collection cards
+- 2026-07-11 feat(evidence): persist alter ego training records
+- 2026-07-11 feat(train): harden mode-aware knn
+- 2026-07-11 fix(library): folder cover fetch fixini + save-query uses the explicit IR (voci 13/14)
+- 2026-07-11 feat(train): classify slider variance intent
+- 2026-07-11 feat(library): library gear - scoped settings popover (voce 7)
+- 2026-07-11 feat(library): smart filter builder over the query IR (voce 7)
+- 2026-07-11 feat(library): collection gear - rename/delete/set-cover menu on album cards (voce 9)
+- 2026-07-11 feat(common): fidelity badge - pure 3-tier derivation from honesty fields, exposed in extract report and Train summary
+- 2026-07-11 feat(train): train-from-collection - include-in-training flag from the library, honest source view in Train, sidecars appended to the XMP pipeline
+- 2026-07-11 fix(app): style pack import writes entries via atomic_write_canonical (D2b guard)
+- 2026-07-11 feat(app): styles front door - visible import for packs and LR presets, export as pack
+- 2026-07-11 feat(ui): library spray-selection painter on the grid
+- 2026-07-11 feat(ui): recipes UI - preview, one-shot overrides, save-as, default in settings
+- 2026-07-11 feat(app): film-look carousel with rendered per-look thumbnails
+- 2026-07-11 perf(train): throttle fast-pass preview rebuild (O(n2) to O(n))
+- 2026-07-11 chore(train): phase timing for the lrcat ladder
+- 2026-07-11 feat(app): render the train honesty block in the summary UI
+- 2026-07-11 feat(ui): manual-edit copy pass, terse dropzone/empty-state/lens-override (shell fetta 10)
+- 2026-07-10 feat(ui): open photo via empty-canvas click, Open button pruned (shell fetta 2)
+- 2026-07-10 feat(ui): manual-edit navbar folded into canvas kebab menu (shell fetta 1)
+- 2026-07-10 feat(app): bench the Rust predictor stack end-to-end (S14)
+- 2026-07-10 chore(tests): move heavy tests behind just tests-heavy
+- 2026-07-10 fix(tests): resolve gpu_parity fixtures per-box with loud skip
+- 2026-07-10 feat(engine): adaptive full-res refine owned by the render actor
+- 2026-07-10 feat(engine): pool mining scope keys by event (S12)
+- 2026-07-10 feat(engine): collapse mining bursts to one opinion (S5)
+- 2026-07-10 feat(render): accelerate preview dehaze with wgpu
+- 2026-07-10 test(render): tolerate CFA preview reduction noise
+- 2026-07-10 perf(render): adopt wide transcendentals in tone chroma with rebaked goldens
+- 2026-07-10 perf(render): vectorize unified tone and chroma compression
+- 2026-07-10 feat(render): add CAM ODT stage profiler
+- 2026-07-10 Merge remote-tracking branch 'origin/main'
+- 2026-07-10 docs(models): ship RawNIND weights license
+- 2026-07-10 feat(render): add export performance audit
+- 2026-07-10 test(demosaic): lock RSS and end-to-end evidence
+- 2026-07-10 perf(demosaic): vectorize dual color smoothing
+- 2026-07-10 fix(cull): repair burst timing and calibration
+- 2026-07-10 test(demosaic): complete pinned oracle matrix and sabotage proof
+- 2026-07-10 fix(demosaic): close RCD real-RAW bit-exactness
+- 2026-07-10 chore(dev): serialize verify/fmt with a portable lock
+- 2026-07-10 feat(app,engine): wire lr_seam v1 behind SeamVersion toggle, default V0
+- 2026-07-10 chore(cull): fix clippy doc-overindented-list-items in quality.rs
+- 2026-07-10 refactor(cull): five normalized sub-scores, eye signal counted once
+- 2026-07-10 refactor(engine): single per-slider blend helper; pick_k reuses condensed distance matrix
+- 2026-07-10 chore(engine): rustfmt fix left behind by bc84385 in blend.rs
+- 2026-07-10 refactor(engine): one edit-energy weight table and one MaskEditingBehavior decision
+- 2026-07-10 perf(render): drop no-op rayon loop in flat chroma noise reduction
+- 2026-07-10 refactor(engine): single AutoPro trend selection shared by live arm and wb_diag
+- 2026-07-10 refactor(engine): wb_debug logger calls warmth_to_cct instead of re-deriving it
+- 2026-07-10 refactor(engine,common): shared MaskAdjustments scalar-field table for scale/blend loops
+- 2026-07-10 refactor(engine): SceneType name mapping delegated to the pinned common pair
+- 2026-07-10 refactor(lightroom,xmp): parse lrcat Lua blobs directly into the model
+- 2026-07-10 feat(engine): lr_seam v1 — golden transfer table + translate_for_render, not wired
+- 2026-07-10 test(lightroom): golden snapshot of parse_adjustments over real catalogs
+- 2026-07-10 refactor(xmp): tokenized single-pass parser core, API unchanged
+- 2026-07-10 test(xmp): golden snapshot of parser over the full real-sidecar corpus
+- 2026-07-10 refactor(render): retire filmic-shoulder highlight recovery to legacy
+- 2026-07-10 refactor(core): dedupe white balance math
+- 2026-07-10 test(demosaic): stabilize CFA pipeline bit-identity canary
+- 2026-07-10 perf(demosaic): align defaults and close reference kernel gaps
+- 2026-07-10 test(demosaic): pin darktable oracles and restore durable parity harness
+- 2026-07-09 feat(cull): build true-frame bursts
+- 2026-07-09 feat(demosaic): vectorize Markesteijn hot loops
+- 2026-07-09 perf(demosaic): parallel side-buffer color_smoothing, branchless median9 (bayer-dual-parity)
+- 2026-07-09 feat(demosaic): promote darktable dual to default Bayer kernel (bayer-dual-parity fetta 4)
+- 2026-07-09 feat(demosaic): BayerDual end-to-end parity vs dt oracle — bit-identical, wb=1 verified (bayer-dual-parity fetta 2)
+- 2026-07-09 feat(demosaic): darktable dual-demosaic 6-file oracle, per-stage dumps (bayer-dual-parity fetta 1)
+- 2026-07-09 chore(engine): cargo fmt cull_tests (pre-existing fmt debt)
+- 2026-07-09 feat(demosaic): BayerDual glue — RCD+VNG-linear blend, REDLNX_BAYER_METHOD=dual (bayer-dual fetta 3)
+- 2026-07-09 feat(demosaic): dual-demosaic Scharr detail mask + sigmoid blend dt port (bayer-dual fetta 2)
+- 2026-07-09 feat(demosaic): dual-demosaic pure kernels — scharr/fast_expf/gauss9/color_smoothing dt port (bayer-dual fetta 1)
+- 2026-07-09 feat(demosaic): faithful darktable VNG4 Bayer port + oracle (bayer-vng-dual fetta 2)
+- 2026-07-09 feat(demosaic): faithful darktable RCD Bayer port + oracle (bayer-rcd-port)
+- 2026-07-09 @ feat(demosaic): promote darktable X-Trans Markesteijn to default (retile-122 fetta 4)
+- 2026-07-09 perf(demosaic): parallelise dt X-Trans Markesteijn tile-rows (retile-122 fetta 3)
+- 2026-07-09 feat(demosaic): faithful darktable Markesteijn X-Trans port (retile-122 fetta 2)
+- 2026-07-09 feat(demosaic): darktable X-Trans Markesteijn oracle (retile-122 fetta 1)
+- 2026-07-09 perf(render): borrow full CFA when no pre-demosaic mutator is active
+- 2026-07-09 feat(render): resolution-aware demosaic (half/third-size preview)
+- 2026-07-09 refactor(render): demosaic method registry seam (byte-identical)
+- 2026-07-09 perf(app): RAM budget on the manual-edit session cache
+- 2026-07-08 perf(export): cap batch export pool at available_parallelism()-2
+- 2026-07-08 feat(render): require_gpu() panica invece di fallback CPU silenzioso
+- 2026-07-08 refactor(render): dedupe user-tone-curve seam into curve::apply_user_tone_curve
+- 2026-07-08 docs(render): opchain travaso fetta 6 — headers to the new "one chain, two consumers" truth
+- 2026-07-08 refactor(render): opchain travaso fetta 5 — derive param_hash env/param from the table
+- 2026-07-08 refactor(render): opchain travaso fetta 4 — single ResolvedFallbacks / OpCtx per render
+- 2026-07-08 refactor(render): opchain travaso fetta 3 — Economic + ClarityDehaze to OperatorTable
+- 2026-07-08 refactor(render): opchain travaso fetta 2 — whole MiddleTail cut to OperatorTable
+- 2026-07-08 refactor(render): opchain travaso fetta 1 — MiddleTail colour block to OperatorTable
+- 2026-07-08 perf(catalog): index + keyset-paginate the month grid; UTC bucketing (audit #7)
+- 2026-07-08 refactor(cull): six-axis native scene assist; retire scene-20 in cull
+- 2026-07-08 fix(render): Pairing profile = real baked baseline, kill compose_pairing hack
+- 2026-07-08 refactor(ui): look-pack dropdown -> LookPackSelect Svelte island
+- 2026-07-08 refactor(ui): camera-profile dropdown -> CameraProfileSelect Svelte island
+- 2026-07-08 feat(render): à-trous wavelet contrast equalizer (Mood panel, engine-only)
+- 2026-07-08 refactor(ml): retire producer C (flat 20-class decode); scene classifier is multi-axis-only
+- 2026-07-08 refactor(engine): rekey WB/adaptation/genre scene tables off SceneType (scene20 slice 2a)
+- 2026-07-08 feat(common): widen SceneType->SceneLabel on serialized fields (scene20 slice 1)
+- 2026-07-08 test(scene20): frozen fixtures + generator for SceneLabel widening parity
+- 2026-07-08 Add RedLnx pairing camera profile
+- 2026-07-08 fix: show as-shot tint in manual edit
+- 2026-07-08 test: guard as-shot tint derivation
+- 2026-07-07 feat(render): clarity highlight floor - microcontrast stays alive near white
+- 2026-07-07 feat(render): whites authority retarget — 2x amplitude + upper-support extension via oracle
+- 2026-07-07 fix(render): upright fit weights segments by squared length
+- 2026-07-07 feat(render): Upright AUTO — line detection + perspective solve onto the manual sliders (eye-pass #60)
+- 2026-07-07 feat(render): crop-to-fill auto-scale after geometry/lens correction (eye-pass #61)
+- 2026-07-07 test(render): rebake opchain env-matrix goldens after clarity/structure retune; nextest ceilings for slow-but-alive tests
+- 2026-07-07 refactor(ui): strangler slice-1 — ab-compare vanilla leaf to Svelte island via store-bridge
+- 2026-07-07 feat(ml): GPU-for-all EP portability — CLIP+cull_face provider-aware, honest DirectML readiness
+- 2026-07-07 chore(devspeed): nextest belt — 180s terminate-and-report + serial ORT group
+- 2026-07-07 test(render): rebake half-scale masked preview goldens after clarity strength 2.0
+- 2026-07-07 fix(app): governor quota test independent of process wall-clock — force_quiet before measuring
+- 2026-07-07 chore(devspeed): bake sccache + rust-lld + nextest in-repo — verify/test from warm cache
+- 2026-07-07 fix(render): structure (LocalLaplacian) usable, no more darkening — slider maps to dt clarity preset
+- 2026-07-07 feat(render): clarity bite to dt-detail-150+ level — CLARITY_STRENGTH 1.2 -> 2.0
+- 2026-07-07 perf(render): AAHD Bayer demosaic row-parallel with rayon, bit-identical output
+- 2026-07-07 feat(masks): BiRefNet subject producer — rasters really arrive (producer wiring)
+- 2026-07-06 feat(app): GPU preview ON by default in shipped app
+- 2026-07-06 feat(render): JPEG develop path — non-raw ingest + shared display-referred seam (Source C enabler, dossier Q4)
+- 2026-07-06 test(gpu): CPU-GPU parity harness + honest bench for clarity_bands
+- 2026-07-06 feat(gpu): wire clarity+texture GPU path into preview stage-2
+- 2026-07-06 feat(gpu): port local_contrast_bands (UnsharpBands) to wgpu compute
+- 2026-07-06 feat(bridge): S3 commit_batch + batch journal + rollback (dossier J §6-§7)
+- 2026-07-06 @ feat(ui): T filmic recovery = one "Highlight compression" slider, latitude hidden
+- 2026-07-06 style(profiling): rustfmt reflow of the S2 import block
+- 2026-07-06 feat(alter-ego): D6 declare missing recency/untouched for folder sources
+- 2026-07-06 feat(xmp): S11 slider round-trip test + D3 always-emit film_sim_strength
+- 2026-07-06 feat(profiling): S6 keep deliberate-neutral edits verified by the catalog
+- 2026-07-06 feat(alter-ego): S4 report excluded_bridge_applied in ProvenanceSummary
+- 2026-07-06 feat(guard): S3 colour-identity guard covers cal_* + hue-bimodal HSL
+- 2026-07-06 feat(provenance): S2 trinary develop-flag (Unknown de-weighted 0.5)
+- 2026-07-06 feat(profiling): S1 deterministic deep-pass selection
+- 2026-07-06 feat(engine): RT-5 raster-by-reference — content-addressed upload-once RasterStore
+- 2026-07-06 feat(render): semantic-mask resolver seam — AI rasters as a primitive
+- 2026-07-06 feat(render): Range full-routing — masks_local_ops on the whole adjustment set
+- 2026-07-06 feat(xmp): full-fidelity Brush/Range encoders on the generate path
+- 2026-07-06 docs(justfile): fix stale ui-lint comment — clippy is now a hard gate
+- 2026-07-06 feat(xmp,lightroom,common): mask codec table — one source of truth for 3 parsers + writer
+- 2026-07-06 feat(bench): train-bench harness — GroupKFold per-shoot + nested-alpha gauge
+- 2026-07-06 chore(fmt): rustfmt drift in xmp_writer_tests (assert! block form)
+- 2026-07-06 feat(engine,xmp): bridge S2 — appliedBy provenance marker + canonical pack_hash
+- 2026-07-06 chore(lint): unblock just verify — fmt debt (core) + clippy allows on test/example fixtures
+- 2026-07-06 feat(render): filmic-shoulder highlight recovery — darktable filmicrgb shoulder port
+- 2026-07-06 feat(engine): Set-Match S1 — full solver, oracle-parity gated
+- 2026-07-06 feat(engine): bridge S1b — fixed-preset branch inside the planner
+- 2026-07-06 feat(engine): bridge S1 — plan_batch, event pooling, deterministic plan value
+- 2026-07-06 feat(engine): bridge S0 — predict_style facade with exposed abstention
+- 2026-07-06 fix(render): user tone curve display-referred — post CAM ODT (voce 51)
+- 2026-07-05 feat(app): Governor S3 — activity heartbeat, job_policy, unified jobs panel
+- 2026-07-05 feat(app): Governor S2 — previews + fingerprint on the JobRunner, fair-share quota, viewport-first proof
+- 2026-07-05 feat(catalog): instant scan — fingerprint always deferred to the queue (D4 amendment)
+- 2026-07-05 feat(app): Governor S1 — process resource owner + JobRunner trait, embedding pass ported
+- 2026-07-05 refactor(engine): decompose WB fusion into named IlluminantSignal + gates, output bit-identical
+- 2026-07-05 feat(engine): Set-Match tonal normalization — math spec, Python oracle, Rust skeleton
+- 2026-07-05 fix(render): X-Trans maze at the root — Markesteijn demosaics in WB space
+- 2026-07-05 refactor(render): one canonical set of colorimetric constants (audit #12)
+- 2026-07-05 refactor(core): per-maker RAW quirks into MakerQuirks resolver
+- 2026-07-05 perf(core): embedded-first grid thumbnails + DCT downscale-on-decode
+- 2026-07-05 test(render): env kill-switch canary matrix + OpSpec table skeleton
+- 2026-07-05 feat(render): Brush rasterization + Combined-to-render, full-scope masks backend
+- 2026-07-05 test(develop): lock user_defaults vs derive-identity no-sidecar-leak invariant
+- 2026-07-05 feat(ui): footer status for the fingerprint backfill (one-time catalog indexing)
+- 2026-07-05 style(misc): ruff-clean the trainer/oracle scripts (0 violations)
+- 2026-07-05 style(workspace): coordinated fmt one-shot
+- 2026-07-04 feat(ui): renderSession.js client + migrate the 3 develop call-sites (inv 7)
+- 2026-07-04 feat(app): RenderSession facade — thin open/close/set commands + real DevelopBackend
+- 2026-07-04 feat(engine): RenderSession actor — the single UI->backend door for the develop render
+- 2026-07-04 chore(gate): promote clippy to a hard gate (-D warnings) post debt-zeroing
+- 2026-07-04 feat(identity): core::content_identity BLAKE3-256 + ingest fingerprint + resumable backfill (D4)
+- 2026-07-04 feat(catalog): canonical-first mutations (D3) + transactional rebuild with orphan prune (D5)
+- 2026-07-04 refactor(io): route the 3 canonical writer regimes through atomic_write_canonical
+- 2026-07-04 feat(common): canonical_io atomic+durable writer + fingerprint value codec
+- 2026-07-04 feat(library): browse toolbar — search + sort + count for folders/collections
+- 2026-07-04 fix(library): folders/collections load states + client data cache (SWR)
+- 2026-07-04 feat(ui): grain as static .surface-panel/.noise-bg CSS layer, drop WebGL atom
+- 2026-07-04 fix(library): search bar in-flow at top + solid pill + lens icon (occhio 04-07)
+- 2026-07-04 fix(library): viewer portrait fit — pin stage grid tracks so tall images letterbox
+- 2026-07-04 feat(ui): console noise-background atom
+- 2026-07-04 feat(library): search top-K pagination — grow limit on scroll (fixino Coda 4)
+- 2026-07-04 feat(library): collections view — album-card grid mirroring folders
+- 2026-07-04 feat(library): viewer similar-strip + scrollbar rail + flush modal border
+- 2026-07-04 feat(export): export recipes v1 — recipe-as-file spine, PG index, thin apply
+- 2026-07-04 feat(library): collection chrome — floating search hero, sidebar quick-nav, maintenance block, top-right view toggle, denser zoom
+- 2026-07-04 fix(library): viewer/grid/drag-drop fixini — portrait fit, info default, zoom to 1-per-row, thumb badges, manual-edit drop
+- 2026-07-04 feat(ui): footer status bar = live app pulse via statusBus
+- 2026-07-04 feat(catalog): collection-as-file — canonical JSON per collection, PG as rebuildable index
+- 2026-07-04 test(xmp): Brush/Range preservation through merge + fmt-check green on file
+- 2026-07-04 refactor(ui): terse copy pass
+- 2026-07-04 docs(notice): RawNIND weights dual-license GPL-3.0/CC-BY-4.0 + CC0 dataset
+- 2026-07-04 chore(toolchain): pin stable 1.95.0 + gitignore stray nul
+- 2026-07-03 fix(develop): drag cadence = render speed — drop 150ms debounce during drag, wire inflight cap
+- 2026-07-03 feat(develop): Plan-C interactive tonal drag — exact tail @640, no LUT
+- 2026-07-03 @ feat(develop): HL-recovery surface = Opposed only, drop mode selector
+- 2026-07-03 fix(develop): tier-1 embedded gate one-way per photo — no re-flash on manual edits
+- 2026-07-03 feat(export): surface all built encoders in batch export + drop empty AI-mask promise (audit #4/#5 surface)
+- 2026-07-03 feat(develop): expose output-sharpen controls + HL-recon mode param (audit #4/#5 surface)
+- 2026-07-03 @ refactor(render): output-sharpen post-transform (darktable iop_order) + preview mirror
+- 2026-07-03 fix(ui): kit slider skin single-row + tone-curve first + identity default + usable wheel lum
+- 2026-07-03 fix(oracle): honest verdict print in prove_monotone at full ±100
+- 2026-07-03 fix(xmp): element-form fallback for redlnx native fields + dedicated native/1.0 namespace
+- 2026-07-03 refactor(ui): manual-edit atomic conformance sweep (R1-R5) + davinci values + structure slider
+- 2026-07-03 feat(ui): alter-ego look front-door + style verbs disambiguation
+- 2026-07-03 test(render): golden-locked WYSIWYG canary at detail_scale 0.5 with masked sharpen
+- 2026-07-02 refactor(catalog): single style-hash helper + per-manifest rescan isolation
+- 2026-07-02 feat(xmp): LR develop-preset reader + import as lr_preset style
+- 2026-07-02 feat(app): export_style_as_pack write-path (.redlnxstyle)
+- 2026-07-02 feat(catalog): 0005 styles index + scanner (canonical-on-file)
+- 2026-07-02 fix(render): pack scan hardening (collision warn, size cap, key sanitize)
+- 2026-07-02 docs: t3mujin attribution in root NOTICE
+- 2026-07-02 fix(render): post-LUT seam + look/pack parity in manual export
+- 2026-07-02 fix(library): V4.1 UX — dock z-layer, flat capped sidebar filter, viewer fit, sidebar-first column, floating search
+- 2026-07-02 fix(render): masked detail-ops honor DetailScale (last WYSIWYG hole)
+- 2026-07-02 feat(xmp): persist RedLnx-native controls as redlnx:* sidecar attrs
+- 2026-07-02 feat(library): native collections CRUD — origin column, store ops, sidebar + dock UI
+- 2026-07-02 refactor(app): drop dead env-fallback toggle machinery + stale param_hash entry
+- 2026-07-02 feat(library): viewer info panel + bottom filmstrip
+- 2026-07-02 refactor(render): postpro hygiene — detonate dead tonal ops, fix stale docs
+- 2026-07-02 feat(library): V4 — floating bottom dock, centered search, searchable sidebar
+- 2026-07-02 fix(library): preview store EXIF orientation + folder-scoped previews pass
+- 2026-07-02 feat(library): tier viewer + previews coverage + Settings previews section, grid store-first
+- 2026-07-02 feat(library): preview-store spine — WebP tiers, previews stage, store-first thumbnail + on-demand large
+- 2026-07-02 fix(library): route Develop/Batch handoff through canonical nav + progressive viewer
+- 2026-07-02 feat(library): V2 layout — full-width sections, top toolbar with quick filters, grid zoom, folders view
+- 2026-07-02 feat(library): V1 photo viewer modal — zoom/pan + Develop/Batch handoff
+- 2026-07-02 feat(library): U5 photo ingress — picker + drag-drop, import-in-place
+- 2026-07-02 feat(library): U4 right timeline scrubber — Immich lift wired to the virtual grid
+- 2026-07-02 feat(library): U3 sidebar — folders + LR collections filter through the query IR
+- 2026-07-02 feat(library): unified query IR — deterministic facet parser + smart collections
+- 2026-07-02 fix(ingest): own-pool-per-pass + CUDA DLL search path — GPU smoke green at 46.9 img/s
+- 2026-07-02 feat(ingest): embedding stage on GPU — resumable ingest_status queue, batched CUDA pass, live coverage UI
+- 2026-07-02 feat(library): wire Collection to the real store — buckets, import, thumbnails, search
+- 2026-07-02 feat(semantic): CLIP two-tower spine — migration 0002, hybrid query, real-catalog search
+- 2026-07-01 feat(catalog): real-catalog validation — empirical orientation + localized label mapping
+- 2026-07-01 feat(catalog): lrcat import into the frozen store (keywords/stacks/GPS/collections readers + bulk mapper)
+- 2026-07-01 feat(packs): extensible look-pack loader + bundled t3mujin (MIT) film emulations
+- 2026-07-01 feat(catalog): embedded PG + pgvector store spine (frozen schema, index-fast at scale)
+- 2026-07-01 feat(manual-edit): WB preset select + read-only detected film-sim label
+- 2026-07-01 feat(exif): Provia fallback for RAF with valid-but-unmapped Fuji film-sim
+- 2026-07-01 feat(exif): Fuji film-simulation from RAF MakerNote as fill-only fallback
+- 2026-07-01 feat(render): edge-aware halation — warm halo born at high-contrast highlight edges
+- 2026-07-01 feat(ui): library-grid island — justified grid + virtual-scroll (mock, Immich-lifted)
+- 2026-07-01 feat(render): port darktable sharpen.c USM soft-threshold into sharpening
+- 2026-07-01 feat(manual-edit): full-res whole progressive preview, drop ROI-crop on-demand
+- 2026-07-01 feat(manual-edit): trustworthy native 1:1 ROI - legible state + scale-1.0 lock
+- 2026-07-01 feat(render): bundle darktable noiseprofiles (AGPL-clean) + measured-first NR seed
+
+## 2026-06
+
+- 2026-06-30 feat(ui): full-Svelte UI rewrite + detonate dataset/scene dev-tools
+- 2026-06-30 refactor(i18n): prune 361 orphaned keys from en.js
+- 2026-06-30 refactor(app): detonate dataset + scene-inspector backend (close the prune)
+- 2026-06-30 refactor(ui): copy-diet — strip static sub-glosses, de-'X & Y' wizard steps
+- 2026-06-30 refactor(app): detonate dataset tagger + scene-inspector dev-tools (UI + CSS + i18n + backend)
+- 2026-06-30 refactor(ui): version->footer, fix help-btn, detonate probe/showcase + dead post controllers
+- 2026-06-30 refactor(ui): mood→stub, wire Svelte toast host, fix footer status
+- 2026-06-30 refactor(ui): promote Batch Svelte island to default 'post' + prune vanilla page
+- 2026-06-30 feat(ui): port 6 batch capabilities to Svelte island for vanilla parity
+- 2026-06-30 fix(ui): restore Train2 thumbnails + Styles refresh + name guard
+- 2026-06-30 refactor(ui): promote Train2 (Svelte TrainWizard) to default + surgical prune
+- 2026-06-30 feat(ui): wire Train2 XMP/Pictures source to real analyze->plan (Svelte)
+- 2026-06-30 refactor(ui): promote Svelte StylesPage to default + port K/R + surgical prune
+- 2026-06-30 feat(ui): wire Styles "Preview on your material" before/after (Svelte)
+- 2026-06-30 refactor(ui): prune dead vanilla home controller
+- 2026-06-30 fix(ui): Console nav targets to Svelte sections (build-aware fallback)
+- 2026-06-30 feat(ui): per-engine runtime setup modal + footer download progress
+- 2026-06-30 refactor(ui): i18n RuntimeAccelPanel literals + maskThreshold to RangeSlider
+- 2026-06-30 fix(ui): rewire runtime-deps download + displayCm + reset into Svelte Settings (close prune regression)
+- 2026-06-30 refactor(ui): promote Settings to Svelte default + surgical prune of vanilla render
+- 2026-06-29 refactor(ui): promote Cull to Svelte default + prune vanilla controller
+- 2026-06-29 fix(tooling): orphans reachability resolves bridge specifiers dist-relative
+- 2026-06-29 refactor(ui): promote Liberation to Svelte default + prune vanilla render
+- 2026-06-29 chore(i18n): drop 142 orphaned keys (rewrite residue, 0-ref)
+- 2026-06-29 chore(ui): remove orphaned welcome.js (superseded by onboarding island)
+- 2026-06-29 chore(tooling): just orphans — reachability/IPC/i18n/entry inventory (warn-only)
+- 2026-06-29 refactor(ui): trim nav to svelte islands; Train under Collection; gear/fist open Settings 2 / Liberation 2; drop page chrome on Cull 2 / Settings 2; align Liberation top
+- 2026-06-29 refactor(ui): nav poles -> Collection (=Library, navigable) / Lab; drop redundant Catalog child
+- 2026-06-29 feat(ui): onboarding wizard svelte overlay — port + tightened copy + atoms
+- 2026-06-29 feat(ui): Cull 2 svelte island — page port + existing cull logic wired, gated internal
+- 2026-06-29 refactor(ui): unify checkbox into shared atomic Checkbox (Settings 2 + Batch 2)
+- 2026-06-29 fix(ui): Liberation 2 — drop stray border-left accent on manifesto block
+- 2026-06-29 chore(ui): ui-lint enforce border-radius/letter-spacing tokens + radius scale
+- 2026-06-29 feat(ui): Liberation 2 — reach via top nav (internal-gated), drop redundant footer chip
+- 2026-06-29 feat(ui): Liberation 2 svelte island — page port + summary/profile wiring, footer chip gated internal
+- 2026-06-29 feat: added legaci and oracles, removed comments on setting page
+- 2026-06-29 fix(ui): Settings 2 — drop arbitrary inner width, fill the standard 1400px section like Train 2 / Styles 2
+- 2026-06-29 feat(ui): Settings 2 svelte island — golden page port + runtime/engine reads & simple writes, header nav gated internal
+- 2026-06-29 feat(ui): Stili 2 — drop border on substyle (media) cards
+- 2026-06-29 feat(ui): Stili 2 — Svelte edit modals (rename/export/delete/variant) + squircle substyles
+- 2026-06-29 feat(ui): Stili 2 — modern pack grid (pencil menu + cover icon, 4-up) + create-variant modal
+- 2026-06-29 feat(ui): Stili 2 — pack-signature card reskin (poster grid / media substyles) + action-dock delete wiring
+- 2026-06-29 feat(ui): Stili 2 svelte island — styles page (grid + detail) wired, nav gated internal
+- 2026-06-28 feat(ui): Batch2 svelte island — wired 5-step post-produce wizard
+- 2026-06-28 feat(ui): show pack cover in Console recent packs + refresh after Train2 cover set
+- 2026-06-28 feat(train): cover from candidate thumbs + drop hero genre icon
+- 2026-06-28 feat(ui): Train2 summary covers — per-pack/per-substyle Set cover reusing the existing cover modal
+- 2026-06-28 feat(train): s4 polish — deep-pass ETA, live preview grid (16), bypass scene review
+- 2026-06-28 feat(train): live tone-fingerprint — emit running adjustment_preview per progress tick
+- 2026-06-28 fix(ui): Train2 progress — move local inference log into right column under stats
+- 2026-06-28 feat(ui): Train2 s4 stage 1 — Start stays in Train2 with live progress + summary steps
+- 2026-06-28 fix(ui): Train2 review polish — reserved preview grid with loading spinner, drop dead 'Training plan' title, hide 'date unknown'
+- 2026-06-28 feat(ui): Train2 s2 — real sample previews + per-row genre override (reuse plan thumbnails + canonical genre list)
+- 2026-06-28 feat(ui): wire Train2 s2/s3 — plan review (substyle rename + genre confirm) and compose (pack name/privacy/deep) into existing controllers; Start trains for real
+- 2026-06-28 feat(ui): Train2 loader on filters/discover via real busy-span + functional dropzone (native drop in train-svelte, clickable zone, drag-over feedback)
+- 2026-06-28 fix(ui): Train2 browser polish — clear red add-button, drop 'date unknown'/redundant search label, discovery loader via reusable Spinner atom, viewport-capped tree height, spacing tokens
+- 2026-06-28 fix(ui): hoist {@const} to snippet root in Train2 browser (fix broken svelte build)
+- 2026-06-28 fix(ui): Train2 catalog rows — plus add-button (drop checkbox), red count badge, compact layout
+- 2026-06-28 feat(ui): wire Train2 wizard to live engine — source + nested catalog browser via shared data-layer
+- 2026-06-28 feat(ui): svelte reusable multi-step wizard + Train steps (structure/style, no wiring)
+- 2026-06-28 build(ui): stylelint + svelte-check + no-emoji gate wired into just check/verify
+- 2026-06-28 refactor(ui): css foundation — lettering.css + size/spacing utilities, kill re-declarations
+- 2026-06-28 fix(ui): train wizard matches console width, collections nested in step box, strip comments
+- 2026-06-28 feat(ui): mount svelte train wizard as Train2 (internal nav) + collections semantic search
+- 2026-06-28 feat(ui): svelte train wizard s1-s3 from golden (showcase components; s4 carved, live-mount flagged)
+- 2026-06-28 fix(ui): console page renders + layout reflow
+- 2026-06-28 feat(ui): svelte console page 1:1 from golden (minus needs-attention)
+- 2026-06-28 feat(ui): svelte shell — match golden look (topbar-final + statusbar) + wire live footer status
+- 2026-06-28 feat(ui): svelte shell — wrap skeleton (TopBar+Nav+StatusBar), pages mount inside
+- 2026-06-28 feat(ui): svelte fase-0 — desktop foundation (Tauri2 CSP/ACL + global hardening)
+- 2026-06-28 feat(render): tone consolidation — LOG band model the single tonal path; #1/#2 dormant under legacy-tone
+- 2026-06-28 feat(render): tone_log — scene-referred LOG band model replacing the toneeq RBF
+- 2026-06-27 feat(oracle): tone-leve log-EV transfer characterization (#1 target vs #2 toneeq)
+- 2026-06-27 feat(design-kit): restore golden pages + atomic A/B variants
+- 2026-06-27 feat(render): toneeq — port darktable EIGF mask (var/avg*px) so Shadows respects fine detail
+- 2026-06-27 feat(render): toneeq — narrow Shadows EV band (sigma_ev 1.6->1.2, oracle knee)
+- 2026-06-27 feat(render): toneeq — Fase B2 wire scene-referred tone-equalizer apply + kill-switch
+- 2026-06-27 feat(render): toneeq — Fase B1 Rust port of tone-equalizer RBF engine (golden-locked)
+- 2026-06-26 feat(toneeq): Fase A oracle — port darktable tone-equalizer RBF math (least-squares)
+- 2026-06-26 fix(render): tone — restore Lottes↔CAM parity (MID_DISPLAY_TARGET 0.14→0.205, MIDTONE_LIFT 0.12→0)
+- 2026-06-26 fix(render): tone — Shadows back to global curve, keep Highlights EIGF-local
+- 2026-06-25 wip(render): tone — firm-shoulder mid-lift midpoint (PROVISIONAL, golden NOT regenerated)
+- 2026-06-25 fix(render): tone — drop shadow-desat from the unified local H/S pass (grigione)
+- 2026-06-25 feat(render): tone — move EIGF-local H/S post-tonescale (exposure-adaptive)
+- 2026-06-25 feat(render): tone — EIGF-local Highlights/Shadows, split from the baked tonescale
+- 2026-06-25 fix(render): tone — revert shadows onset to base (p05 is the local pass's job)
+- 2026-06-24 feat(render): tone — dig shadows p05 + raise whites p50 toward LR
+- 2026-06-24 feat(core): DNG dual-illuminant ColorMatrix interpolation (Port 20)
+- 2026-06-24 feat(render): chroma_scale dial on CAM ODT shipped path toward LR
+- 2026-06-24 feat(ui): showcase token stories (color, palettes, radius, spacing, typography)
+- 2026-06-24 feat(render): EIGF tone context + shadow-desat + per-lever calibration harness
+- 2026-06-23 fix(render): run OPPOSED highlight recon in white-balanced space with headroom
+- 2026-06-23 refactor(render): 1:1 OPPOSED highlight-recon port vs darktable oracle
+- 2026-06-23 test(render): tolerate rayon-reduction ULP noise in economic fast-path lock
+- 2026-06-23 fix(render): stop OPPOSED highlight recon from tinting neutral whites
+- 2026-06-23 fix(ui): showcase — 600px min-height on Modal story stage only
+- 2026-06-23 fix(ui): showcase — 1fr single-column for molecules/organisms (full-width variants)
+- 2026-06-23 feat(app,engine,render): expose export profile + NR/sharpen/metadata knobs in UI
+- 2026-06-23 fix(ui): showcase — stretch+wider cells for molecule/organism variants (no min-content collapse)
+- 2026-06-23 feat(render): scene-linear float export + TIFF/wide-gamut metadata + batch max_dimension
+- 2026-06-23 feat(render): ISO-aware noise model (Poisson-Gauss, pluggable coefficients)
+- 2026-06-23 feat(app): display color management on canvas
+- 2026-06-23 feat(render): selectable output color profile (matrix-only)
+- 2026-06-23 feat(render,engine,app): native export overhaul — TIFF float/16, PNG, AVIF-on, EXIF/XMP embed, unified entry-point
+- 2026-06-23 feat(render): add opt-in early capture sharpen
+- 2026-06-22 refactor(render): move defringe after white balance / color calibration
+- 2026-06-22 perf(render): third cache cut before local-laplacian clarity + dehaze
+- 2026-06-22 feat(render): highlight reconstruction pre-demosaic (OPPOSED, darktable-anchored)
+- 2026-06-22 fix(render): output_sharpen resolution-aware (DetailScale) + dedup USM kernel
+- 2026-06-22 fix(core): honor DNG AsShotNeutral as as-shot WB + warn on neutral fallback
+- 2026-06-22 fix(render): white balance in cone space (Von Kries/CAT16), drop SHIFT_FACTOR fudge
+- 2026-06-22 fix(render): clarity local-laplacian uses identity-base preset (no tone compression)
+- 2026-06-22 refactor(ui): drop explanatory blurb under camera profile selector
+- 2026-06-22 feat(xmp): translate Lightroom negative-clarity to dreamy (bloom+soften)
+- 2026-06-22 feat(render): halation effect (warm scene-linear highlight glow)
+- 2026-06-22 fix(render): clamp clarity to >=0 in dispatch
+- 2026-06-22 feat(ui): clarity 0/100 + group presence/effects panel
+- 2026-06-22 feat(render): clarity mode as a real adjustment field (drop env gate)
+- 2026-06-22 feat(render): opt-in local-laplacian clarity mode (default unchanged)
+- 2026-06-22 refactor(render): split local-laplacian clarity into focused modules
+- 2026-06-22 feat(render): validate local-laplacian clarity port vs darktable (golden)
+- 2026-06-21 feat(xmp): round-trip the free lens-profile override
+- 2026-06-21 feat(ui): free lens selector in the Svelte LensPanel (no guardrail)
+- 2026-06-21 chore: lock flate2 for engine lensfun DB packaging
+- 2026-06-21 feat(lens): free lens-profile override + list_lenses IPC (no guardrail)
+- 2026-06-21 perf(engine): package full lensfun DB as 1 gzip blob, not 56 include_dir files
+- 2026-06-21 feat(ui): wire the real LensProfile UI into the Svelte lens panel
+- 2026-06-21 refactor(app): delete dead vanilla manual-edit UI (steps 2-3)
+- 2026-06-21 refactor(app): stop mounting the dead vanilla manual-edit editor (step 1)
+- 2026-06-21 feat(engine): bundle full lensfun DB + wire resolver (LensProfile Fase B3a)
+- 2026-06-21 fix(render): re-anchor Texture/Clarity/Dehaze form to darktable FOSS
+- 2026-06-21 feat(render,engine,app,xmp): wire LensProfile (lensfun) into preview/export (Fase B2)
+- 2026-06-21 feat(engine): LensProfile resolver (lensfun bridge Fase B1)
+- 2026-06-21 feat(render): lensfun applicative correction math + oracle (LensProfile Fase A)
+- 2026-06-21 feat(render,common,xmp): wire Monochrome as ColorlessLnx (RedLnx B&W signature)
+- 2026-06-21 feat(render): parify CameraProfile presets to character-only (no re-tonification)
+- 2026-06-21 chore: fmt
+- 2026-06-21 feat(app): Export JPG button + fix native-ROI supersede race
+- 2026-06-21 feat(render): resolution-aware detail operators (darktable px-scale model)
+- 2026-06-21 feat(ui): legible on/off switches for unified-curve + native-ROI toggles
+- 2026-06-21 feat(render,app): default the Fase 3 unified tone curve ON (curva = base)
+- 2026-06-20 feat(ui): preview a 2048px (fit) per postpro; drag 1280; prewarm+wipe allineati
+- 2026-06-20 feat(preview): native-resolution ROI render on zoom (WYSIWYG with export)
+- 2026-06-20 chore: clear rustc warnings in raw_processor + camera_profile_presets
+- 2026-06-20 feat(ui): expose Richardson-Lucy capture-sharpen in Svelte DetailPanel + align USM default
+- 2026-06-20 fix(app): cross-platform basename prefilter in catalog_seed
+- 2026-06-20 fix(ui): sandbox showcase fixed-overlays (transform containing-block) + --n column bug
+- 2026-06-20 feat(ui): svelte atomic foundation + first atoms (convention-enforced)
+- 2026-06-20 feat(render): wire RL capture-sharpen into pipeline/preview + UI (R1)
+- 2026-06-20 chore: gitignore opencode CLI local config
+- 2026-06-20 feat(render): Fase 3-C monotone-by-construction band shaping (oracle-validated)
+- 2026-06-20 feat(render): Fase 3-C monotone-by-construction tone band-shaping oracle + golden
+- 2026-06-20 merge chore/dev-build-profile into main
+- 2026-06-20 chore(build): dev profile — opt-3 deps + slim debuginfo for a faster dev loop
+- 2026-06-20 feat(render): integrate Fase 3 unified tonescale-J (default-OFF)
+- 2026-06-20 ci(release): build Svelte islands before cargo tauri build
+- 2026-06-20 feat(ui): menu → Svelte manual-edit, retire vanilla dal nav
+- 2026-06-19 feat(render): opt-in LUT-bake reuse nel batch render_with (pixel-wise, fallback byte-identico)
+- 2026-06-19 fix(build): pin WebGPU-zip + valida CUDA_BUNDLE_URLS + dedup DLL cufft64_11 (supply-chain)
+- 2026-06-19 docs: enumera la IPC surface (80 tauri commands, 77 nomi unici)
+- 2026-06-17 feat(ui): Svelte polish-pass — explicit crop mode, CAM-only toolbar, curve morph, quieter render indicator
+- 2026-06-17 feat(ui): Svelte S8 — Color Grading family (native hue/sat wheels) — porting complete
+- 2026-06-17 feat(ui): Svelte S7 — Tone Curve family (parametric + native monotone-cubic point editor)
+- 2026-06-17 feat(ui): Svelte S6 — Geometry family + interactive crop overlay
+- 2026-06-17 feat(ui): Svelte S5 — 4 polish fixes + Toggle/Dropdown primitives + Lens & Effects
+- 2026-06-17 feat(ui): Svelte S4 — rewrite Slider Svelte-native + structural density + restore Neutral
+- 2026-06-17 feat(ui): Svelte S3 — HSL + Calibration + Detail panels + slider density
+- 2026-06-17 feat(ui): Svelte S2 — slider primitive + Basic panel port (+2 polish fixes)
+- 2026-06-17 feat(ui): Svelte S1 — manual-edit panel frame (3-zone layout + real scopes/preview reuse)
+- 2026-06-17 feat(ui): Svelte islands S0 foundation — Bun AOT toolchain + store bridge + probe
+- 2026-06-17 feat(render,app): Fase 3 unified tonescale-J wiring + monotone projection (selectable, default-OFF)
+- 2026-06-16 feat(render): Fase 3 unified parametric tonescale-J kernel (isolated)
+- 2026-06-16 fix(core): LibRaw-faithful white level for Sony ARW
+- 2026-06-16 refactor(app): remove two dead Tauri IPC commands
+- 2026-06-15 feat(ui): wire soften/bloom sliders into the Manual Edit Effects panel
+- 2026-06-15 feat(operators): port bloom (highlight glow) from darktable
+- 2026-06-15 refactor(render): consolidate CAM ODT primitives onto the JMh kernel
+- 2026-06-15 feat(operators): port soften (Orton effect) from darktable
+- 2026-06-15 feat(ui): Wipe A/B split comparison (CAM vs Lottes) in manual edit
+- 2026-06-15 feat(ui): CAM/Lottes Output Transform toggle in manual edit
+- 2026-06-14 feat(render): S2 turn-3 shadows/mids eye-round — raise mid + add midtone bump
+- 2026-06-14 fix(render): preserve skin/mid chroma under the CAM S2 mid lift
+- 2026-06-14 feat(render): RedLnx S2 look on the CAM Output Transform — mid lift to 0.205 + residual highlight chroma
+- 2026-06-14 fix(render): preserve HDR headroom through point_curves on the CAM path
+- 2026-06-14 feat(render): wire CAM ACES 2.0 Output Transform as selectable display path
+- 2026-06-14 feat(render): ACES 2.0 ODT stages (tonescale/chroma/gamut) over JMh kernel
+- 2026-06-14 feat(render): ACES 2.0 CAM JMh forward/inverse kernel (scalar + f32x4)
+- 2026-06-14 fix(render): color matrices Lindbloom -> full-precision (colour-science derived)
+- 2026-06-14 fix(render): hue-preserving highlight desaturation in OkLCh (coexists with chroma)
+- 2026-06-13 feat(engine): native export path (OutputMode enum + CLI flag; render_with + write vs XMP sidecar)
+- 2026-06-13 fix(render): confine Shadows to a compact-support log-luma band (no mid/highlight spill)
+- 2026-06-13 fix(core): verify Canon HTP CR3 box-walk on real R-series (CMT3 IFD0 is the maker IFD)
+- 2026-06-13 fix(render): hue-preserving saturation at gamut boundary + softer negative vibrance
+- 2026-06-13 fix(app): normalize manual-edit sliders (stop value snap-back + preview zoom reset on edit)
+- 2026-06-13 feat(render): tone_region local-adaptive is the default (drop REDLNX_TONE_LOCAL gate)
+- 2026-06-13 fix(render): tonal operator math — shadows/contrast/whites/blacks shape + endpoint roll (A/B Daniele)
+- 2026-06-13 feat(core,render): Canon HTP per-file raw exposure normalization (+1 EV scene-linear)
+- 2026-06-13 feat(render,app): shaped Standard as default develop base + fix manual-edit Standard profile dropdown
+- 2026-06-13 feat(app): add "Reset photo" button to default develop base
+- 2026-06-12 fix(core,render): apply Fuji raw exposure bias
+- 2026-06-12 fix(render): Highlights bell -> endpoint ramp, Shadows bell -> LR-shape plateau
+- 2026-06-12 feat(render): tone-map norm default luma -> power (p=2.2), evidence-backed
+- 2026-06-12 fix(render): enable p0 highlight reconstruction
+- 2026-06-12 feat(render): hash-keyed spatial checkpoint for the manual-edit preview
+- 2026-06-12 perf(app): interactive drag resolution for the manual-edit preview
+- 2026-06-12 perf(app,render): cooperative render cancellation + job-supersede (preview)
+- 2026-06-12 fix(engine): trim tungsten white balance bias
+- 2026-06-12 perf(render): tile geometry resample loops
+- 2026-06-12 perf(render): tighten the 4 root-cause-A perf guards to the new numbers
+- 2026-06-12 perf(render): fuse the lc_bands texture+clarity kick loops into one pass
+- 2026-06-12 perf(render): row-wise vectorizable gradient + in-place smoothstep in edge_mask
+- 2026-06-12 perf(render): fuse bilinear upsample into the guided combine (s>1)
+- 2026-06-12 perf(render): fused full-res self-guided pipeline (fast_guided_self_s1)
+- 2026-06-12 perf(render): fuse box_blur_3pass radii per row (box_axis_fused)
+- 2026-06-12 feat(common,engine): complete MOOD data-model + v1 hand-tuned recipes
+- 2026-06-12 perf(render): tap-outer sweep in gaussian_blur_exact (autovectorizable)
+- 2026-06-12 perf(render): add REDLNX_FILTERS_TIMING per-stage instrumentation
+- 2026-06-12 feat(render): ab_matrix A/B variant harness bin
+- 2026-06-11 perf(render): vectorize grain oklab transport
+- 2026-06-11 feat(app): emit reading_catalog progress before the lrcat load
+- 2026-06-11 style(engine): rustfmt the new pre-#10 code (matches! wrap, line wraps)
+- 2026-06-11 feat(engine,app): colour-identity guard — neutralize multi-modal aggregates
+- 2026-06-11 fix(engine,app): camera profile is one gated channel, not the ungated argmax
+- 2026-06-11 feat(engine): log signature-mode k-selection, decision plan, fit timing
+- 2026-06-11 perf(app): slim alter_ego.json export — drop raw per-sample blocks
+- 2026-06-11 perf(app,ml): NIMA session pool + per-photo profiling feature cache
+- 2026-06-11 fix(app,ml): scene session count follows runtime settings; loud replica-cost log
+- 2026-06-11 feat(app): per-stage timing in the train_lrcat headless bin
+- 2026-06-11 perf(app,ml): parallelize lrcat fast pass + size scene-classifier session pool to deep-pass parallelism
+- 2026-06-11 fix(app): default-run redlnx-app so cargo tauri dev picks the app binary
+- 2026-06-11 fix(engine): never decide a default camera profile (absence of choice)
+- 2026-06-11 feat(engine): mine the decision plan at train and decide it at predict
+- 2026-06-11 feat(common): DecisionPlan contract types for the discrete alter-ego plan
+- 2026-06-11 feat(engine): capture compact mask summary into stored training samples
+- 2026-06-11 feat(masks): self-attribution marker on RedLnx-emitted masks
+- 2026-06-11 fix(engine): derive mode_id/phase_id from a cross-release-stable hash
+- 2026-06-11 refactor(engine): drop anonymous scene:slot_N feature columns
+- 2026-06-11 feat(app): auto-attach trained profile's source catalog in replicate
+- 2026-06-11 perf(app): prefilter catalog seed records by requested basenames
+- 2026-06-11 feat(app): headless train_lrcat bin + hook plumbing tests
+- 2026-06-11 refactor(app): extract lrcat training ladder into UI-agnostic profiling_core
+- 2026-06-11 feat(app): wire optional catalog_path into the process commands
+- 2026-06-11 feat(engine): seed the replicate merge base from catalog adjustments
+- 2026-06-11 fix(xmp): preserve existing UprightMode on merge, encode Guided/Manual
+- 2026-06-10 fix(engine): deterministic small-cluster merge -- sort surviving centers by label
+- 2026-06-10 fix(app): make StyleLearned WB reachable + default it for learned profiles
+- 2026-06-10 feat(engine): discover signature modes by clustering the edit space
+- 2026-06-10 feat(engine): route P(mode | feature-vector) in the parametric predictor
+- 2026-06-10 feat(common): signature-mode entries on the adaptive model + alter-ego
+- 2026-06-10 feat(core): third EXIF link — recover from embedded JPEG APP1
+- 2026-06-10 feat(engine,app): exclude AI adaptive-profile photos from training
+- 2026-06-10 feat(engine): post-crop vignette amount in the learnable surface
+- 2026-06-10 feat(engine,app): surface silent camera-context degradation
+- 2026-06-10 fix(core): rawler fallback fills raw_format + decodes white_balance
+- 2026-06-10 test(core): exif_probe diagnostic bin — per-format EXIF coverage + timing
+- 2026-06-10 feat(engine,app): weighted least squares + provenance wiring in profiling flow
+- 2026-06-10 feat(common): canonical alter_ego.json schema — one document, native-axis keying
+- 2026-06-10 style(engine): rustfmt the new lut_fit + pairs modules
+- 2026-06-10 feat(engine): pair-gen + capture seam — style_extract --fit mode
+- 2026-06-10 feat(engine): lut_fit evidence weighting, residual re-trim, gates G1-G5 green
+- 2026-06-10 feat(engine): edit-provenance type, detection and training-sample seam
+- 2026-06-10 feat(lightroom): extract edit-provenance columns from lrcat develop records
+- 2026-06-10 feat(engine): CAPTURE-path 3D-LUT lattice-regression fitter (lut_fit)
+- 2026-06-09 feat(ml): wire NIMA aesthetic+technical scorer into ImageFeatures + feature vector
+- 2026-06-09 feat(ml): ship 384px scene model as bundled scene_classifier.onnx
+- 2026-06-08 fix(render): temperature slider relative to as-shot CCT, Lightroom convention
+- 2026-06-08 fix(render): re-add oklab sRGB-specific fns for style_extract consumers
+- 2026-06-08 feat(render): working space -> linear Rec.2020 (D65), output sRGB
+- 2026-06-08 fix(ui): temperature slider gradient warm-left / cool-right
+- 2026-06-08 feat(render): texture on guided base (close G1) + relaxed clamp
+- 2026-06-08 perf(render): box_blur_3pass O(N) transpose rewrite (~6x) + self-guided box-pass elision
+- 2026-06-08 feat(render): Richardson-Lucy capture-sharpening operator (deconvolution)
+- 2026-06-08 feat(render): highlight-recon colour-propagation mode (additive, opt-in)
+- 2026-06-08 fix(app): reject flat scene model on alter-ego paths + resolve models/ before bare dir
+- 2026-06-08 fix(ml): fail-loud on flat 20-class scene model + strict multi-axis loader for the alter-ego
+- 2026-06-08 feat(render): Hald CLUT PNG loader -> Lut3D (film-emulation LUTs)
+- 2026-06-08 feat(render): guided filter primitive + wire into dehaze / clarity / tone-region
+- 2026-06-08 feat(ui): two-level See/Do navigation + Mood as its own surface under Do
+- 2026-06-08 feat(manual-edit): scopes (histogram/waveform/vectorscope) + tone-curve background histogram
+- 2026-06-07 feat(develop): wire MOOD wheels + extracted LOOK into the develop preview
+- 2026-06-07 feat(style): outputs-only look extractor v1 (scene-conditional LUT prior)
+- 2026-06-07 feat(mood): scaffold the MOOD vocabulary + scene-conditional interpreter
+- 2026-06-07 feat(adaptive-model): make the native axis block data-driven (kill the const)
+- 2026-06-07 feat(adaptive-model): scaffold the 3-layer alter-ego output seam
+- 2026-06-07 feat(scene): ship v1 multi-axis model (8 heads, 14 events) as scene_classifier.onnx
+- 2026-06-07 feat(adaptive-model): re-key alter-ego conditioning to native scene axes
+- 2026-06-07 feat(adaptive-model): self-describing model + by-name feature alignment
+- 2026-06-07 Ultima calibrazione per modello v1 dello scene classifier, migliorato il bilanciamento di ritual e ceremony, larp e altro
+- 2026-06-06 feat(train): collapse v4 consolidation onto feat (work_context + party-wire + business_portrait→none + fashion)
+- 2026-06-06 feat(train): consolidate v4 tree (work_context + party-wire + business_portrait→none + fashion)
+- 2026-06-04 refactor(scene-training): remove dead 20-class legacy training tooling
+- 2026-06-04 feat(train): warm-start the 6-axis trainer from a RedLnx .pth via --init-from
+- 2026-06-04 fix(xmp): return real RAW companion name (case-insensitive FS)
+- 2026-06-04 feat(render): implement Range mask (luma/colour selection)
+- 2026-06-04 feat(render): wire full MaskAdjustments to local mask application
+- 2026-06-04 refactor(engine): externalize scene-content guidance to JSON + interpreter
+- 2026-06-04 feat(render): 3D LUT infra — bake/apply/.cube (Scenario A, Layer 1)
+- 2026-06-04 feat(train): warm-start the 6-axis trainer from a RedLnx .pth via --init-from
+- 2026-06-04 refactor(scene-training): remove dead 20-class legacy training tooling
+- 2026-06-04 docs(notice): attribute the RawNIND raw denoiser model asset
+- 2026-06-04 docs(legal): reconcile NOTICE to the live multi-axis training mix
+- 2026-06-04 fix(app): pin + cache-validate the runtime CUDA ORT download
+- 2026-06-04 style: close fmt-check drift on adaptation.rs + mask-roundtrip test
+- 2026-06-04 docs(legal): attribute scene-classifier training datasets + Lottes tonemap
+- 2026-06-03 test(masks): lock mask-adjustment round-trip + lrcat synthesize coverage, doc gaps
+- 2026-06-03 style: clear rustfmt drift across workspace
+- 2026-06-03 docs: fix stale X-Trans pass-count comments; flag GLM profile-bridge prior
+- 2026-06-03 chore(tools): align health_report self-check with post-chunking sizes
+- 2026-06-03 fix(app): checksum + cache-validate ORT download, unify version, drop greet
+- 2026-06-03 refactor(ml): build legacy 8-feature vector on-demand, drop carrier field
+- 2026-06-03 fix(xmp): honor use_point_curve; fail-loud on dropped CombinedMask components
+- 2026-06-03 fix(core): DCP truncation data-loss + magic validation + CoW-safe thumb cache
+- 2026-06-03 dataset: repoint collectors to label-first layout + filename-deterministic split
+- 2026-06-03 dataset: wire provenance-first layout (public/cc/personal) into collectors
+- 2026-06-03 feat(train): turn-8 probe-driven curation — dark sources + underwater down-weight
+- 2026-06-03 feat(raw2jpg): handle JPG/PNG inputs (orient+resize) + --flat output layout
+- 2026-06-03 feat(eval): folder-scored scene_probe harness + read-only model-banner getters
+- 2026-06-02 feat(train): data-derived weight revision + selectable EfficientNetV2-M backbone
+- 2026-06-02 fix(train): select best checkpoint by mean core-axis val-accuracy, save last
+- 2026-06-02 feat(train): add family_celebration source (event:family-celebration + person)
+- 2026-06-02 feat(train): anti-shortcut sources + concert_subtype:dj + calibration anti-shortcut table
+- 2026-06-02 feat: new python script per il training
+- 2026-06-02 feat(core): add raw2jpg batch RAW->JPEG CLI for training-data prep
+- 2026-06-01 feat(scene): apply per-head calibration temperatures in the multi-axis decoder
+- 2026-06-01 fix(scene): inspector headline leads with rich event, not projected SceneType
+- 2026-06-01 feat(scene): wire multi-axis runtime decoder + sub-heads + footer breakdown
+- 2026-06-01 Refactor multi-axis training and evaluation to support conditional sub-heads
+
+## 2026-05
+
+- 2026-05-31 feat(train): embed redlnx.axis_priors in multi-axis ONNX metadata
+- 2026-05-31 Revert "feat(app): gate dataset/golden tooling behind contributor-tools feature (default-off)"
+- 2026-05-31 feat(app): gate dataset/golden tooling behind contributor-tools feature (default-off)
+- 2026-05-31 feat(ml): post-hoc logit adjustment for multi-axis softmax heads
+- 2026-05-31 feat(ml): decode multi-axis scene model + project to legacy SceneType
+- 2026-05-30 feat(train): wire golden packs into multi-axis trainer CLI
+- 2026-05-30 feat(dataset): retro-fill golden_* in exported zips from label-cache
+- 2026-05-30 fix(trainer): tolerate any number of missing/pruned dataset files
+- 2026-05-30 refactor(engine): chunk cull.rs into per-concern modules
+- 2026-05-30 refactor(app): chunk dataset.rs export command into per-concern modules
+- 2026-05-30 refactor(app): chunk processing.rs command into per-concern modules
+- 2026-05-30 refactor(xmp): chunk xmp_parser and xmp_writer into per-concern modules
+- 2026-05-30 refactor(lightroom): chunk lrcat.rs into per-concern modules
+- 2026-05-30 refactor(engine): slim pipeline orchestrator into per-concern modules
+- 2026-05-29 refactor(profiling): extract pure catalog/filter helpers into engine
+- 2026-05-29 refactor(profiling): extract XMP source helpers from app command into engine
+- 2026-05-29 refactor(common): remove dead SaaS-era crypto module + dead error variants
+- 2026-05-28 fix(tooling): health Tier-1 test-detection for external/scattered cfg(test)
+- 2026-05-28 feat(tooling): just health — honest logic-vs-test code-health gauge
+- 2026-05-27 fix(ml): honest inference-time CPU fallback + clean app ORT shutdown
+- 2026-05-27 fix(ml): recognize built-in WebGPU on Linux + stop DeviceLost teardown abort
+- 2026-05-27 perf(render): denoise_bench harness for cold/warm + tile profiling
+- 2026-05-27 fix(ml): honest Vulkan/WebGPU EP fallback — propagate registration failure
+- 2026-05-27 feat(dataset): embedded-preview-first image source for auto-tagger
+- 2026-05-27 fix(dataset-ui): clamp sidebar path flex-items to kill layout overlap
+- 2026-05-27 fix(dataset-ui): hard margin-left on .dataset-main to clear sidebar overlap
+- 2026-05-27 feat(dataset): Ollama health pill + batch pre-flight
+- 2026-05-27 fix(dataset-ui): add min-width:0 to .dataset-main so card grid stops bleeding over the sidebar
+- 2026-05-26 chore(tools): relocate live rawdb + scene-model export out of docs/misc
+- 2026-05-26 docs: track cull-scorer / wizard / tagging-vademecum specs
+- 2026-05-26 chore(repo): track meta-docs + orphaned core test
+- 2026-05-26 docs(design): version the design system, was untracked
+- 2026-05-26 fix(dataset): re-key recovered cache entries to the requested live path so the UI re-attaches them (was dropping all but verbatim-matching sidecars)
+- 2026-05-26 fix(dataset): basename+size fallback match in cache load + diagnostic log (recover sidecars when path string drifts)
+- 2026-05-26 fix(dataset): tolerant scan-based cache load — recover orphaned label cache, never drop user tags on fingerprint/path drift
+- 2026-05-26 tweak(dataset): burst max-gap 2s → 3s
+- 2026-05-26 feat(dataset): reject/skip brush replaces eraser + X-key rapid cull
+- 2026-05-26 feat(dataset): export Gemma description + reserve golden_subclass column (intent substrate, from cache, no re-tag)
+- 2026-05-26 docs: realign stale design docs with shipped code (phase-clustering, raw-denoise, libraw, masks, render-handoff)
+- 2026-05-24 docs: correct LibRaw inventory — X-Trans worms resolved, not open
+- 2026-05-24 docs: add LibRaw port inventory + maintenance tracking
+- 2026-05-26 refactor(dataset): retire secondary-tag palette (animal is axis-owned, nothing preserved)
+- 2026-05-26 style(dataset): dense axis-brush layout, drop internal scrollbar
+- 2026-05-26 refactor(dataset): retire legacy pre-6axis palette — axis-brush is the only tagging UI
+- 2026-05-26 style(dataset): denser tagging grid (more thumbnails per screen)
+- 2026-05-26 feat(dataset): per-photo 6-axis editing in sidebar for burst-excluded frames
+- 2026-05-26 feat(dataset): multi-axis spray brush (axis+value stamp) replacing flat-label palette
+- 2026-05-26 feat(dataset): informative default name for export zip (date + source + count)
+- 2026-05-26 style(ui): disable web-style text/image selection (native desktop feel)
+- 2026-05-26 fix(manual-edit): camera-profile UI reflects shipped Layer 4d math (drop stale v1.1 'pending')
+- 2026-05-26 feat: enhance slider component with glide animation for programmatic changes
+- 2026-05-25 style(manual-edit): compact slider vertical density
+- 2026-05-25 fix(render): apply Layer 4d camera profile in the preview path
+- 2026-05-25 fix(manual-edit): orient embedded Tier-1 preview by EXIF
+- 2026-05-25 fix(render): correct Temperature slider direction (higher K = warmer)
+- 2026-05-25 chore(render): remove retired chroma_smooth dead module
+- 2026-05-25 test(render): add preview/export drift canary (was a phantom comment)
+- 2026-05-25 fix(core): prefer rawler for embedded preview (RAF support across cull/preview/manual-edit)
+- 2026-05-25 feat(manual-edit): prefer rawler for embedded preview (fixes RAF Tier-1 buio)
+- 2026-05-24 fix(dataset): read burst EXIF via RawProcessor so RAF/RAW group correctly
+- 2026-05-24 fix(dataset): ship hide-skipped button via source partial + dedup exclude logic
+- 2026-05-24 feat: add "hide skipped" filter and skip overlay to dataset cards
+- 2026-05-24 feat: implement burst grouping for dataset import and UI integration
+- 2026-05-24 chore(tooling): add just dev / build / build-fast recipes
+- 2026-05-24 chore: add second fmt pass to blame-ignore
+- 2026-05-24 style: cargo fmt --all (rustfmt idempotence pass)
+- 2026-05-24 chore: ignore the cargo fmt commit in git blame
+- 2026-05-24 style: cargo fmt --all
+- 2026-05-24 chore(training): stop tracking heavy multiaxis artifacts (kept on disk, gitignored)
+- 2026-05-24 feat(training-report): add comprehensive training report with performance metrics and configuration details
+- 2026-05-24 feat(dataset): golden multi-axis bridge (verify→cache→export→trainer)
+- 2026-05-24 feat(build): adopt dotted rc versioning, currentUser install, Rust 2024 badge
+- 2026-05-24 feat(build): add bump-version.ps1 for lockstep version bump
+- 2026-05-23 fix(trainer): per-species wildlife->animal_type mapping from audit (no more wild catch-all)
+- 2026-05-22 feat(multiaxis-probe): add one-off multi-axis probe script for SHIPPED v4 prompt
+- 2026-05-22 feat(trainer): multi-head multi-axis architecture (4 core heads, masked multi-task loss)
+- 2026-05-22 fix(post-produce): ordered top-down dispatch in process_batch + raster export
+- 2026-05-22 fix(dataset-ui): align sensitive governance badge to backend v3
+- 2026-05-22 fix(dataset-ui): maximize window, topbar groups, sidebar/font density, bigger axis chips + caret, zoom propagation, folder drag-drop
+- 2026-05-22 docs(legal): trademark policy + DCO/CONTRIBUTING + exclude name/logo from AGPL
+- 2026-05-22 feat(dataset): multi-axis taxonomy + review UI
+- 2026-05-22 fix(dataset-ui): responsive small-screen (4-col grid, larger axis chips, hand default)
+- 2026-05-22 fix(dataset-ui): wiring alignment + export/style-override/modal-select UX
+- 2026-05-22 feat(dataset-ui): multi-axis review grid (scarto-first curation)
+- 2026-05-22 feat(lightroom): add lrcat_census bin — JSON catalog census export
+- 2026-05-21 feat(bench): add default NIMA model paths after Keras→ONNX conversion
+- 2026-05-21 feat(bench): add ONNX models benchmark harness (Tier-1 reference)
+- 2026-05-21 feat(audit): add misc/wildlife_audit.py for pre-v2 corpus cleanup
+- 2026-05-21 fix(scene-inspector): RAW extension whitelist + dialog:allow-save ACL
+- 2026-05-21 feat(internal): add Scene Inspector throwaway tool — folder->scene_classifier batch inference + read-only inspection modal
+- 2026-05-20 fix(xmp): remove broken separate-folder config, enforce XMP always next-to-RAW
+- 2026-05-20 feat(post-export): wire activity modal to replace static export text
+- 2026-05-20 fix(camera-profile-presets): white_endpoint sign — LR Whites +N lifts, not compresses
+- 2026-05-20 feat(colour): fill Layer 4d CameraProfile preset math post-co-review
+- 2026-05-20 feat(app): Manual Edit screen v1 turn 2 — fill 7 remaining panels + slider alignment polish + dropdown/toggle primitives
+- 2026-05-20 fix(manual-edit): Tauri 2 dialog + drag-drop patterns
+- 2026-05-20 feat(colour): scaffold Layer 4d CameraProfile baked-preset math (pre co-review identity placeholders, safe-to-ship no-op)
+- 2026-05-20 docs(operators): refresh comment headers post-polarity-inversion v1.0.0-rc1
+- 2026-05-20 pipeline_handoff.md
+- 2026-05-20 feat(pipeline): wire all v1 LR-bridge ports as default + polarity inversion to FLAT_FALLBACK kill-switch + bump v1.0.0-rc1
+- 2026-05-19 feat(operators): add basic/white_balance — continuous D65-relative WB + Duv Tint (closes Basic panel) [opt-in]
+- 2026-05-19 feat(operators): add geometry/lens — manual distortion + CA R/B + Auto Lateral CA (net-new, opt-in) [perf-deferred root-cause B]
+- 2026-05-19 feat(operators): add effect/grain — faithful darktable grain.c port (Simplex+paper-response, OkL*) [DEFAULT, perf-deferred]
+- 2026-05-19 feat(operators): add effect/vignette (LR PV2012 Post-Crop Vignetting, 6-param, 3 style modes) [DEFAULT]
+- 2026-05-19 feat(operators): add detail/defringe (LR purple/green Defringe, 6-param, edge-localized) [perf-deferred]
+- 2026-05-19 feat(operators): add detail/noise_reduction (LR Luminance + Color NR, 6-param) [perf-deferred]
+- 2026-05-19 fix(xmp): gate Fuji-only sidecar fields on Fuji intent
+- 2026-05-19 feat(operators): add geometry/transform (flip + straighten + manual perspective + crop) [warp perf-deferred]
+- 2026-05-19 feat(operators): add point_curves (Tone Curve point mode: master + per-channel RGB)
+- 2026-05-19 feat(operators): add dehaze (dark-channel-prior, He et al. 2009)
+- 2026-05-19 test(render): widen perf-deferred regression guards 1800/800 -> 2500ms
+- 2026-05-19 feat(operators): add sharpening (Amount/Radius/Detail/Masking USM) [perf-deferred]
+- 2026-05-19 refactor(render): expose box_blur_3pass + edge_mask for explicit use (NOT a perf path for lc_bands)
+- 2026-05-19 feat(operators): add local_contrast_bands (Texture+Clarity coupling) [perf-deferred]
+- 2026-05-19 feat(pipeline): promote ported HSL to default + wire calibration (X-Trans blocker lifted)
+- 2026-05-19 feat(operators): add calibration (legacy ShadowTint + per-primary HS) using shared Oklab
+- 2026-05-19 feat(operators): add hsl 8-band Color Mixer using the shared Oklab kernel
+- 2026-05-19 feat(operators): add color_grading using the shared Oklab kernel
+- 2026-05-19 refactor(render): extract shared Oklab SIMD kernel, close vibrance_sat perf-deferred
+- 2026-05-19 chore(render): fmt-clean the crate (cosmetic only, no logic)
+- 2026-05-19 feat(operators): port contrast from darktable
+- 2026-05-19 feat(operators): port exposure from darktable
+- 2026-05-19 docs(operators): update header convention pointer to renamed template
+- 2026-05-19 docs(render): RESUME 2026-05-19 handoff — per-operator profile + demosaic TODO
+- 2026-05-19 fix(render): rename decode_demosaic_ms -> decode_ms (was mislabelled)
+- 2026-05-19 feat(render): per-operator wall-time line in render_with
+- 2026-05-19 perf(render): O(N) running-sum box blur (was O(N*r) re-summation)
+- 2026-05-19 perf(render): flush subnormals (FTZ+DAZ) on render + rayon workers
+- 2026-05-18 feat(render): per-stage timing + loud warn on missing XMP sidecar
+- 2026-05-18 perf(scene-classifier): cap GPU session pool (was warming up to 16)
+- 2026-05-18 perf(ai-denoise): cache ONNX session across export batch + constant tile shape
+- 2026-05-18 fix(tools): node fallback for settings merge + non-fatal on missing runtime
+- 2026-05-18 fix(tools): derive Windows-native memory key correctly + add --key override
+- 2026-05-18 fix(tools): skip byte-identical memory files, rename incoming suffix
+- 2026-05-18 feat(ai-denoise): ship raw-denoiser model + always-on export modal; fix CUDA cuFFT root cause
+- 2026-05-17 fix(ai-denoise): crash OOM (sequential batch) + CUDA-dir lever + visible UI status
+- 2026-05-17 feat(app): [EXPERIMENTAL] AI raw-denoise JPG export on post-produce tab
+- 2026-05-17 feat: restyle minimo
+- 2026-05-17 render(ai-denoise): CUDA execution provider + CPU fallback
+- 2026-05-17 render(ai-denoise): wire RawNIND ONNX denoiser at the camera-linear seam
+- 2026-05-17 chore: fix corrupted .gitignore line + ignore/untrack Python bytecode
+- 2026-05-17 render(xtrans): env-gated worms-investigation instruments
+- 2026-05-17 render(hsl): low-pass the HSL adjustment field (Fuji bokeh blob fix)
+- 2026-05-17 core: external Linear DCP ForwardMatrix support (REDLNX_DCP)
+- 2026-05-17 render: Lightroom-style edge/detail mask for Texture/Clarity/Sharpen
+- 2026-05-17 render(xtrans): faithful LibRaw xyz_cam in cielab (X-Trans worms root-cause fix)
+- 2026-05-17 render(xtrans): ship 3-pass Markesteijn (validated, staleness fix)
+- 2026-05-17 render(amaze): env-gated REDLNX_AMAZE_DIAG dispatch/run diagnostics
+- 2026-05-17 render(amaze): faithful line-by-line port of AMaZE body (Bayer)
+- 2026-05-17 docs(render): record AMaZE scaffold + faithful-port plan/entry for next unit
+- 2026-05-17 feat(render): scaffold AMaZE Bayer demosaic (GPL-3, feature amaze, delegates AAHD)
+- 2026-05-17 docs(render): record P0 done + demosaic-vs-standard analysis + AMaZE decision
+- 2026-05-17 feat(render): LibRaw P0 highlight reconstruction (faithful port, default-OFF)
+- 2026-05-17 refactor(app/ui): split the 4 big CSS monoliths into per-section files
+- 2026-05-17 refactor(app/ui): split JS monoliths into modules; assemble index.html at build time
+- 2026-05-17 docs(render): record raw_processor split + P1 scaffold + rawler analysis
+- 2026-05-17 feat(render): scaffold LibRaw P1 pre-demosaic CFA cleanup seam (no-op)
+- 2026-05-17 refactor(core): split raw_processor.rs (2990 LOC) into raw_processor/ submodules
+- 2026-05-17 docs(render): mark demosaic split done + document REDLNX_DEMOSAIC_DUMP
+- 2026-05-17 feat(render): split demosaic into camera-linear + colour-matrix stages
+- 2026-05-16 docs(raw-denoise): validation methodology & acceptance criteria
+- 2026-05-16 docs(raw-denoise): match_gain resolved; A-now+bridge+B-fallback decision
+- 2026-05-16 docs(raw-denoise): clean-weights = train CC0+CC-BY from clean init; ProPhoto seam
+- 2026-05-16 docs(raw-denoise): licensing corrected (no BY-SA) + model domain pinned
+- 2026-05-16 docs(raw-denoise): eval gate PASS → USE pretrained; sharpen licensing blocker
+- 2026-05-16 docs(render): handoff — tone/colour investigation closed, deferred items
+- 2026-05-16 feat(render): gentle Lottes black-point+highlight S, Sony scene-grey 1.00
+- 2026-05-16 docs(render): handoff — AAHD+per-maker done, next-session plan, SSOT pointers
+- 2026-05-16 feat(render): faithful LibRaw AAHD Bayer demosaic + per-maker scene-grey
+- 2026-05-16 docs(raw-denoise): data sourcing decided + eval-first bring-up
+- 2026-05-16 docs: in-pipeline AI raw-denoise design (no-DNG, P1-locus, OIDN Tier-3)
+- 2026-05-16 docs(render): point to canonical libraw-stage contract, drop parallel copy
+- 2026-05-16 docs: LibRaw ported-stages RedLnx integration contract
+- 2026-05-16 docs: scene-aware mask patterns design (genre-keyed dormant seam)
+- 2026-05-16 fix(profiling): robust median + sign-consistency gate for learned mask deltas
+- 2026-05-16 chore: stop tracking Python bytecode
+- 2026-05-16 chore(diag): add --scan to lrcat_mask_diag for catalog encoding forensics
+- 2026-05-16 fix(profiling): per-record mask usage_pct + learn moire/defringe deltas
+- 2026-05-16 fix(xmp): preserve N same-type semantic masks across write→parse round-trip
+- 2026-05-16 feat(render): post-demosaic chroma smoothing kills X-Trans defocus blotches
+- 2026-05-16 fix(render): tone-curve highlights sign + WB daylight skip + baseline lift +1.9 EV
+- 2026-05-16 fix(render): camera BaselineExposure lift (+1.4 EV) + softer tone curve coefficients
+- 2026-05-16 fix(render): retune Velvia + Astia presets from fujixweekly recipes
+- 2026-05-16 feat(render): Markesteijn pass 2 (Recalculate green + repeated R/B)
+- 2026-05-16 feat(render): CameraProfile bridge + HSV-LUT approximation for Fuji film looks
+- 2026-05-16 fix(render): morning calibration — exposure (soft-clip), WB shift factor, HSL gradient gate
+- 2026-05-16 feat(render): Frank Markesteijn 1-pass demosaicer for X-Trans (port from darktable)
+- 2026-05-16 fix(render): WB direction, master point curve, X-Trans neighborhood + 5 calibration fixes
+- 2026-05-16 feat(render): wgpu GPU pipeline scaffold (hybrid CPU/GPU)
+- 2026-05-16 feat(render): embed bundled sRGB ICC v4 profile in JPEG encoder
+- 2026-05-16 feat: experimental raster export pipeline (RAW+XMP -> JPEG/WebP/AVIF/TIFF)
+- 2026-05-16 docs: golden-set campaign resume doc (+ allowlist in .gitignore) — concert/wedding safe-batch plan + v8 spec + dataset sizing
+- 2026-05-16 docs(handoff): RETTIFICA 2b — populate Portrait for intentional portrait/editorial; end-to-end GOLDEN validation
+- 2026-05-15 docs: handoff — golden-set workstream, prompt v7, lighting-strip + curation
+- 2026-05-15 feat(dataset): strip VLM lighting tags from training export + golden-set audit tooling
+- 2026-05-15 feat(auto-tagger): prompt v7 — STEP-0 perceptual human-presence de-bias
+- 2026-05-15 feat(dataset): authoritative tagSource provenance + Verify-folder batch commit
+- 2026-05-15 fix(dataset): real tag_source/auto_* provenance in export manifest (TODO-2) + handoff quick-resume
+- 2026-05-15 merge: branch_0.1 '11-May dataset FINAL' GUI + today's auto-tagger/cache (best of both worlds)
+- 2026-05-15 feat(dataset): AI auto-tag UI + persistent per-photo cache + Ollama fixes
+- 2026-05-15 refactor(scene-taxonomy): GATE 0 - reconcile dataset tooling to 20-strict
+- 2026-05-15 feat(auto-tagger): scene-honest prompt v5 + deterministic tag normalization
+- 2026-05-15 docs: auto-tagger session handoff for cross-machine resume
+- 2026-05-15 feat:new smoke
+- 2026-05-15 ai:Assistant
+- 2026-05-11 feat: dataset FINAL
+- 2026-05-11 feat:new dataset gui
+- 2026-05-11 Merge branch_0.1 into main · UI refactor pass landed
+- 2026-05-11 Merge refactor/impeccable-product-pass into branch_0.1
+- 2026-05-11 feat: ui pass — home redesign, style packs drill-down, nav polish
+- 2026-05-11 mini_fix
+- 2026-05-10 feat:fix home
+- 2026-05-10 feat: new scene engine in training
+- 2026-05-10 fix: tema e dataset selection
+- 2026-05-08 feat: liberation menu
+- 2026-05-07 data_set_FINAL
+- 2026-05-07 new dataset pack
+- 2026-05-06 dataset_fina
+- 2026-05-06 New_Scene_Classifier
+- 2026-05-06 fix vari2
+- 2026-05-06 fix vari
+- 2026-05-03 feat: face anon
+- 2026-05-03 Merge branch 'main' of https://github.com/dagnele89/redlnx
+- 2026-05-03 feat:py_train
+- 2026-05-02 update scene classifier model
+- 2026-05-02 fix_py_2
+- 2026-05-02 fix_py
+- 2026-05-02 pytorch
+- 2026-05-02 train: new_model_classifier
+- 2026-05-02 fix: better ML
+- 2026-05-02 feat: imageABtestv2
+- 2026-05-02 feat: new image process
+- 2026-05-02 fix:visual approx
+- 2026-05-02 fix: thumbs2
+- 2026-05-02 fix:thumbs
+- 2026-05-02 fix:dio ce la mandi buona
+- 2026-05-01 fix: collection set train
+- 2026-05-01 fix: multipack-postproduce-regression-FIX-v2-and-cache
+- 2026-05-01 fix: New_Train_V3
+- 2026-05-01 change_in_readme
+- 2026-05-01 v_0.1.4_NEW_VERSION_MULTILINGUAL
+- 2026-05-01 feat: lang
+- 2026-05-01 feat: new train
+- 2026-05-01 fix: reinforce learn
+- 2026-05-01 feat: scene recognition v3
+
+## 2026-04
+
+- 2026-04-30 fix: curve point
+- 2026-04-30 fix: big update xmp folders
+- 2026-04-30 feat: improve style pack covers and detail UX
+- 2026-04-30 chore: bump version to 0.1.3
+- 2026-04-30 feat: little fixes
+- 2026-04-29 feat:piccoli fix
+- 2026-04-29 feat: add linux webgpu runtime support
+- 2026-04-29 feat: new version
+- 2026-04-29 feat: fix minori ui
+- 2026-04-28 feat: new ui mini pack
+- 2026-04-28 feat:wb-pro v13 Fix tint con planckian locus
+- 2026-04-28 feat: wb-pro-v12
+- 2026-04-27 feat: New white balance v3
+- 2026-04-26 feat:WB new v1
+- 2026-04-26 v11-cull
+- 2026-04-26 cull v10
+- 2026-04-26 fix culling v9
+- 2026-04-26 fix:v8thumbAndCull
+- 2026-04-26 fix:v7
+- 2026-04-26 fix: v6cull
+- 2026-04-26 fix:cull v5
+- 2026-04-26 fix: cull 4
+- 2026-04-26 fix: motore cul
+- 2026-04-25 feat: new culling AI
+- 2026-04-25 ignore generated Tauri schemas
+- 2026-04-25 fix:cullingv3
+- 2026-04-24 fix: component traing ui
+- 2026-04-24 feat: cuda down
+- 2026-04-24 feat: piccola modifica readme
+- 2026-04-24 feat: fix cuda
+- 2026-04-24 fix: ui fixes
+- 2026-04-24 feat: fix euristic
+- 2026-04-24 feat: refactor ux and slider style
+- 2026-04-23 feat: culling feature
+- 2026-04-23 feat: fix raddrizzo foto e altro
+- 2026-04-23 feat: pulizia interfaccia
+- 2026-04-22 feat: new config tab
+- 2026-04-22 feat: new readme
+- 2026-04-22 feat: logo!
+- 2026-04-22 feat: prepare cross-platform releases and launch assets
+- 2026-04-21 First release, portato il mappazzzone da gitlab a base in rust
+

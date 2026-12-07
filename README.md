@@ -14,6 +14,10 @@
   With RedLnx you organize, develop and edit your photos with the same power as proprietary, paid software, all on your computer.
 </p>
 
+> [!NOTE]
+> **This repository is older than it looks.**
+> RedLnx started as a personal project in a private repository, and some of my personal keys and files ended up in its history. So this repository starts from a clean export. The log of those months, 3,816 commits from April to December 2026, is in [HISTORY.md](HISTORY.md). Before that first commit there were experiments and pieces I recycled: they stayed on GitLab and are a different thing from RedLnx. From here on, development happens in the open.
+
 ---
 
 <p align="center">
