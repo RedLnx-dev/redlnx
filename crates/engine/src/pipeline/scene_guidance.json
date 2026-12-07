@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "doc": "Data-driven scene-content guidance: the per-scene operator nudges of apply_scene_content_guidance. Each nudge is applied as clamp(op + round(coef * strength)), where `strength` is the scene_strength computed in adaptation.rs. The clamp range is intrinsic to each `op` and lives in the interpreter, not here. Forward-compat: the `scenes` selector is a list of opaque tag names resolved by name at runtime, so re-keying onto the six native axes is a data edit (swap the names) rather than a code change; the rule shape and the interpreter apply-loop stay identical.",
+  "scene_rules": [
+    {
+      "scenes": ["Portrait", "Studio", "Wedding", "Ceremony"],
+      "nudges": [
+        { "op": "clarity", "coef": -4.0 },
+        { "op": "texture", "coef": -5.0 }
+      ]
+    },
+    {
+      "scenes": ["Landscape", "Desert", "Snow", "Forest", "Water", "Panorama"],
+      "nudges": [
+        { "op": "dehaze", "coef": 6.0 },
+        { "op": "clarity", "coef": 4.0 }
+      ]
+    },
+    {
+      "scenes": ["Night", "Astro"],
+      "nudges": [
+        { "op": "highlights", "coef": -8.0 },
+        { "op": "shadows", "coef": 6.0 },
+        { "op": "noise_reduction.luminance", "coef": 8.0 }
+      ]
+    },
+    {
+      "scenes": ["Concert"],
+      "nudges": [
+        { "op": "highlights", "coef": -6.0 },
+        { "op": "shadows", "coef": 5.0 },
+        { "op": "clarity", "coef": 3.0 }
+      ]
+    },
+    {
+      "scenes": ["Food"],
+      "nudges": [
+        { "op": "texture", "coef": -4.0 },
+        { "op": "saturation", "coef": 5.0 }
+      ]
+    },
+    {
+      "scenes": ["Sports"],
+      "nudges": [
+        { "op": "clarity", "coef": 5.0 },
+        { "op": "contrast", "coef": 4.0 }
+      ]
+    },
+    {
+      "scenes": ["Monochrome"],
+      "nudges": [
+        { "op": "saturation", "coef": -12.0 },
+        { "op": "vibrance", "coef": -8.0 }
+      ]
+    },
+    {
+      "scenes": ["Street", "Urban"],
+      "nudges": [
+        { "op": "clarity", "coef": 4.0 },
+        { "op": "contrast", "coef": 5.0 }
+      ]
+    }
+  ]
+}

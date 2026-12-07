@@ -1,0 +1,55 @@
+id: com.redlnx.client
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: redlnx-app
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  # Vulkan and CUDA. `dri` also binds /dev/nvidia*; the host driver's Vulkan
+  # ICD and libcuda come from the matching org.freedesktop.Platform.GL.nvidia-*
+  # extension, which flatpak installs beside the host driver.
+  - --device=dri
+  # Linux ships no ONNX Runtime core: the CUDA/WebGPU runtimes, feature models,
+  # camera looks and the plugin index are downloaded from Settings, and the map
+  # loads its tiles. Without network the app has no inference at all.
+  - --share=network
+  # The folder picker is a GTK dialog, not the file chooser portal, and the
+  # catalog stores real paths and writes XMP sidecars beside the RAW files: the
+  # photo folders must be visible at their own paths, at home and on external
+  # disks.
+  - --filesystem=home
+  - --filesystem=/run/media
+  - --filesystem=/media
+  - --filesystem=/mnt
+  # Display profile: colord's default profile for the monitor, and the system
+  # profiles it points at.
+  - --system-talk-name=org.freedesktop.ColorManager
+  - --filesystem=/var/lib/colord/icc:ro
+modules:
+  - name: redlnx
+    buildsystem: simple
+    sources:
+      # Copied here by the release job from the .deb of the same run.
+      - type: file
+        path: redlnx.deb
+      - type: file
+        path: com.redlnx.client.desktop
+      - type: file
+        path: com.redlnx.client.metainfo.xml
+      - type: file
+        path: ../icons/app-icon.svg
+      - type: file
+        path: ../icons/128x128.png
+    build-commands:
+      - ar x redlnx.deb
+      - tar -xf data.tar.*
+      - install -Dm755 usr/bin/redlnx-app /app/bin/redlnx-app
+      # Tauri resolves its resources at `<exe>/../lib/<productName>`.
+      - mkdir -p /app/lib
+      - cp -a usr/lib/RedLnx /app/lib/RedLnx
+      - install -Dm644 com.redlnx.client.desktop /app/share/applications/com.redlnx.client.desktop
+      - install -Dm644 com.redlnx.client.metainfo.xml /app/share/metainfo/com.redlnx.client.metainfo.xml
+      - install -Dm644 app-icon.svg /app/share/icons/hicolor/scalable/apps/com.redlnx.client.svg
+      - install -Dm644 128x128.png /app/share/icons/hicolor/128x128/apps/com.redlnx.client.png

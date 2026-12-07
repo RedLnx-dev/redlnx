@@ -1,0 +1,48 @@
+RedLnx — t3mujinpack film-emulation LUT attribution
+===================================================
+
+The `*.cube.gz` look files in this directory are DERIVED from the t3mujinpack
+film-emulation HaldCLUT collection:
+
+    t3mujinpack  —  https://github.com/t3mujinpack/t3mujinpack
+    © 2017 João Almeida.
+
+Licence
+-------
+t3mujinpack is licensed under the **MIT License**. The full MIT text is kept
+alongside this notice as `LICENSE` (verbatim from upstream). The MIT licence
+requires that the copyright notice and permission notice be preserved in all
+copies or substantial portions of the Software — this NOTICE + the `LICENSE`
+file satisfy that obligation for the bundled/derived look files.
+
+RedLnx as a whole is licensed under the **GNU Affero General Public License v3.0
+(AGPL-3.0)**. MIT is a permissive licence, one-way compatible with AGPL-3.0, so
+these MIT-licensed assets bundle inside the AGPL-3.0 work with no friction. The
+RedLnx code that loads and applies them (`crates/render/src/packs.rs`,
+`operators/lut3d/`) is AGPL-3.0 RedLnx.
+
+What is bundled (and how it was DERIVED)
+----------------------------------------
+Upstream ships each film emulation as a level-12 HaldCLUT PNG (1728×1728 px,
+i.e. a native 144³ cube, ~1 MB each; 58 MB for the full 51-emulation set).
+Bundling that verbatim would bloat the repository, so each look here was
+RESAMPLED — through RedLnx's own `load_hald_clut_resampled` + `.cube` writer —
+down to a compact 25³ cube and gzipped (`.cube.gz`, ~90–135 KB each). The
+resampling is a faithful reduction of the upstream look; no colour intent is
+added or removed by RedLnx.
+
+  * 24 curated emulations (the full 12-strong Black-and-White set + 12
+    representative Colour Negative / Colour Slide stocks). ~2.5 MB total.
+
+The full 51-emulation upstream set (and higher-resolution cubes) is intended to
+be distributed out-of-tree (runtime-deps / release download), NOT committed to
+the repository — the loader picks it up automatically once present in the user
+packs directory (`<app_data_dir>/packs/`), scanned identically to this bundled
+pack.
+
+Trademark note
+--------------
+Film-stock names (Kodak, Fuji, Ilford, Agfa, …) are trademarks of their
+respective owners and appear here only as t3mujinpack's own descriptive
+emulation labels. They are not, and are not presented as, official
+manufacturer colour profiles.

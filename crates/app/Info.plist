@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Merged into the bundle's Info.plist: the reason macOS shows when
+	     RedLnx first opens photos in a protected place. -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>RedLnx opens the photos you choose on the Desktop and saves their edits in XMP sidecars beside them.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>RedLnx opens the photos you choose in Documents and saves their edits in XMP sidecars beside them.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>RedLnx opens the photos you choose in Downloads and saves their edits in XMP sidecars beside them.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>RedLnx opens the photos you choose on external drives and cards and saves their edits in XMP sidecars beside them.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>RedLnx opens the photos you choose on network drives and saves their edits in XMP sidecars beside them.</string>
+</dict>
+</plist>

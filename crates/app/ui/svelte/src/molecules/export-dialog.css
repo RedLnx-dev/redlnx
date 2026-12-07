@@ -1,0 +1,136 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+.export-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--space-md);
+  background: var(--modal-scrim);
+}
+
+.export-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(60rem, calc(100vw - var(--space-xl)));
+  max-height: calc(100dvh - var(--space-xl));
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--brut-shadow);
+}
+/* On the page the card stands on the page's own colour and needs its edge;
+   the modal has the scrim and its shadow. */
+.export-dialog-page { border: 1px solid var(--border-light); }
+
+.export-dialog > header,
+.export-dialog > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  flex-shrink: 0;
+}
+
+.export-dialog > header { border-bottom: 1px solid var(--border); }
+.export-dialog > footer { border-top: 1px solid var(--border); justify-content: flex-end; }
+.export-dialog h2 { margin: 0; color: var(--text-bright); font-size: var(--fs-lg); }
+.export-dialog .export-body { display: grid; gap: var(--space-md); padding: var(--space-md); overflow-y: auto; min-height: 0; }
+.export-dialog fieldset { display: grid; gap: var(--space-md); min-width: 0; margin: 0; padding: 0; border: 0; }
+.export-dialog fieldset[hidden] { display: none; }
+.export-dialog .export-feedback { padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--border); max-height: 30dvh; overflow-y: auto; flex: none; }
+.export-dialog .export-result { margin: 0; color: var(--success); font-size: var(--fs-xs); }
+.export-dialog .export-result.error { color: var(--error); }
+.export-dialog summary { cursor: pointer; }
+
+/* One label / control row per setting; the rows are also emitted by the
+   option and recipe components, hence the unscoped classes. */
+.export-dialog .export-fields {
+  display: grid;
+  /* A fixed label column: the two sets of rows line up with each other. */
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  max-width: 64rem;
+}
+.export-dialog .export-fields[hidden] { display: none; }
+/* As tall as a field and at the top of its row: a label stays on the first
+   line of a control that wraps onto more. */
+.export-dialog .export-label {
+  align-self: start;
+  color: var(--text-muted);
+  font: 700 var(--fs-2xs) / var(--space-xl) var(--mono);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+}
+.export-dialog .export-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  min-height: var(--space-xl);
+}
+/* A list is as wide as its longest entry: a long style name stays in the row. */
+.export-dialog .export-control > .kit-select { max-width: calc(var(--space-xl) * 8); }
+/* One height for every field of the dialog. */
+.export-dialog :is(.form-input, .kit-select, .destination-tile) {
+  min-height: var(--space-xl);
+  padding-block: var(--space-2xs);
+  font-size: var(--fs-xs);
+}
+
+.export-dialog .destination-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  padding-inline: var(--space-sm);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.export-dialog .destination-tile:hover,
+.export-dialog .destination-tile:focus-visible { border-color: var(--primary); }
+.export-dialog .destination-icon { display: flex; color: var(--primary); flex-shrink: 0; }
+/* A path keeps the case of the disk. */
+.export-dialog .destination-path { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text-muted); font-weight: 500; text-transform: none; }
+.export-dialog .destination-tile.is-set .destination-path { color: var(--text-bright); }
+.export-dialog .browse-label { color: var(--primary); }
+.export-dialog .watermark-row { flex: 1; max-width: calc(var(--space-xl) * 12); }
+/* The watermark's own list, dressed as the fields beside it. */
+.export-dialog .watermark-row .combo-trigger { border-color: var(--border); font-weight: 500; }
+.export-dialog > footer svg { width: var(--space-sm); height: var(--space-sm); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 52rem) {
+  .export-dialog .export-fields { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xs); }
+  .export-dialog .export-fields > .export-label:not(:first-child) { margin-top: var(--space-sm); }
+  .export-dialog > footer { flex-wrap: wrap; }
+}

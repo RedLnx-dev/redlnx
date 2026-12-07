@@ -1,0 +1,583 @@
+7767517
+581 693
+Input                    in0                      0 1 in0
+Input                    in1                      0 1 in1
+BinaryOp                 div_0                    1 1 in0 2 0=3 1=1 2=6.66503906e-2
+Split                    splitncnn_0              1 2 2 3 4
+Convolution              conv_40                  1 1 4 5 0=32 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=864
+Split                    splitncnn_1              1 3 5 6 7 8
+Reduction                mean_177                 1 1 8 9 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_1                    2 1 6 9 10 0=1
+Split                    splitncnn_2              1 2 10 11 12
+UnaryOp                  pow_2                    1 1 11 13 0=4
+Reduction                mean_178                 1 1 13 14 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1448           0 1 15 0=1 1=1 2=32
+MemoryData               onnx::Add_1454           0 1 16 0=1 1=1 2=32
+BinaryOp                 add_3                    1 1 14 17 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_4                   1 1 17 18 0=5
+BinaryOp                 div_5                    2 1 12 18 19 0=3
+BinaryOp                 mul_6                    2 1 15 19 20 0=2
+BinaryOp                 add_7                    2 1 20 16 21 0=0
+Convolution              conv_41                  1 1 21 22 0=64 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=2048
+ConvolutionDepthWise     convdw_213               1 1 22 23 0=64 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=576 7=64
+Slice                    tensor_split_0           1 2 23 24 25 -23300=2,32,-233 1=0
+BinaryOp                 mul_8                    2 1 24 25 26 0=2
+Split                    splitncnn_3              1 2 26 27 28
+Pooling                  gap_18                   1 1 28 29 0=1 4=1
+Reshape                  reshape_122              1 1 in1 30 0=1 1=1 2=1
+Split                    splitncnn_4              1 18 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48
+Reshape                  reshape_123              1 1 29 49 0=1 1=1 2=-1
+Concat                   cat_0                    2 1 49 31 50 0=0
+Permute                  permute_86               1 1 50 51 0=3
+Reshape                  reshape_124              1 1 51 52 0=33 1=1
+Gemm                     gemm_0                   1 1 52 53 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=32 9=33
+Reshape                  reshape_125              1 1 53 54 0=32 1=1 2=1
+Permute                  permute_87               1 1 54 55 0=4
+BinaryOp                 mul_9                    2 1 27 55 56 0=2
+Convolution              conv_42                  1 1 56 57 0=32 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=1024
+MemoryData               model.encoders.0.0.trunk.0.alpha 0 1 58 0=1 1=1 2=32
+BinaryOp                 mul_10                   2 1 58 57 59 0=2
+BinaryOp                 add_11                   2 1 7 59 60 0=0
+Split                    splitncnn_5              1 3 60 61 62 63
+Reduction                mean_179                 1 1 63 64 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_12                   2 1 61 64 65 0=1
+Split                    splitncnn_6              1 2 65 66 67
+UnaryOp                  pow_13                   1 1 66 68 0=4
+Reduction                mean_180                 1 1 68 69 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1461           0 1 70 0=1 1=1 2=32
+MemoryData               onnx::Add_1467           0 1 71 0=1 1=1 2=32
+BinaryOp                 add_14                   1 1 69 72 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_15                  1 1 72 73 0=5
+BinaryOp                 div_16                   2 1 67 73 74 0=3
+BinaryOp                 mul_17                   2 1 70 74 75 0=2
+BinaryOp                 add_18                   2 1 75 71 76 0=0
+Convolution              conv_43                  1 1 76 77 0=64 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=2048
+Slice                    tensor_split_1           1 2 77 78 79 -23300=2,32,-233 1=0
+BinaryOp                 mul_19                   2 1 78 79 80 0=2
+Split                    splitncnn_7              1 2 80 81 82
+Pooling                  gap_19                   1 1 82 83 0=1 4=1
+Reshape                  reshape_126              1 1 83 84 0=1 1=1 2=-1
+Concat                   cat_1                    2 1 84 32 85 0=0
+Permute                  permute_88               1 1 85 86 0=3
+Reshape                  reshape_127              1 1 86 87 0=33 1=1
+Gemm                     gemm_1                   1 1 87 88 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=32 9=33
+Reshape                  reshape_128              1 1 88 89 0=32 1=1 2=1
+Permute                  permute_89               1 1 89 90 0=4
+BinaryOp                 mul_20                   2 1 81 90 91 0=2
+Convolution              conv_44                  1 1 91 92 0=32 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=1024
+MemoryData               model.encoders.0.0.trunk.1.alpha 0 1 93 0=1 1=1 2=32
+BinaryOp                 mul_21                   2 1 93 92 94 0=2
+BinaryOp                 add_22                   2 1 62 94 95 0=0
+Split                    splitncnn_8              1 2 95 96 97
+Convolution              conv_45                  1 1 97 98 0=64 1=2 11=2 12=1 13=2 14=0 2=1 3=2 4=0 5=1 6=8192
+Split                    splitncnn_9              1 3 98 99 100 101
+Reduction                mean_181                 1 1 101 102 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_23                   2 1 99 102 103 0=1
+Split                    splitncnn_10             1 2 103 104 105
+UnaryOp                  pow_24                   1 1 104 106 0=4
+Reduction                mean_182                 1 1 106 107 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1474           0 1 108 0=1 1=1 2=64
+MemoryData               onnx::Add_1480           0 1 109 0=1 1=1 2=64
+BinaryOp                 add_25                   1 1 107 110 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_26                  1 1 110 111 0=5
+BinaryOp                 div_27                   2 1 105 111 112 0=3
+BinaryOp                 mul_28                   2 1 108 112 113 0=2
+BinaryOp                 add_29                   2 1 113 109 114 0=0
+Convolution              conv_46                  1 1 114 115 0=128 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=8192
+ConvolutionDepthWise     convdw_214               1 1 115 116 0=128 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=1152 7=128
+Slice                    tensor_split_2           1 2 116 117 118 -23300=2,64,-233 1=0
+BinaryOp                 mul_30                   2 1 117 118 119 0=2
+Split                    splitncnn_11             1 2 119 120 121
+Pooling                  gap_20                   1 1 121 122 0=1 4=1
+Reshape                  reshape_129              1 1 122 123 0=1 1=1 2=-1
+Concat                   cat_2                    2 1 123 33 124 0=0
+Permute                  permute_90               1 1 124 125 0=3
+Reshape                  reshape_130              1 1 125 126 0=65 1=1
+Gemm                     gemm_2                   1 1 126 127 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=64 9=65
+Reshape                  reshape_131              1 1 127 128 0=64 1=1 2=1
+Permute                  permute_91               1 1 128 129 0=4
+BinaryOp                 mul_31                   2 1 120 129 130 0=2
+Convolution              conv_47                  1 1 130 131 0=64 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=4096
+MemoryData               model.encoders.1.0.trunk.0.alpha 0 1 132 0=1 1=1 2=64
+BinaryOp                 mul_32                   2 1 132 131 133 0=2
+BinaryOp                 add_33                   2 1 100 133 134 0=0
+Split                    splitncnn_12             1 3 134 135 136 137
+Reduction                mean_183                 1 1 137 138 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_34                   2 1 135 138 139 0=1
+Split                    splitncnn_13             1 2 139 140 141
+UnaryOp                  pow_35                   1 1 140 142 0=4
+Reduction                mean_184                 1 1 142 143 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1487           0 1 144 0=1 1=1 2=64
+MemoryData               onnx::Add_1493           0 1 145 0=1 1=1 2=64
+BinaryOp                 add_36                   1 1 143 146 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_37                  1 1 146 147 0=5
+BinaryOp                 div_38                   2 1 141 147 148 0=3
+BinaryOp                 mul_39                   2 1 144 148 149 0=2
+BinaryOp                 add_40                   2 1 149 145 150 0=0
+Convolution              conv_48                  1 1 150 151 0=128 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=8192
+Slice                    tensor_split_3           1 2 151 152 153 -23300=2,64,-233 1=0
+BinaryOp                 mul_41                   2 1 152 153 154 0=2
+Split                    splitncnn_14             1 2 154 155 156
+Pooling                  gap_21                   1 1 156 157 0=1 4=1
+Reshape                  reshape_132              1 1 157 158 0=1 1=1 2=-1
+Concat                   cat_3                    2 1 158 34 159 0=0
+Permute                  permute_92               1 1 159 160 0=3
+Reshape                  reshape_133              1 1 160 161 0=65 1=1
+Gemm                     gemm_3                   1 1 161 162 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=64 9=65
+Reshape                  reshape_134              1 1 162 163 0=64 1=1 2=1
+Permute                  permute_93               1 1 163 164 0=4
+BinaryOp                 mul_42                   2 1 155 164 165 0=2
+Convolution              conv_49                  1 1 165 166 0=64 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=4096
+MemoryData               model.encoders.1.0.trunk.1.alpha 0 1 167 0=1 1=1 2=64
+BinaryOp                 mul_43                   2 1 167 166 168 0=2
+BinaryOp                 add_44                   2 1 136 168 169 0=0
+Split                    splitncnn_15             1 2 169 170 171
+Convolution              conv_50                  1 1 171 172 0=128 1=2 11=2 12=1 13=2 14=0 2=1 3=2 4=0 5=1 6=32768
+Split                    splitncnn_16             1 3 172 173 174 175
+Reduction                mean_185                 1 1 175 176 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_45                   2 1 173 176 177 0=1
+Split                    splitncnn_17             1 2 177 178 179
+UnaryOp                  pow_46                   1 1 178 180 0=4
+Reduction                mean_186                 1 1 180 181 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1500           0 1 182 0=1 1=1 2=128
+MemoryData               onnx::Add_1506           0 1 183 0=1 1=1 2=128
+BinaryOp                 add_47                   1 1 181 184 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_48                  1 1 184 185 0=5
+BinaryOp                 div_49                   2 1 179 185 186 0=3
+BinaryOp                 mul_50                   2 1 182 186 187 0=2
+BinaryOp                 add_51                   2 1 187 183 188 0=0
+Convolution              conv_51                  1 1 188 189 0=256 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=32768
+ConvolutionDepthWise     convdw_215               1 1 189 190 0=256 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=2304 7=256
+Slice                    tensor_split_4           1 2 190 191 192 -23300=2,128,-233 1=0
+BinaryOp                 mul_52                   2 1 191 192 193 0=2
+Split                    splitncnn_18             1 2 193 194 195
+Pooling                  gap_22                   1 1 195 196 0=1 4=1
+Reshape                  reshape_135              1 1 196 197 0=1 1=1 2=-1
+Concat                   cat_4                    2 1 197 35 198 0=0
+Permute                  permute_94               1 1 198 199 0=3
+Reshape                  reshape_136              1 1 199 200 0=129 1=1
+Gemm                     gemm_4                   1 1 200 201 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=128 9=129
+Reshape                  reshape_137              1 1 201 202 0=128 1=1 2=1
+Permute                  permute_95               1 1 202 203 0=4
+BinaryOp                 mul_53                   2 1 194 203 204 0=2
+Convolution              conv_52                  1 1 204 205 0=128 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=16384
+MemoryData               model.encoders.2.0.trunk.0.alpha 0 1 206 0=1 1=1 2=128
+BinaryOp                 mul_54                   2 1 206 205 207 0=2
+BinaryOp                 add_55                   2 1 174 207 208 0=0
+Split                    splitncnn_19             1 3 208 209 210 211
+Reduction                mean_187                 1 1 211 212 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_56                   2 1 209 212 213 0=1
+Split                    splitncnn_20             1 2 213 214 215
+UnaryOp                  pow_57                   1 1 214 216 0=4
+Reduction                mean_188                 1 1 216 217 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1513           0 1 218 0=1 1=1 2=128
+MemoryData               onnx::Add_1519           0 1 219 0=1 1=1 2=128
+BinaryOp                 add_58                   1 1 217 220 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_59                  1 1 220 221 0=5
+BinaryOp                 div_60                   2 1 215 221 222 0=3
+BinaryOp                 mul_61                   2 1 218 222 223 0=2
+BinaryOp                 add_62                   2 1 223 219 224 0=0
+Convolution              conv_53                  1 1 224 225 0=256 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=32768
+Slice                    tensor_split_5           1 2 225 226 227 -23300=2,128,-233 1=0
+BinaryOp                 mul_63                   2 1 226 227 228 0=2
+Split                    splitncnn_21             1 2 228 229 230
+Pooling                  gap_23                   1 1 230 231 0=1 4=1
+Reshape                  reshape_138              1 1 231 232 0=1 1=1 2=-1
+Concat                   cat_5                    2 1 232 36 233 0=0
+Permute                  permute_96               1 1 233 234 0=3
+Reshape                  reshape_139              1 1 234 235 0=129 1=1
+Gemm                     gemm_5                   1 1 235 236 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=128 9=129
+Reshape                  reshape_140              1 1 236 237 0=128 1=1 2=1
+Permute                  permute_97               1 1 237 238 0=4
+BinaryOp                 mul_64                   2 1 229 238 239 0=2
+Convolution              conv_54                  1 1 239 240 0=128 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=16384
+MemoryData               model.encoders.2.0.trunk.1.alpha 0 1 241 0=1 1=1 2=128
+BinaryOp                 mul_65                   2 1 241 240 242 0=2
+BinaryOp                 add_66                   2 1 210 242 243 0=0
+Split                    splitncnn_22             1 2 243 244 245
+Convolution              conv_55                  1 1 245 246 0=256 1=2 11=2 12=1 13=2 14=0 2=1 3=2 4=0 5=1 6=131072
+Split                    splitncnn_23             1 3 246 247 248 249
+Reduction                mean_189                 1 1 249 250 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_67                   2 1 247 250 251 0=1
+Split                    splitncnn_24             1 2 251 252 253
+UnaryOp                  pow_68                   1 1 252 254 0=4
+Reduction                mean_190                 1 1 254 255 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1526           0 1 256 0=1 1=1 2=256
+MemoryData               onnx::Add_1532           0 1 257 0=1 1=1 2=256
+BinaryOp                 add_69                   1 1 255 258 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_70                  1 1 258 259 0=5
+BinaryOp                 div_71                   2 1 253 259 260 0=3
+BinaryOp                 mul_72                   2 1 256 260 261 0=2
+BinaryOp                 add_73                   2 1 261 257 262 0=0
+Convolution              conv_56                  1 1 262 263 0=512 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=131072
+ConvolutionDepthWise     convdw_216               1 1 263 264 0=512 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=4608 7=512
+Slice                    tensor_split_6           1 2 264 265 266 -23300=2,256,-233 1=0
+BinaryOp                 mul_74                   2 1 265 266 267 0=2
+Split                    splitncnn_25             1 2 267 268 269
+Pooling                  gap_24                   1 1 269 270 0=1 4=1
+Reshape                  reshape_141              1 1 270 271 0=1 1=1 2=-1
+Concat                   cat_6                    2 1 271 37 272 0=0
+Permute                  permute_98               1 1 272 273 0=3
+Reshape                  reshape_142              1 1 273 274 0=257 1=1
+Gemm                     gemm_6                   1 1 274 275 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=256 9=257
+Reshape                  reshape_143              1 1 275 276 0=256 1=1 2=1
+Permute                  permute_99               1 1 276 277 0=4
+BinaryOp                 mul_75                   2 1 268 277 278 0=2
+Convolution              conv_57                  1 1 278 279 0=256 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=65536
+MemoryData               model.encoders.3.0.trunk.0.alpha 0 1 280 0=1 1=1 2=256
+BinaryOp                 mul_76                   2 1 280 279 281 0=2
+BinaryOp                 add_77                   2 1 248 281 282 0=0
+Split                    splitncnn_26             1 3 282 283 284 285
+Reduction                mean_191                 1 1 285 286 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_78                   2 1 283 286 287 0=1
+Split                    splitncnn_27             1 2 287 288 289
+UnaryOp                  pow_79                   1 1 288 290 0=4
+Reduction                mean_192                 1 1 290 291 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1539           0 1 292 0=1 1=1 2=256
+MemoryData               onnx::Add_1545           0 1 293 0=1 1=1 2=256
+BinaryOp                 add_80                   1 1 291 294 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_81                  1 1 294 295 0=5
+BinaryOp                 div_82                   2 1 289 295 296 0=3
+BinaryOp                 mul_83                   2 1 292 296 297 0=2
+BinaryOp                 add_84                   2 1 297 293 298 0=0
+Convolution              conv_58                  1 1 298 299 0=512 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=131072
+Slice                    tensor_split_7           1 2 299 300 301 -23300=2,256,-233 1=0
+BinaryOp                 mul_85                   2 1 300 301 302 0=2
+Split                    splitncnn_28             1 2 302 303 304
+Pooling                  gap_25                   1 1 304 305 0=1 4=1
+Reshape                  reshape_144              1 1 305 306 0=1 1=1 2=-1
+Concat                   cat_7                    2 1 306 38 307 0=0
+Permute                  permute_100              1 1 307 308 0=3
+Reshape                  reshape_145              1 1 308 309 0=257 1=1
+Gemm                     gemm_7                   1 1 309 310 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=256 9=257
+Reshape                  reshape_146              1 1 310 311 0=256 1=1 2=1
+Permute                  permute_101              1 1 311 312 0=4
+BinaryOp                 mul_86                   2 1 303 312 313 0=2
+Convolution              conv_59                  1 1 313 314 0=256 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=65536
+MemoryData               model.encoders.3.0.trunk.1.alpha 0 1 315 0=1 1=1 2=256
+BinaryOp                 mul_87                   2 1 315 314 316 0=2
+BinaryOp                 add_88                   2 1 284 316 317 0=0
+Split                    splitncnn_29             1 2 317 318 319
+Convolution              conv_60                  1 1 319 320 0=512 1=2 11=2 12=1 13=2 14=0 2=1 3=2 4=0 5=1 6=524288
+Split                    splitncnn_30             1 3 320 321 322 323
+Reduction                mean_193                 1 1 323 324 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_89                   2 1 321 324 325 0=1
+Split                    splitncnn_31             1 2 325 326 327
+UnaryOp                  pow_90                   1 1 326 328 0=4
+Reduction                mean_194                 1 1 328 329 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1552           0 1 330 0=1 1=1 2=512
+MemoryData               onnx::Add_1558           0 1 331 0=1 1=1 2=512
+BinaryOp                 add_91                   1 1 329 332 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_92                  1 1 332 333 0=5
+BinaryOp                 div_93                   2 1 327 333 334 0=3
+BinaryOp                 mul_94                   2 1 330 334 335 0=2
+BinaryOp                 add_95                   2 1 335 331 336 0=0
+Convolution              conv_61                  1 1 336 337 0=1024 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=524288
+ConvolutionDepthWise     convdw_217               1 1 337 338 0=1024 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=9216 7=1024
+Slice                    tensor_split_8           1 2 338 339 340 -23300=2,512,-233 1=0
+BinaryOp                 mul_96                   2 1 339 340 341 0=2
+Split                    splitncnn_32             1 2 341 342 343
+Pooling                  gap_26                   1 1 343 344 0=1 4=1
+Reshape                  reshape_147              1 1 344 345 0=1 1=1 2=-1
+Concat                   cat_8                    2 1 345 39 346 0=0
+Permute                  permute_102              1 1 346 347 0=3
+Reshape                  reshape_148              1 1 347 348 0=513 1=1
+Gemm                     gemm_8                   1 1 348 349 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=512 9=513
+Reshape                  reshape_149              1 1 349 350 0=512 1=1 2=1
+Permute                  permute_103              1 1 350 351 0=4
+BinaryOp                 mul_97                   2 1 342 351 352 0=2
+Convolution              conv_62                  1 1 352 353 0=512 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=262144
+MemoryData               model.middle_blks.0.trunk.0.alpha 0 1 354 0=1 1=1 2=512
+BinaryOp                 mul_98                   2 1 354 353 355 0=2
+BinaryOp                 add_99                   2 1 322 355 356 0=0
+Split                    splitncnn_33             1 3 356 357 358 359
+Reduction                mean_195                 1 1 359 360 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_100                  2 1 357 360 361 0=1
+Split                    splitncnn_34             1 2 361 362 363
+UnaryOp                  pow_101                  1 1 362 364 0=4
+Reduction                mean_196                 1 1 364 365 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1565           0 1 366 0=1 1=1 2=512
+MemoryData               onnx::Add_1571           0 1 367 0=1 1=1 2=512
+BinaryOp                 add_102                  1 1 365 368 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_103                 1 1 368 369 0=5
+BinaryOp                 div_104                  2 1 363 369 370 0=3
+BinaryOp                 mul_105                  2 1 366 370 371 0=2
+BinaryOp                 add_106                  2 1 371 367 372 0=0
+Convolution              conv_63                  1 1 372 373 0=1024 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=524288
+Slice                    tensor_split_9           1 2 373 374 375 -23300=2,512,-233 1=0
+BinaryOp                 mul_107                  2 1 374 375 376 0=2
+Split                    splitncnn_35             1 2 376 377 378
+Pooling                  gap_27                   1 1 378 379 0=1 4=1
+Reshape                  reshape_150              1 1 379 380 0=1 1=1 2=-1
+Concat                   cat_9                    2 1 380 40 381 0=0
+Permute                  permute_104              1 1 381 382 0=3
+Reshape                  reshape_151              1 1 382 383 0=513 1=1
+Gemm                     gemm_9                   1 1 383 384 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=512 9=513
+Reshape                  reshape_152              1 1 384 385 0=512 1=1 2=1
+Permute                  permute_105              1 1 385 386 0=4
+BinaryOp                 mul_108                  2 1 377 386 387 0=2
+Convolution              conv_64                  1 1 387 388 0=512 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=262144
+MemoryData               model.middle_blks.0.trunk.1.alpha 0 1 389 0=1 1=1 2=512
+BinaryOp                 mul_109                  2 1 389 388 390 0=2
+BinaryOp                 add_110                  2 1 358 390 391 0=0
+Convolution              conv_65                  1 1 391 392 0=1024 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=0 6=524288
+PixelShuffle             pixel_shuffle_36         1 1 392 393 0=2 1=0
+BinaryOp                 add_111                  2 1 393 318 394 0=0
+Split                    splitncnn_36             1 3 394 395 396 397
+Reduction                mean_197                 1 1 397 398 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_112                  2 1 395 398 399 0=1
+Split                    splitncnn_37             1 2 399 400 401
+UnaryOp                  pow_113                  1 1 400 402 0=4
+Reduction                mean_198                 1 1 402 403 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1578           0 1 404 0=1 1=1 2=256
+MemoryData               onnx::Add_1584           0 1 405 0=1 1=1 2=256
+BinaryOp                 add_114                  1 1 403 406 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_115                 1 1 406 407 0=5
+BinaryOp                 div_116                  2 1 401 407 408 0=3
+BinaryOp                 mul_117                  2 1 404 408 409 0=2
+BinaryOp                 add_118                  2 1 409 405 410 0=0
+Convolution              conv_66                  1 1 410 411 0=512 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=131072
+ConvolutionDepthWise     convdw_218               1 1 411 412 0=512 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=4608 7=512
+Slice                    tensor_split_10          1 2 412 413 414 -23300=2,256,-233 1=0
+BinaryOp                 mul_119                  2 1 413 414 415 0=2
+Split                    splitncnn_38             1 2 415 416 417
+Pooling                  gap_28                   1 1 417 418 0=1 4=1
+Reshape                  reshape_153              1 1 418 419 0=1 1=1 2=-1
+Concat                   cat_10                   2 1 419 41 420 0=0
+Permute                  permute_106              1 1 420 421 0=3
+Reshape                  reshape_154              1 1 421 422 0=257 1=1
+Gemm                     gemm_10                  1 1 422 423 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=256 9=257
+Reshape                  reshape_155              1 1 423 424 0=256 1=1 2=1
+Permute                  permute_107              1 1 424 425 0=4
+BinaryOp                 mul_120                  2 1 416 425 426 0=2
+Convolution              conv_67                  1 1 426 427 0=256 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=65536
+MemoryData               model.decoders.0.0.trunk.0.alpha 0 1 428 0=1 1=1 2=256
+BinaryOp                 mul_121                  2 1 428 427 429 0=2
+BinaryOp                 add_122                  2 1 396 429 430 0=0
+Split                    splitncnn_39             1 3 430 431 432 433
+Reduction                mean_199                 1 1 433 434 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_123                  2 1 431 434 435 0=1
+Split                    splitncnn_40             1 2 435 436 437
+UnaryOp                  pow_124                  1 1 436 438 0=4
+Reduction                mean_200                 1 1 438 439 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1591           0 1 440 0=1 1=1 2=256
+MemoryData               onnx::Add_1597           0 1 441 0=1 1=1 2=256
+BinaryOp                 add_125                  1 1 439 442 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_126                 1 1 442 443 0=5
+BinaryOp                 div_127                  2 1 437 443 444 0=3
+BinaryOp                 mul_128                  2 1 440 444 445 0=2
+BinaryOp                 add_129                  2 1 445 441 446 0=0
+Convolution              conv_68                  1 1 446 447 0=512 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=131072
+Slice                    tensor_split_11          1 2 447 448 449 -23300=2,256,-233 1=0
+BinaryOp                 mul_130                  2 1 448 449 450 0=2
+Split                    splitncnn_41             1 2 450 451 452
+Pooling                  gap_29                   1 1 452 453 0=1 4=1
+Reshape                  reshape_156              1 1 453 454 0=1 1=1 2=-1
+Concat                   cat_11                   2 1 454 42 455 0=0
+Permute                  permute_108              1 1 455 456 0=3
+Reshape                  reshape_157              1 1 456 457 0=257 1=1
+Gemm                     gemm_11                  1 1 457 458 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=256 9=257
+Reshape                  reshape_158              1 1 458 459 0=256 1=1 2=1
+Permute                  permute_109              1 1 459 460 0=4
+BinaryOp                 mul_131                  2 1 451 460 461 0=2
+Convolution              conv_69                  1 1 461 462 0=256 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=65536
+MemoryData               model.decoders.0.0.trunk.1.alpha 0 1 463 0=1 1=1 2=256
+BinaryOp                 mul_132                  2 1 463 462 464 0=2
+BinaryOp                 add_133                  2 1 432 464 465 0=0
+Convolution              conv_70                  1 1 465 466 0=512 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=0 6=131072
+PixelShuffle             pixel_shuffle_37         1 1 466 467 0=2 1=0
+BinaryOp                 add_134                  2 1 467 244 468 0=0
+Split                    splitncnn_42             1 3 468 469 470 471
+Reduction                mean_201                 1 1 471 472 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_135                  2 1 469 472 473 0=1
+Split                    splitncnn_43             1 2 473 474 475
+UnaryOp                  pow_136                  1 1 474 476 0=4
+Reduction                mean_202                 1 1 476 477 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1604           0 1 478 0=1 1=1 2=128
+MemoryData               onnx::Add_1610           0 1 479 0=1 1=1 2=128
+BinaryOp                 add_137                  1 1 477 480 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_138                 1 1 480 481 0=5
+BinaryOp                 div_139                  2 1 475 481 482 0=3
+BinaryOp                 mul_140                  2 1 478 482 483 0=2
+BinaryOp                 add_141                  2 1 483 479 484 0=0
+Convolution              conv_71                  1 1 484 485 0=256 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=32768
+ConvolutionDepthWise     convdw_219               1 1 485 486 0=256 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=2304 7=256
+Slice                    tensor_split_12          1 2 486 487 488 -23300=2,128,-233 1=0
+BinaryOp                 mul_142                  2 1 487 488 489 0=2
+Split                    splitncnn_44             1 2 489 490 491
+Pooling                  gap_30                   1 1 491 492 0=1 4=1
+Reshape                  reshape_159              1 1 492 493 0=1 1=1 2=-1
+Concat                   cat_12                   2 1 493 43 494 0=0
+Permute                  permute_110              1 1 494 495 0=3
+Reshape                  reshape_160              1 1 495 496 0=129 1=1
+Gemm                     gemm_12                  1 1 496 497 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=128 9=129
+Reshape                  reshape_161              1 1 497 498 0=128 1=1 2=1
+Permute                  permute_111              1 1 498 499 0=4
+BinaryOp                 mul_143                  2 1 490 499 500 0=2
+Convolution              conv_72                  1 1 500 501 0=128 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=16384
+MemoryData               model.decoders.1.0.trunk.0.alpha 0 1 502 0=1 1=1 2=128
+BinaryOp                 mul_144                  2 1 502 501 503 0=2
+BinaryOp                 add_145                  2 1 470 503 504 0=0
+Split                    splitncnn_45             1 3 504 505 506 507
+Reduction                mean_203                 1 1 507 508 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_146                  2 1 505 508 509 0=1
+Split                    splitncnn_46             1 2 509 510 511
+UnaryOp                  pow_147                  1 1 510 512 0=4
+Reduction                mean_204                 1 1 512 513 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1617           0 1 514 0=1 1=1 2=128
+MemoryData               onnx::Add_1623           0 1 515 0=1 1=1 2=128
+BinaryOp                 add_148                  1 1 513 516 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_149                 1 1 516 517 0=5
+BinaryOp                 div_150                  2 1 511 517 518 0=3
+BinaryOp                 mul_151                  2 1 514 518 519 0=2
+BinaryOp                 add_152                  2 1 519 515 520 0=0
+Convolution              conv_73                  1 1 520 521 0=256 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=32768
+Slice                    tensor_split_13          1 2 521 522 523 -23300=2,128,-233 1=0
+BinaryOp                 mul_153                  2 1 522 523 524 0=2
+Split                    splitncnn_47             1 2 524 525 526
+Pooling                  gap_31                   1 1 526 527 0=1 4=1
+Reshape                  reshape_162              1 1 527 528 0=1 1=1 2=-1
+Concat                   cat_13                   2 1 528 44 529 0=0
+Permute                  permute_112              1 1 529 530 0=3
+Reshape                  reshape_163              1 1 530 531 0=129 1=1
+Gemm                     gemm_13                  1 1 531 532 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=128 9=129
+Reshape                  reshape_164              1 1 532 533 0=128 1=1 2=1
+Permute                  permute_113              1 1 533 534 0=4
+BinaryOp                 mul_154                  2 1 525 534 535 0=2
+Convolution              conv_74                  1 1 535 536 0=128 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=16384
+MemoryData               model.decoders.1.0.trunk.1.alpha 0 1 537 0=1 1=1 2=128
+BinaryOp                 mul_155                  2 1 537 536 538 0=2
+BinaryOp                 add_156                  2 1 506 538 539 0=0
+Convolution              conv_75                  1 1 539 540 0=256 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=0 6=32768
+PixelShuffle             pixel_shuffle_38         1 1 540 541 0=2 1=0
+BinaryOp                 add_157                  2 1 541 170 542 0=0
+Split                    splitncnn_48             1 3 542 543 544 545
+Reduction                mean_205                 1 1 545 546 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_158                  2 1 543 546 547 0=1
+Split                    splitncnn_49             1 2 547 548 549
+UnaryOp                  pow_159                  1 1 548 550 0=4
+Reduction                mean_206                 1 1 550 551 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1630           0 1 552 0=1 1=1 2=64
+MemoryData               onnx::Add_1636           0 1 553 0=1 1=1 2=64
+BinaryOp                 add_160                  1 1 551 554 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_161                 1 1 554 555 0=5
+BinaryOp                 div_162                  2 1 549 555 556 0=3
+BinaryOp                 mul_163                  2 1 552 556 557 0=2
+BinaryOp                 add_164                  2 1 557 553 558 0=0
+Convolution              conv_76                  1 1 558 559 0=128 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=8192
+ConvolutionDepthWise     convdw_220               1 1 559 560 0=128 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=1152 7=128
+Slice                    tensor_split_14          1 2 560 561 562 -23300=2,64,-233 1=0
+BinaryOp                 mul_165                  2 1 561 562 563 0=2
+Split                    splitncnn_50             1 2 563 564 565
+Pooling                  gap_32                   1 1 565 566 0=1 4=1
+Reshape                  reshape_165              1 1 566 567 0=1 1=1 2=-1
+Concat                   cat_14                   2 1 567 45 568 0=0
+Permute                  permute_114              1 1 568 569 0=3
+Reshape                  reshape_166              1 1 569 570 0=65 1=1
+Gemm                     gemm_14                  1 1 570 571 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=64 9=65
+Reshape                  reshape_167              1 1 571 572 0=64 1=1 2=1
+Permute                  permute_115              1 1 572 573 0=4
+BinaryOp                 mul_166                  2 1 564 573 574 0=2
+Convolution              conv_77                  1 1 574 575 0=64 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=4096
+MemoryData               model.decoders.2.0.trunk.0.alpha 0 1 576 0=1 1=1 2=64
+BinaryOp                 mul_167                  2 1 576 575 577 0=2
+BinaryOp                 add_168                  2 1 544 577 578 0=0
+Split                    splitncnn_51             1 3 578 579 580 581
+Reduction                mean_207                 1 1 581 582 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_169                  2 1 579 582 583 0=1
+Split                    splitncnn_52             1 2 583 584 585
+UnaryOp                  pow_170                  1 1 584 586 0=4
+Reduction                mean_208                 1 1 586 587 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1643           0 1 588 0=1 1=1 2=64
+MemoryData               onnx::Add_1649           0 1 589 0=1 1=1 2=64
+BinaryOp                 add_171                  1 1 587 590 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_172                 1 1 590 591 0=5
+BinaryOp                 div_173                  2 1 585 591 592 0=3
+BinaryOp                 mul_174                  2 1 588 592 593 0=2
+BinaryOp                 add_175                  2 1 593 589 594 0=0
+Convolution              conv_78                  1 1 594 595 0=128 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=8192
+Slice                    tensor_split_15          1 2 595 596 597 -23300=2,64,-233 1=0
+BinaryOp                 mul_176                  2 1 596 597 598 0=2
+Split                    splitncnn_53             1 2 598 599 600
+Pooling                  gap_33                   1 1 600 601 0=1 4=1
+Reshape                  reshape_168              1 1 601 602 0=1 1=1 2=-1
+Concat                   cat_15                   2 1 602 46 603 0=0
+Permute                  permute_116              1 1 603 604 0=3
+Reshape                  reshape_169              1 1 604 605 0=65 1=1
+Gemm                     gemm_15                  1 1 605 606 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=64 9=65
+Reshape                  reshape_170              1 1 606 607 0=64 1=1 2=1
+Permute                  permute_117              1 1 607 608 0=4
+BinaryOp                 mul_177                  2 1 599 608 609 0=2
+Convolution              conv_79                  1 1 609 610 0=64 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=4096
+MemoryData               model.decoders.2.0.trunk.1.alpha 0 1 611 0=1 1=1 2=64
+BinaryOp                 mul_178                  2 1 611 610 612 0=2
+BinaryOp                 add_179                  2 1 580 612 613 0=0
+Convolution              conv_80                  1 1 613 614 0=128 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=0 6=8192
+PixelShuffle             pixel_shuffle_39         1 1 614 615 0=2 1=0
+BinaryOp                 add_180                  2 1 615 96 616 0=0
+Split                    splitncnn_54             1 3 616 617 618 619
+Reduction                mean_209                 1 1 619 620 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_181                  2 1 617 620 621 0=1
+Split                    splitncnn_55             1 2 621 622 623
+UnaryOp                  pow_182                  1 1 622 624 0=4
+Reduction                mean_210                 1 1 624 625 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1656           0 1 626 0=1 1=1 2=32
+MemoryData               onnx::Add_1662           0 1 627 0=1 1=1 2=32
+BinaryOp                 add_183                  1 1 625 628 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_184                 1 1 628 629 0=5
+BinaryOp                 div_185                  2 1 623 629 630 0=3
+BinaryOp                 mul_186                  2 1 626 630 631 0=2
+BinaryOp                 add_187                  2 1 631 627 632 0=0
+Convolution              conv_81                  1 1 632 633 0=64 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=2048
+ConvolutionDepthWise     convdw_221               1 1 633 634 0=64 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=576 7=64
+Slice                    tensor_split_16          1 2 634 635 636 -23300=2,32,-233 1=0
+BinaryOp                 mul_188                  2 1 635 636 637 0=2
+Split                    splitncnn_56             1 2 637 638 639
+Pooling                  gap_34                   1 1 639 640 0=1 4=1
+Reshape                  reshape_171              1 1 640 641 0=1 1=1 2=-1
+Concat                   cat_16                   2 1 641 47 642 0=0
+Permute                  permute_118              1 1 642 643 0=3
+Reshape                  reshape_172              1 1 643 644 0=33 1=1
+Gemm                     gemm_16                  1 1 644 645 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=32 9=33
+Reshape                  reshape_173              1 1 645 646 0=32 1=1 2=1
+Permute                  permute_119              1 1 646 647 0=4
+BinaryOp                 mul_189                  2 1 638 647 648 0=2
+Convolution              conv_82                  1 1 648 649 0=32 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=1024
+MemoryData               model.decoders.3.0.trunk.0.alpha 0 1 650 0=1 1=1 2=32
+BinaryOp                 mul_190                  2 1 650 649 651 0=2
+BinaryOp                 add_191                  2 1 618 651 652 0=0
+Split                    splitncnn_57             1 3 652 653 654 655
+Reduction                mean_211                 1 1 655 656 0=3 1=0 -23303=1,0 4=1 5=1
+BinaryOp                 sub_192                  2 1 653 656 657 0=1
+Split                    splitncnn_58             1 2 657 658 659
+UnaryOp                  pow_193                  1 1 658 660 0=4
+Reduction                mean_212                 1 1 660 661 0=3 1=0 -23303=1,0 4=1 5=1
+MemoryData               onnx::Mul_1669           0 1 662 0=1 1=1 2=32
+MemoryData               onnx::Add_1675           0 1 663 0=1 1=1 2=32
+BinaryOp                 add_194                  1 1 661 664 0=0 1=1 2=1.013279e-6
+UnaryOp                  sqrt_195                 1 1 664 665 0=5
+BinaryOp                 div_196                  2 1 659 665 666 0=3
+BinaryOp                 mul_197                  2 1 662 666 667 0=2
+BinaryOp                 add_198                  2 1 667 663 668 0=0
+Convolution              conv_83                  1 1 668 669 0=64 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=2048
+Slice                    tensor_split_17          1 2 669 670 671 -23300=2,32,-233 1=0
+BinaryOp                 mul_199                  2 1 670 671 672 0=2
+Split                    splitncnn_59             1 2 672 673 674
+Pooling                  gap_35                   1 1 674 675 0=1 4=1
+Reshape                  reshape_174              1 1 675 676 0=1 1=1 2=-1
+Concat                   cat_17                   2 1 676 48 677 0=0
+Permute                  permute_120              1 1 677 678 0=3
+Reshape                  reshape_175              1 1 678 679 0=33 1=1
+Gemm                     gemm_17                  1 1 679 680 10=4 2=0 3=1 4=0 5=1 6=1 7=1 8=32 9=33
+Reshape                  reshape_176              1 1 680 681 0=32 1=1 2=1
+Permute                  permute_121              1 1 681 682 0=4
+BinaryOp                 mul_200                  2 1 673 682 683 0=2
+Convolution              conv_84                  1 1 683 684 0=32 1=1 11=1 12=1 13=1 14=0 2=1 3=1 4=0 5=1 6=1024
+MemoryData               model.decoders.3.0.trunk.1.alpha 0 1 685 0=1 1=1 2=32
+BinaryOp                 mul_201                  2 1 685 684 686 0=2
+BinaryOp                 add_202                  2 1 654 686 687 0=0
+Convolution              conv_85                  1 1 687 688 0=3 1=3 11=3 12=1 13=1 14=1 2=1 3=1 4=1 5=1 6=864
+BinaryOp                 add_203                  2 1 688 3 689 0=0
+BinaryOp                 mul_204                  1 1 689 690 0=2 1=1 2=6.66503906e-2
+BinaryOp                 max_205                  1 1 690 691 0=4 1=1 2=0.0
+BinaryOp                 min_206                  1 1 691 out0 0=5 1=1 2=1.0

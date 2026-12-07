@@ -1,0 +1,29 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+@import "./packs.02-substyle-grid.css";
+@import "./packs.03-review-hero.css";
+@import "./packs.04-review-tone.css";
+@import "./packs.05-diagnostics-card.css";

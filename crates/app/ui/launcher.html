@@ -1,0 +1,155 @@
+<!doctype html>
+<!-- Self-contained page outside the index.shell.html/partials build. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>RedLnx</title>
+  <!-- Pre-paint boot (external: CSP script-src 'self'): the user's theme and
+       variant on <html> before the stylesheet, so the splash wears them too. -->
+  <script src="a11y-boot.js"></script>
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <style>
+    @font-face {
+      font-family: "Commit Mono";
+      src: url("styles/fonts/CommitMono-Regular.woff2") format("woff2");
+      font-display: swap;
+    }
+    :root {
+      --muted: var(--text-muted);
+      --faint: var(--border);
+      --accent: var(--primary);    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.5 var(--mono);
+      user-select: none;
+      overflow: hidden;
+    }
+    .frame {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 30px 14px;
+      border: 1px solid var(--faint);
+      background:
+        radial-gradient(ellipse at center, transparent 55%, var(--bg-input)),
+        var(--bg);
+    }
+    .frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(color-mix(in srgb, var(--text-bright) 4%, transparent) 0 1px, transparent 1px 3px);
+    }
+    .ascii-wrap {
+      position: relative;
+      padding: 0 0 6px;
+      overflow: clip;
+      border-bottom: 1px solid var(--faint);
+    }
+    /* The artwork sits low in its 4:1 box: the margins centre it between the
+       window's top edge and the divider. */
+    .logo { position: relative; display: block; aspect-ratio: 4 / 1; margin: -14px 0 13px; }
+    .scanline {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 1px;
+      background: var(--accent);
+      opacity: 0.8;
+      animation: scan 900ms var(--ease-out) both;
+    }
+    ul { list-style: none; flex: 1; margin-top: 8px; }
+    li {
+      display: grid;
+      grid-template-columns: 14px minmax(0, 1fr) auto minmax(84px, auto);
+      align-items: center;
+      gap: 7px;
+      min-height: 26px;
+      border-bottom: 1px solid var(--faint);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    li::before { content: ">"; color: var(--faint); }
+    li .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    li .eta { font-size: 9px; color: var(--muted); opacity: 0.7; }
+    li .note { grid-column: 2 / -1; padding-bottom: 6px; font-size: 11px; color: var(--text); }
+    li .state { font-size: 10px; text-align: right; }
+    li.running { color: var(--text); }
+    li.running::before,
+    li.running .state { color: var(--accent); }
+    li.running::before { animation: cursor 480ms steps(1, end) infinite; }
+    li.done::before,
+    li.done .state { color: var(--text-bright); }
+    li.skipped .state { color: var(--muted); }
+    li.failed::before,
+    li.failed .state,
+    li .eta.late,
+    li .state.late { color: var(--warning); opacity: 1; }
+    .bar {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 4px;
+      height: 4px;
+      margin-top: 10px;
+    }
+    .bar i { background: var(--faint); }
+    .bar i.running { background: var(--primary-border); animation: cursor 480ms steps(1, end) infinite; }
+    .bar i.done { background: var(--accent); box-shadow: 0 0 8px var(--primary-glow); }
+    .bar i.skipped { background: var(--muted); }
+    .bar i.failed { background: var(--warning); }
+    .ready .bar i { animation: flash 180ms steps(1, end) 3; }
+    .foot {
+      margin-top: 6px;
+      font-size: 10px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      letter-spacing: 0.04em;
+    }
+    .ready #count { color: var(--accent); }
+    @keyframes cursor {
+      50% { opacity: 0.2; }
+    }
+    @keyframes flash {
+      50% { background: var(--text-bright); }
+    }
+    @keyframes scan {
+      from { transform: translateY(-60px); opacity: 0; }
+      20% { opacity: 0.9; }
+      to { transform: translateY(0); opacity: 0.35; }
+    }
+    :root[data-motion='off'] .scanline,
+    :root[data-motion='off'] li.running::before,
+    :root[data-motion='off'] .bar i { animation: none; }
+  </style>
+  <link rel="stylesheet" href="./svelte/dist/shared.css" />
+  <link rel="stylesheet" href="./svelte/dist/launcher-motion-entry.css" />
+</head>
+<body>
+  <div class="frame">
+    <div class="ascii-wrap" role="img" aria-label="RedLnx">
+      <span id="launcher-logo" class="logo" aria-hidden="true"></span>
+      <i class="scanline" aria-hidden="true"></i>
+    </div>
+    <ul id="steps">
+      <li data-step="catalog"><span class="label">catalog://photo_index</span><span class="eta"></span><span class="state"></span></li>
+      <li data-step="library"><span class="label">library://status</span><span class="eta"></span><span class="state"></span></li>
+      <li data-step="folders"><span class="label">library://folder_tree</span><span class="eta"></span><span class="state"></span></li>
+      <li data-step="collections"><span class="label">library://collections</span><span class="eta"></span><span class="state"></span></li>
+      <li data-step="search"><span class="label">engine://semantic_search</span><span class="eta"></span><span class="state"></span></li>
+      <li data-step="runtime"><span class="label">engine://onnx_runtime</span><span class="eta"></span><span class="state"></span></li>
+    </ul>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    <div class="foot"><span id="boot-clock">T+0.0s</span><span id="count">00/06</span></div>
+  </div>
+  <script type="module" src="launcher.js"></script>
+  <script type="module" src="./svelte/dist/launcher-motion-entry.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+RedLnx — RawTherapee camera calibration attribution
+===================================================
+
+The `.dcp` files in this directory are per-body camera calibrations derived
+from the DCP profiles distributed with RawTherapee:
+
+    RawTherapee  —  https://github.com/RawTherapee/RawTherapee
+    Source: `rtdata/dcpprofiles/` of the RawTherapee 5.12 Windows release
+    (branch 5.12, commit a8a3d1bc7, 2025-05-27), 160 of its 161 profiles.
+    © the RawTherapee developers and the profile authors named below.
+
+Licence
+-------
+RawTherapee, including its bundled data files, is distributed under the
+**GNU General Public License v3.0 (GPL-3.0)**. The licence text shipped with that
+release is kept alongside this notice as `LICENSE.GPL-3.0`.
+
+RedLnx as a whole is licensed under the **GNU Affero General Public License v3.0
+(AGPL-3.0)**. GPLv3 §13 and AGPLv3 §13 each permit combining works under the two
+licences, so these GPL-3.0 data files are bundled inside the AGPL-3.0 work with
+this notice and attribution retained. The RedLnx code that reads them stays
+AGPL-3.0.
+
+Each profile keeps its own `ProfileCopyright` tag unchanged. At the snapshot:
+67 name Maciej (Maciek) Dworak, 46 public domain, 10 RawTherapee (9 of them CC0),
+2 the creator of a DCamProf 0.10.4 profile, 1 Dr Slony, and 34 carry no
+copyright tag. `SOURCES.csv` records the tag for every file.
+
+Modification
+------------
+A RedLnx script removed ProfileLookTable (with its dimensions and
+encoding), ProfileToneCurve and BaselineExposureOffset from each profile, where
+present. Every other IFD0 entry, including the colour and forward matrices,
+calibration illuminants and HueSatMap tables, is copied byte for byte. RedLnx
+uses the result only as camera calibration beneath its own native looks.
+`SOURCES.csv` lists, per file, the upstream and bundled SHA-256 and the tags
+removed.
+
+Not bundled: `Sony SLT-A55V.dcp`, whose ProfileName reads "Sony SLT-A55V Adobe"
+and whose ForwardMatrix equals Adobe Standard's for that body.
+
+The profiles whose ProfileCalibrationSignature is `com.adobe` (65 at the
+snapshot) keep the ColorMatrix Adobe publishes for the body, as DCamProf and
+Lumariver profiles do for white-balance estimation; rawler ships the same
+matrices and RedLnx already uses them without a profile. Their ForwardMatrix and
+HueSatMap, which drive the colour whenever a ForwardMatrix is present, are not
+Adobe's. Nothing else from RawTherapee is bundled here.

@@ -1,0 +1,9 @@
+      <section id="section-post" class="content-section">
+        <div id="batch-svelte-root"></div>
+        <link rel="stylesheet" href="./svelte/dist/batch-svelte-entry.css" />
+        <script type="module" src="./svelte/dist/batch-svelte-entry.js"></script>
+
+        <!-- Native Tauri drag-drop registers its window-level listener against this id
+             (features/post/selection.js). Removing it kills drag-drop. -->
+        <div id="drop-zone" hidden aria-hidden="true"></div>
+      </section>

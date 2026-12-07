@@ -1,0 +1,125 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+/* Global, not Svelte-scoped: the console page's descendant rules cross
+   component boundaries. */
+
+#section-home {
+  max-width: clamp(87.5rem, 86vw, 168rem);
+}
+
+#console-root,
+.console-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.console-page .surface-panel {
+  position: relative;
+  padding: var(--panel-pad);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.console-page .top-accent::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: -1px;
+  right: -1px;
+  top: -1px;
+  height: 2px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: linear-gradient(
+    90deg,
+    var(--primary) 0%,
+    color-mix(in srgb, var(--primary) 30%, transparent) 55%,
+    transparent 100%
+  );
+}
+.console-page .panel-title {
+  margin: 0 0 0.9rem;
+  color: var(--primary);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+}
+
+.console-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 0.55fr) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 0.55fr);
+  align-items: stretch;
+  gap: var(--space-md);
+}
+.console-lower > * {
+  width: 100%;
+  height: 100%;
+}
+.console-squircle {
+  border-radius: var(--radius-lg);
+  corner-shape: squircle;
+  overflow: hidden;
+}
+
+/* Keep this query in step with the one in ConsolePage.svelte. */
+@media (min-width: 150rem) and (min-height: 75rem) {
+  #section-home {
+    max-width: min(86vw, 220rem);
+  }
+  .console-lower {
+    flex: 1;
+    grid-template-columns: minmax(0, 0.55fr) minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.55fr);
+    zoom: 1.15;
+  }
+}
+
+@media (min-width: 68rem) and (max-height: 64rem) {
+  .main-content:has(#section-home.active) {
+    padding-block: var(--space-md);
+  }
+}
+
+@media (min-width: 68rem) and (max-height: 52rem) {
+  .console-page {
+    --panel-pad: var(--space-sm) var(--space-md);
+  }
+  .console-lower .tile.a {
+    gap: var(--space-sm);
+  }
+  .console-lower .info.a header,
+  .console-lower .info.a footer {
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+  }
+}
+
+@media (max-width: 900px) {
+  .console-lower {
+    grid-template-columns: 1fr;
+  }
+}

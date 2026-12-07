@@ -1,0 +1,96 @@
+{
+  "genre": "work",
+  "status": "draft",
+  "labels": [
+    {
+      "key": "office",
+      "prompts": [
+        "a photo of people working in an office",
+        "a photo of someone working at a desk with a computer"
+      ]
+    },
+    {
+      "key": "manual",
+      "prompts": ["a photo of a manual worker on a job site"]
+    },
+    {
+      "key": "service",
+      "prompts": ["a photo of a service worker behind a counter"]
+    },
+    {
+      "key": "medical",
+      "prompts": ["a photo of medical staff at work in a clinic"]
+    },
+    {
+      "key": "agricultural",
+      "prompts": ["a photo of a farm worker in a field"]
+    },
+    {
+      "key": "leisure",
+      "prompts": [
+        "a photo of people relaxing in their free time",
+        "a photo of daily life at home"
+      ]
+    },
+    {
+      "key": "office-desk",
+      "prompts": ["a photo of a person working at an office desk"]
+    },
+    {
+      "key": "reception-desk",
+      "prompts": ["a photo of a receptionist at the front desk"]
+    },
+    {
+      "key": "construction-site",
+      "prompts": ["a photo of workers on a construction site"]
+    },
+    {
+      "key": "factory-line",
+      "prompts": ["a photo of workers on a factory production line"]
+    },
+    {
+      "key": "kitchen-chef",
+      "prompts": ["a photo of a chef cooking in a professional kitchen"]
+    },
+    {
+      "key": "mechanic-garage",
+      "prompts": ["a photo of a mechanic repairing a car in a garage"]
+    },
+    {
+      "key": "warehouse-logistics",
+      "prompts": ["a photo of workers moving goods in a warehouse"]
+    },
+    {
+      "key": "artisan-craft",
+      "prompts": ["a photo of an artisan working in a workshop"]
+    },
+    {
+      "key": "market-seller",
+      "prompts": ["a photo of a seller at a market stall"]
+    },
+    {
+      "key": "retail-counter",
+      "prompts": ["a photo of a shop assistant at the counter"]
+    },
+    {
+      "key": "salon-beauty",
+      "prompts": ["a photo of a hairdresser working in a salon"]
+    },
+    {
+      "key": "medical-consult",
+      "prompts": ["a photo of a doctor examining a patient"]
+    },
+    {
+      "key": "farming-field",
+      "prompts": ["a photo of a farmer working in a field"]
+    },
+    {
+      "key": "fishing-boat",
+      "prompts": ["a photo of fishermen working on a boat"]
+    },
+    {
+      "key": "travel-tourist",
+      "prompts": ["a photo of tourists visiting a city"]
+    }
+  ]
+}

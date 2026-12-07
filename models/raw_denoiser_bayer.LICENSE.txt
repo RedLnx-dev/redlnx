@@ -1,0 +1,27 @@
+RawNIND pretrained model weights license and attribution
+
+Asset: model_bayer.onnx (UtNet2, in_channels 4, funit 32, Bayer -> camera RGB)
+Project: RawNIND joint denoising, demosaicing, and compression
+Author: Benoit Brummer
+Upstream package: darktable-ai rawdenoise-nind (config.json version 1.0)
+
+The pretrained weights are dual-licensed under GPL-3.0 OR CC-BY-4.0,
+as granted by Benoit Brummer on 2026-07-03. RedLnx redistributes these
+weights under CC-BY-4.0.
+
+Attribution:
+Benoit Brummer and Christophe De Vleeschouwer, "Learning Joint Denoising,
+Demosaicing, and Compression from the Raw Natural Image Noise Dataset",
+arXiv:2501.08924 (2025).
+https://arxiv.org/abs/2501.08924
+https://github.com/trougnouf/rawnind_jddc
+
+Training corpus: RawNIND Bayer split only (bayer_only: true); the X-Trans
+split was excluded from training. The Bayer split is entirely CC0.
+
+Canonical license texts:
+GPL-3.0: https://www.gnu.org/licenses/gpl-3.0.html
+CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode.en
+
+SHA256 (model_bayer.onnx):
+da27509dab6a2915da67e988acd86cf71f9d5bbc8d1aa0ed32933578a887b901

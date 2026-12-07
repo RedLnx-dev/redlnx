@@ -1,0 +1,1359 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+:is(.liberation-page, .liberation-modal) * {
+  box-sizing: border-box
+}
+.liberation-page, .liberation-modal {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: calc(var(--fs-md) * 1)/1.5 var(--sans)
+}
+:is(.liberation-page, .liberation-modal) button,:is(.liberation-page, .liberation-modal) input {
+  font: inherit
+}
+:is(.liberation-page, .liberation-modal) button,:is(.liberation-page, .liberation-modal) a,:is(.liberation-page, .liberation-modal) input,:is(.liberation-page, .liberation-modal) summary {
+  -webkit-tap-highlight-color: transparent
+}
+:is(.liberation-page, .liberation-modal) button,:is(.liberation-page, .liberation-modal) a {
+  touch-action: manipulation
+}
+:is(.liberation-page, .liberation-modal) button {
+  cursor: pointer;
+  color: inherit
+}
+:is(.liberation-page, .liberation-modal) a {
+  color: inherit;
+  text-decoration: none
+}
+:is(.liberation-page, .liberation-modal) button:focus-visible,:is(.liberation-page, .liberation-modal) a:focus-visible,:is(.liberation-page, .liberation-modal) input:focus-visible,:is(.liberation-page, .liberation-modal) summary:focus-visible {
+  outline: none;
+  background-image: linear-gradient(90deg, var(--text-bright) 0%, color-mix(in srgb, var(--text-bright) 30%, transparent) 55%, transparent 100%) !important;
+  background-position: left bottom !important;
+  background-size: 100% 2px !important;
+  background-repeat: no-repeat !important;
+}
+:is(.liberation-page, .liberation-modal) button:disabled {
+  cursor: wait;
+  opacity: .5
+}
+:is(.liberation-page, .liberation-modal) h1,:is(.liberation-page, .liberation-modal) h2,:is(.liberation-page, .liberation-modal) h3,:is(.liberation-page, .liberation-modal) p {
+  margin: 0
+}
+:is(.liberation-page, .liberation-modal) h1,:is(.liberation-page, .liberation-modal) h2,:is(.liberation-page, .liberation-modal) h3 {
+  color: var(--text-bright);
+  font-weight: 400
+}
+:is(.liberation-page, .liberation-modal) button svg,:is(.liberation-page, .liberation-modal) a svg {
+  width: 16px;
+  height: 16px;
+  flex: none
+}
+:is(.liberation-page, .liberation-modal) svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round
+}
+:is(.liberation-page, .liberation-modal) .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums
+}
+:is(.liberation-page, .liberation-modal) .eyebrow {
+  font: calc(var(--fs-md) * 0.6875)/1.6 var(--mono);
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase
+}
+:is(.liberation-page, .liberation-modal) .muted {
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .red {
+  color: var(--primary)
+}
+:is(.liberation-page, .liberation-modal) .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0
+}
+.liberation-page {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: var(--space-2xl) var(--space-2xl) 0;
+  font: var(--fs-md)/1.5 var(--sans);
+  color: var(--text)
+}
+:is(.liberation-page, .liberation-modal) .page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .page-heading h1 {
+  font: calc(var(--fs-md) * 0.8125) var(--mono);
+  letter-spacing: var(--track-caps);
+  color: var(--primary);
+  text-transform: uppercase
+}
+:is(.liberation-page, .liberation-modal) .date {
+  font: calc(var(--fs-md) * 0.6875) var(--mono);
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .hero {
+  display: grid;
+  align-items: center;
+  padding: var(--space-xl) 0 var(--space-xl);
+  grid-template-columns: 1.18fr 1fr;
+  padding-top: var(--space-xl);
+  padding-bottom: var(--space-xl);
+  gap: var(--space-3xl)
+}
+:is(.liberation-page, .liberation-modal) .hero h2 {
+  font-size: var(--liberation-quote-size);
+  line-height: 1.22;
+  letter-spacing: var(--track-dense);
+  max-width: 620px
+}
+:is(.liberation-page, .liberation-modal) .hero h2 span {
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .work-caption {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  margin-top: var(--space-lg);
+  gap: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .work-caption b {
+  color: var(--text-bright);
+  font: calc(var(--fs-md) * 1.375) var(--mono)
+}
+:is(.liberation-page, .liberation-modal) .hero-stat {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  position: relative;
+  min-height: 310px;
+  padding-top: var(--space-xl);
+  gap: var(--space-lg);
+  isolation: isolate
+}
+:is(.liberation-page, .liberation-modal) .hero-number {
+  font: clamp(calc(var(--fs-md) * 4.375),7.7vw,calc(var(--fs-md) * 6.875))/1 var(--mono);
+  color: var(--text-bright);
+  white-space: nowrap;
+  position: relative;
+  font-size: var(--liberation-figure-size);
+  letter-spacing: var(--liberation-track-number);
+  z-index: 0
+}
+:is(.liberation-page, .liberation-modal) .hero-number small {
+  letter-spacing: var(--track-dense);
+  color: var(--text-muted);
+  margin-left: var(--space-xs);
+  font-size: var(--fs-lg)
+}
+:is(.liberation-page, .liberation-modal) .stat-label {
+  line-height: 1.25;
+  color: var(--text-bright);
+  font-size: var(--fs-lg)
+}
+:is(.liberation-page, .liberation-modal) .stat-label small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  margin-top: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .human {
+  grid-column: 1/-1;
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-md);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .human svg {
+  width: 17px;
+  height: 17px;
+  color: var(--primary)
+}
+:is(.liberation-page, .liberation-modal) .privacy {
+  border: 1px solid var(--border);
+  background: linear-gradient(120deg,var(--bg-elevated),var(--bg-elevated));
+  padding: var(--space-lg) var(--space-xl) var(--space-lg);
+  position: relative
+}
+:is(.liberation-page, .liberation-modal) .section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .section-heading h2 {
+  font-size: var(--liberation-value-size);
+  letter-spacing: var(--track-dense);
+  margin-top: var(--space-2xs)
+}
+:is(.liberation-page, .liberation-modal) .privacy .eyebrow {
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .privacy-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding-top: var(--space-2xs)
+}
+:is(.liberation-page, .liberation-modal) .icon-button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  display: grid;
+  place-items: center
+}
+:is(.liberation-page, .liberation-modal) .icon-button:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border-light)
+}
+:is(.liberation-page, .liberation-modal) .seal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  color: var(--text-muted);
+  font: calc(var(--fs-md) * 0.625) var(--mono);
+  letter-spacing: var(--track-wide)
+}
+:is(.liberation-page, .liberation-modal) .seal svg {
+  width: 14px;
+  height: 14px
+}
+:is(.liberation-page, .liberation-modal) .zero-grid {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  margin: var(--space-lg) 0 var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .zero-card {
+  padding: 0 var(--space-lg);
+  border-right: 1px solid var(--border);
+  min-width: 0
+}
+:is(.liberation-page, .liberation-modal) .zero-card:first-child {
+  padding-left: 0
+}
+:is(.liberation-page, .liberation-modal) .zero-card:last-child {
+  border-right: 0;
+  padding-right: 0
+}
+:is(.liberation-page, .liberation-modal) .digit-window {
+  height: 105px;
+  /* The odometer's 5x7 dot matrix plus its drum margin. */
+  aspect-ratio: 5 / 9;
+  overflow: hidden;
+  position: relative
+}
+:is(.liberation-page, .liberation-modal) .zero-label {
+  margin-top: var(--space-sm);
+  font-size: var(--fs-base);
+  color: var(--text)
+}
+:is(.liberation-page, .liberation-modal) .zero-state {
+  font: calc(var(--fs-md) * 0.625) var(--mono);
+  color: var(--text-muted);
+  margin-top: var(--space-2xs)
+}
+:is(.liberation-page, .liberation-modal) .privacy-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-md);
+  font-size: var(--fs-sm)
+}
+:is(.liberation-page, .liberation-modal) .privacy-footer p {
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: var(--fs-xs)
+}
+:is(.liberation-page, .liberation-modal) .text-link:hover {
+  color: var(--text-bright)
+}
+:is(.liberation-page, .liberation-modal) .arrival {
+  color: var(--text-bright);
+  transition: opacity var(--dur-fade) var(--ease-out)
+}
+:is(.liberation-page, .liberation-modal) .privacy.running .arrival {
+  opacity: .4
+}
+:is(.liberation-page, .liberation-modal) .privacy.running .zero-state {
+  animation: liberation-show-state 1.5s var(--ease-out) both;
+  animation-delay: var(--delay);
+  animation-duration: 2.1s
+}
+:is(.liberation-page, .liberation-modal) .zero-card:nth-child(1) {
+  --delay: 0s
+}
+:is(.liberation-page, .liberation-modal) .zero-card:nth-child(2) {
+  --delay: .09s
+}
+:is(.liberation-page, .liberation-modal) .zero-card:nth-child(3) {
+  --delay: .18s
+}
+:is(.liberation-page, .liberation-modal) .zero-card:nth-child(4) {
+  --delay: .27s
+}
+@keyframes liberation-show-state{
+0%,70% {
+  opacity: 0
+}
+100% {
+  opacity: 1
+}
+}
+:is(.liberation-page, .liberation-modal) .lower-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2xl);
+  padding: var(--space-xl) 0
+}
+:is(.liberation-page, .liberation-modal) .lower-grid h2 {
+  font-size: var(--fs-xl);
+  letter-spacing: var(--track-dense);
+  margin: var(--space-xs) 0 var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .time-panel {
+  padding-right: var(--space-2xl);
+  border-right: 1px solid var(--border)
+}
+:is(.liberation-page, .liberation-modal) .bar-row {
+  display: grid;
+  grid-template-columns: 95px 1fr 65px;
+  gap: var(--space-md);
+  align-items: center;
+  font-size: var(--fs-xs);
+  margin-bottom: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .bar-row strong {
+  font: calc(var(--fs-md) * 0.75) var(--mono);
+  text-align: right;
+  color: var(--text-bright)
+}
+:is(.liberation-page, .liberation-modal) .bar-track {
+  height: 7px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+  display: block;
+  width: 100%
+}
+:is(.liberation-page, .liberation-modal) .bar-row .app-name {
+  color: var(--text-bright)
+}
+:is(.liberation-page, .liberation-modal) .pace {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border)
+}
+:is(.liberation-page, .liberation-modal) .footnote {
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+  margin-top: var(--space-xs);
+  line-height: 1.7
+}
+:is(.liberation-page, .liberation-modal) .finance {
+  display: flex;
+  flex-direction: column
+}
+:is(.liberation-page, .liberation-modal) .annual-cost {
+  font: calc(var(--fs-md) * 2.375)/1.2 var(--mono);
+  color: var(--text-bright);
+  letter-spacing: var(--liberation-track-number);
+  margin-bottom: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .finance-result {
+  font-size: var(--fs-base);
+  min-height: 48px;
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .finance-result strong {
+  color: var(--text-bright);
+  font: calc(var(--fs-md) * 1.125) var(--mono);
+  white-space: nowrap
+}
+:is(.liberation-page, .liberation-modal) .finance-bottom {
+  margin-top: auto;
+  padding-top: var(--space-md);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .finance-bottom b {
+  color: var(--text-bright);
+  font: calc(var(--fs-md) * 1.125) var(--mono)
+}
+:is(.liberation-page, .liberation-modal) .page-actions {
+  border-top: 1px solid var(--border);
+  padding: var(--space-lg) 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-lg);
+  padding-bottom: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) details {
+  font-size: var(--fs-xs);
+  max-width: 650px
+}
+:is(.liberation-page, .liberation-modal) summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 40px;
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) summary::-webkit-details-marker {
+  display: none
+}
+:is(.liberation-page, .liberation-modal) summary svg {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--dur-base) var(--ease-out)
+}
+:is(.liberation-page, .liberation-modal) details[open] summary svg {
+  transform: rotate(90deg)
+}
+:is(.liberation-page, .liberation-modal) .details-content {
+  padding: var(--space-md) var(--space-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  line-height: 1.8
+}
+:is(.liberation-page, .liberation-modal) .details-content p+p {
+  margin-top: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .details-content strong {
+  color: var(--text);
+  font-weight: 400
+}
+:is(.liberation-page, .liberation-modal) .page-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  padding: var(--space-lg) 0 var(--space-xl);
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .footer-mark {
+  font: calc(var(--fs-md) * 0.625) var(--mono);
+  letter-spacing: var(--track-caps);
+  white-space: nowrap
+}
+.liberation-dialog {
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  padding: var(--space-xl);
+  width: min(460px,calc(100% - 32px));
+  box-shadow: 0 25px 100px color-mix(in srgb, var(--bg-elevated) 60%, transparent);
+  max-height: 90vh;
+  overflow: auto
+}
+:is(.liberation-page, .liberation-modal) .dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .liberation-dialog h2 {
+  font-size: var(--fs-xl);
+  letter-spacing: var(--track-dense)
+}
+:is(.liberation-page, .liberation-modal) .liberation-dialog p {
+  font-size: var(--fs-sm);
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .manifesto-copy {
+  margin: var(--space-lg) 0
+}
+:is(.liberation-page, .liberation-modal) .manifesto-copy p+p {
+  margin-top: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) output {
+  font: inherit
+}
+:is(.liberation-page, .liberation-modal) blockquote {
+  margin: 0
+}
+:is(.liberation-page, .liberation-modal) blockquote cite {
+  display: block;
+  font: calc(var(--fs-md) * 0.625) var(--mono);
+  font-style: normal;
+  letter-spacing: var(--track-caps);
+  color: var(--primary);
+  margin-top: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .work-caption svg {
+  width: 22px;
+  height: 22px;
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .hero-clock {
+  position: absolute;
+  width: 310px;
+  height: 310px;
+  left: 45%;
+  top: 45%;
+  transform: translate(-50%,-50%);
+  stroke-width: .55;
+  opacity: .45;
+  z-index: -1;
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .accent {
+  stroke: var(--primary)
+}
+:is(.liberation-page, .liberation-modal) .number-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .metric-icon {
+  width: 48px;
+  height: 48px;
+  color: var(--text-muted);
+  stroke-width: 1.2;
+  flex: none
+}
+:is(.liberation-page, .liberation-modal) .privacy.running .metric-icon {
+  animation: liberation-trace-symbol 1.5s var(--ease-out) both;
+  animation-delay: var(--delay);
+  stroke-dasharray: 120
+}
+:is(.liberation-page, .liberation-modal) .privacy.running .metric-icon .accent {
+  animation: liberation-accent-arrival 1.5s var(--ease-out) both;
+  animation-delay: var(--delay)
+}
+@keyframes liberation-trace-symbol{
+0% {
+  stroke-dashoffset: 120;
+  opacity: .15;
+  transform: translateY(5px)
+}
+100% {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transform: translateY(0)
+}
+}
+@keyframes liberation-accent-arrival{
+0%,60% {
+  stroke: var(--text-muted)
+}
+100% {
+  stroke: var(--primary)
+}
+}
+:is(.liberation-page, .liberation-modal) .privacy::before,:is(.liberation-page, .liberation-modal) .life-panel::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: -1px;
+  height: 2px;
+  background: linear-gradient(90deg,var(--primary) 0%,color-mix(in srgb,var(--primary) 30%,transparent) 55%,transparent 100%)
+}
+:is(.liberation-page, .liberation-modal) .hero-number .hero-value {
+  min-width: 2ch;
+  text-align: right;
+  display: inline-block;
+  text-shadow: 0 0 28px var(--bg)
+}
+:is(.liberation-page, .liberation-modal) .hero-decimals {
+  font-size: var(--liberation-decimals-size)
+}
+:is(.liberation-page, .liberation-modal) .hero .human {
+  grid-column: 1/-1;
+  align-self: end;
+  background: var(--bg);
+  z-index: 1
+}
+:is(.liberation-page, .liberation-modal) .signal {
+  position: relative;
+  height: 34px;
+  margin: var(--space-sm) 0 0;
+  overflow: hidden
+}
+:is(.liberation-page, .liberation-modal) .life-panel {
+  position: relative;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  padding: var(--space-lg) var(--space-xl) var(--space-lg);
+  margin: 0 0 var(--space-xl)
+}
+:is(.liberation-page, .liberation-modal) .life-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .life-heading h2 {
+  font-size: var(--fs-xl);
+  letter-spacing: var(--track-dense)
+}
+:is(.liberation-page, .liberation-modal) .life-heading p {
+  font-size: var(--fs-xs);
+  color: var(--text-muted)
+}
+:is(.liberation-page, .liberation-modal) .life-grid {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  column-gap: var(--space-lg);
+  row-gap: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .life-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .life-item>svg {
+  width: 26px;
+  height: 26px;
+  color: var(--text-muted);
+  margin-top: var(--space-2xs);
+  flex: none
+}
+:is(.liberation-page, .liberation-modal) .life-item>div {
+  display: flex;
+  flex-direction: column
+}
+:is(.liberation-page, .liberation-modal) .life-value {
+  font: calc(var(--fs-md) * 1.8125)/1.3 var(--mono);
+  color: var(--primary);
+  letter-spacing: var(--track-dense)
+}
+:is(.liberation-page, .liberation-modal) .life-label {
+  font-size: var(--fs-sm);
+  margin-top: var(--space-3xs);
+  color: var(--text-bright)
+}
+:is(.liberation-page, .liberation-modal) .life-item small {
+  font: calc(var(--fs-md) * 0.625)/1.7 var(--mono);
+  color: var(--text-muted);
+  margin-top: var(--space-3xs)
+}
+:is(.liberation-page, .liberation-modal) .life-item:hover>svg {
+  color: var(--text-bright);
+  transform: translateY(-2px);
+  transition: transform var(--dur-press) var(--ease-out),color var(--dur-fast) var(--ease-hover)
+}
+:is(.liberation-page, .liberation-modal) .support-section {
+  padding: var(--space-2xl) 0 var(--space-xl)
+}
+:is(.liberation-page, .liberation-modal) .support-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-xl);
+  margin-bottom: var(--space-xl)
+}
+:is(.liberation-page, .liberation-modal) .support-heading h2 {
+  font-size: var(--liberation-support-size);
+  line-height: .99;
+  letter-spacing: var(--track-dense);
+  margin-top: var(--space-md);
+  max-width: 8ch
+}
+:is(.liberation-page, .liberation-modal) .ascii-brand {
+  display: flex;
+  gap: 0;
+  white-space: pre;
+  user-select: none;
+  opacity: .75
+}
+:is(.liberation-page, .liberation-modal) .ascii-brand pre {
+  font: clamp(calc(var(--fs-md) * 0.3125),.73vw,calc(var(--fs-md) * 0.625))/1.16 var(--mono);
+  margin: 0;
+  color: var(--text-bright)
+}
+:is(.liberation-page, .liberation-modal) .ascii-brand pre.ascii-red {
+  color: var(--primary)
+}
+:is(.liberation-page, .liberation-modal) .support-gallery {
+  display: flex;
+  gap: var(--space-xs);
+  height: 380px
+}
+:is(.liberation-page, .liberation-modal) .support-card {
+  position: relative;
+  flex: 0 0 84px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  transition: flex-grow var(--dur-drawer) var(--ease-drawer),border-color var(--dur-fade) var(--ease-hover)
+}
+:is(.liberation-page, .liberation-modal) .support-card.is-active {
+  flex-grow: 1;
+  border-color: var(--border-light)
+}
+:is(.liberation-page, .liberation-modal) .support-select {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: column;
+  padding: var(--space-lg) 0;
+  background: none;
+  border: 0;
+  border-right: 1px solid var(--border);
+  z-index: 3
+}
+:is(.liberation-page, .liberation-modal) .support-select span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: var(--fs-xl);
+  letter-spacing: var(--track-dense);
+  color: var(--text-bright)
+}
+:is(.liberation-page, .liberation-modal) .support-select>svg {
+  width: 20px;
+  height: 20px;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-drawer) var(--ease-drawer)
+}
+:is(.liberation-page, .liberation-modal) .is-active .support-select>svg {
+  transform: rotate(0deg);
+  color: var(--primary)
+}
+:is(.liberation-page, .liberation-modal) .support-select:focus-visible {
+  outline-offset: -5px
+}
+:is(.liberation-page, .liberation-modal) .support-body {
+  position: absolute;
+  inset: 0 0 0 84px;
+  min-width: 290px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--dur-fade) var(--ease-out)
+}
+:is(.liberation-page, .liberation-modal) .is-active .support-body {
+  opacity: 1
+}
+:is(.liberation-page, .liberation-modal) .support-body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 9%, transparent) .7px,transparent .8px);
+  background-size: 5px 5px;
+  mask-image: linear-gradient(120deg,transparent,var(--bg-elevated))
+}
+:is(.liberation-page, .liberation-modal) .support-body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg,var(--bg-elevated) 0%,transparent 78%);
+  pointer-events: none
+}
+:is(.liberation-page, .liberation-modal) .support-art {
+  position: absolute;
+  width: 290px;
+  height: 290px;
+  right: 24px;
+  top: 8px;
+  stroke: var(--primary);
+  stroke-width: 1.4;
+  opacity: .65
+}
+:is(.liberation-page, .liberation-modal) .support-art circle {
+  stroke-width: .4;
+  stroke-dasharray: 1 3
+}
+:is(.liberation-page, .liberation-modal) .support-art path {
+  stroke-width: 1.7
+}
+:is(.liberation-page, .liberation-modal) .unrwa .support-art {
+  stroke: var(--text)
+}
+:is(.liberation-page, .liberation-modal) .code-art {
+  position: absolute;
+  right: 26px;
+  top: 0;
+  font: calc(var(--fs-md) * 2.375)/1.3 var(--mono);
+  color: var(--text-muted);
+  opacity: .7;
+  transform: rotate(-7deg)
+}
+:is(.liberation-page, .liberation-modal) .lynx-ascii {
+  position: absolute;
+  right: 20px;
+  top: 4px;
+  margin: 0;
+  font: calc(var(--fs-md) * 0.5)/calc(var(--fs-md) * 0.5) var(--mono);
+  color: var(--text);
+  letter-spacing: 0;
+  white-space: pre;
+  user-select: none
+}
+:is(.liberation-page, .liberation-modal) .lynx-ascii .ink-red {
+  color: var(--primary)
+}
+:is(.liberation-page, .liberation-modal) .support-caption {
+  position: absolute;
+  bottom: 30px;
+  left: 30px;
+  right: 25px;
+  z-index: 2
+}
+:is(.liberation-page, .liberation-modal) .support-caption p {
+  font-size: var(--liberation-caption-size);
+  letter-spacing: var(--track-dense);
+  line-height: 1.15;
+  color: var(--text-bright);
+  max-width: 290px
+}
+:is(.liberation-page, .liberation-modal) .support-caption a {
+  display: inline-flex;
+  gap: var(--space-md);
+  align-items: center;
+  margin-top: var(--space-lg);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--radius);
+  font-size: var(--fs-xs);
+  background: color-mix(in srgb, var(--bg-elevated) 69%, transparent);
+  white-space: nowrap
+}
+:is(.liberation-page, .liberation-modal) .support-caption a:hover {
+  background: var(--text-bright);
+  color: var(--bg)
+}
+:is(.liberation-page, .liberation-modal) .support-note {
+  font: calc(var(--fs-md) * 0.625) var(--mono);
+  color: var(--text-muted);
+  margin-top: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .manifesto-copy p.visual-note {
+  color: var(--liberation-note-color);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border)
+}
+:is(.liberation-page, .liberation-modal) .support-caption .support-message {
+  font-size: var(--fs-base);
+  line-height: 1.55;
+  color: var(--text);
+  letter-spacing: 0;
+  max-width: 430px;
+  margin-top: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .liberation-icon {
+  display: block;
+  flex: none;
+}
+:is(.liberation-page, .liberation-modal) .metric-icon svg, :is(.liberation-page, .liberation-modal) .support-art svg {
+  width: 100%;
+  height: 100%;
+}
+:is(.liberation-page, .liberation-modal) .manual-bar {
+  fill: var(--text-muted);
+  stroke: none;
+}
+:is(.liberation-page, .liberation-modal) .app-bar {
+  fill: var(--primary);
+  stroke: none;
+}
+:is(.liberation-page, .liberation-modal) .detail-actions {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+:is(.liberation-page, .liberation-modal) code {
+  overflow-wrap: anywhere;
+}
+:is(.liberation-page, .liberation-modal) .lynx-ascii pre {
+  margin: 0;
+  font: inherit;
+}
+:is(.liberation-page, .liberation-modal) .lynx-ascii pre + pre {
+  position: absolute;
+  inset: 0;
+}
+:is(.liberation-page, .liberation-modal) .finance > .footnote {
+  margin-bottom: var(--space-md);
+}
+.liberation-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--space-md);
+  background: var(--modal-scrim);
+  backdrop-filter: blur(5px);
+  font: var(--fs-md)/1.5 var(--sans);
+}
+.liberation-page.motion-off *, .liberation-page.motion-off *::before, .liberation-page.motion-off *::after {
+  animation: none;
+}
+@media(min-width:1600px){
+.liberation-page {
+  padding-top: var(--space-2xl)
+}
+:is(.liberation-page, .liberation-modal) .hero {
+  padding: var(--space-2xl) 0
+}
+:is(.liberation-page, .liberation-modal) .privacy {
+  padding-top: var(--space-xl);
+  padding-bottom: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .zero-grid {
+  margin-top: var(--space-xl);
+  margin-bottom: var(--space-xl)
+}
+:is(.liberation-page, .liberation-modal) .lower-grid {
+  padding-top: var(--space-2xl);
+  padding-bottom: var(--space-2xl)
+}
+}
+@media(max-width:1000px){
+.liberation-page {
+  padding: var(--space-xl) var(--space-xl) 0
+}
+:is(.liberation-page, .liberation-modal) .hero {
+  gap: var(--space-xl)
+}
+:is(.liberation-page, .liberation-modal) .hero-stat {
+  min-height: 270px;
+  gap: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .hero-number {
+  font-size: var(--liberation-figure-size)
+}
+:is(.liberation-page, .liberation-modal) .stat-label {
+  font-size: var(--fs-md)
+}
+:is(.liberation-page, .liberation-modal) .zero-card {
+  padding: 0 var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .zero-label {
+  font-size: var(--fs-xs)
+}
+:is(.liberation-page, .liberation-modal) .zero-state {
+  font-size: var(--fs-4xs)
+}
+:is(.liberation-page, .liberation-modal) .lower-grid {
+  gap: var(--space-xl)
+}
+:is(.liberation-page, .liberation-modal) .time-panel {
+  padding-right: var(--space-xl)
+}
+:is(.liberation-page, .liberation-modal) .bar-row {
+  grid-template-columns: 85px 1fr 55px;
+  gap: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .metric-icon {
+  width: 36px;
+  height: 36px
+}
+:is(.liberation-page, .liberation-modal) .number-row {
+  gap: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .hero-clock {
+  width: 260px;
+  height: 260px
+}
+:is(.liberation-page, .liberation-modal) .life-grid {
+  gap: var(--space-lg) var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .life-item {
+  gap: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .life-item>svg {
+  width: 20px;
+  height: 20px
+}
+:is(.liberation-page, .liberation-modal) .life-label {
+  font-size: var(--fs-xs)
+}
+:is(.liberation-page, .liberation-modal) .support-card {
+  flex-basis: 68px
+}
+:is(.liberation-page, .liberation-modal) .support-select {
+  width: 68px
+}
+:is(.liberation-page, .liberation-modal) .support-body {
+  left: 68px
+}
+:is(.liberation-page, .liberation-modal) .support-art {
+  right: 6px
+}
+}
+@media(max-width:700px){
+.liberation-page {
+  padding: var(--space-lg) var(--space-lg) 0
+}
+:is(.liberation-page, .liberation-modal) .date {
+  font-size: var(--fs-4xs)
+}
+:is(.liberation-page, .liberation-modal) .hero {
+  padding: var(--space-xl) 0;
+  grid-template-columns: 1fr;
+  gap: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .hero h2 {
+  max-width: 550px;
+  font-size: var(--liberation-quote-size)
+}
+:is(.liberation-page, .liberation-modal) .hero h2 br {
+  display: initial
+}
+:is(.liberation-page, .liberation-modal) .work-caption {
+  margin-top: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .hero-stat {
+  padding-top: var(--space-xl);
+  min-height: 235px;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .hero-number {
+  font-size: var(--liberation-figure-size);
+  padding-left: 0
+}
+:is(.liberation-page, .liberation-modal) .stat-label {
+  font-size: var(--fs-lg)
+}
+:is(.liberation-page, .liberation-modal) .human {
+  padding-top: var(--space-md);
+  margin-top: var(--space-2xs)
+}
+:is(.liberation-page, .liberation-modal) .privacy {
+  padding: var(--space-lg) var(--space-lg) var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .section-heading h2 {
+  font-size: var(--fs-xl)
+}
+:is(.liberation-page, .liberation-modal) .seal {
+  display: none
+}
+:is(.liberation-page, .liberation-modal) .privacy-tools {
+  padding-top: 0
+}
+:is(.liberation-page, .liberation-modal) .zero-grid {
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-xl) 0;
+  margin-top: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .zero-card {
+  padding: 0 var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .zero-card:nth-child(odd) {
+  padding-left: 0
+}
+:is(.liberation-page, .liberation-modal) .zero-card:nth-child(even) {
+  border-right: 0;
+  padding-right: 0
+}
+:is(.liberation-page, .liberation-modal) .digit-window {
+  height: 86px
+}
+:is(.liberation-page, .liberation-modal) .zero-label {
+  font-size: var(--fs-xs);
+  min-height: 36px
+}
+:is(.liberation-page, .liberation-modal) .zero-state {
+  font-size: var(--fs-4xs);
+  min-height: 27px;
+  line-height: 1.5
+}
+:is(.liberation-page, .liberation-modal) .privacy-footer {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .lower-grid {
+  grid-template-columns: 1fr;
+  gap: var(--space-xl);
+  padding: var(--space-xl) 0
+}
+:is(.liberation-page, .liberation-modal) .time-panel {
+  padding: 0 0 var(--space-xl);
+  border-right: 0;
+  border-bottom: 1px solid var(--border)
+}
+:is(.liberation-page, .liberation-modal) .lower-grid h2 {
+  margin-bottom: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .bar-row {
+  grid-template-columns: 95px 1fr 65px
+}
+:is(.liberation-page, .liberation-modal) .finance-result {
+  min-height: 0;
+  margin-bottom: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .page-actions {
+  flex-direction: column-reverse;
+  gap: var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) details {
+  width: 100%
+}
+:is(.liberation-page, .liberation-modal) .page-footer {
+  align-items: flex-start;
+  flex-direction: column;
+  padding-top: var(--space-xs);
+  gap: var(--space-lg);
+  font-size: var(--fs-2xs)
+}
+:is(.liberation-page, .liberation-modal) .hero-clock {
+  width: 245px;
+  height: 245px;
+  left: 48%;
+  top: 44%
+}
+:is(.liberation-page, .liberation-modal) .stat-label small {
+  font-size: var(--fs-2xs)
+}
+:is(.liberation-page, .liberation-modal) .metric-icon {
+  width: 34px;
+  height: 34px
+}
+:is(.liberation-page, .liberation-modal) .hero-number small {
+  font-size: var(--fs-lg)
+}
+:is(.liberation-page, .liberation-modal) .life-panel {
+  padding: var(--space-lg) var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .life-heading {
+  display: block
+}
+:is(.liberation-page, .liberation-modal) .life-heading p {
+  margin-top: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .life-grid {
+  grid-template-columns: repeat(2,1fr);
+  gap: var(--space-lg) var(--space-md)
+}
+:is(.liberation-page, .liberation-modal) .life-item {
+  gap: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .life-value {
+  font-size: var(--liberation-value-size)
+}
+:is(.liberation-page, .liberation-modal) .life-label {
+  font-size: var(--fs-xs)
+}
+:is(.liberation-page, .liberation-modal) .life-item small {
+  font-size: var(--fs-4xs)
+}
+:is(.liberation-page, .liberation-modal) .life-item>svg {
+  width: 21px;
+  height: 21px
+}
+:is(.liberation-page, .liberation-modal) .support-section {
+  padding-top: var(--space-xl)
+}
+:is(.liberation-page, .liberation-modal) .support-heading {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-lg)
+}
+:is(.liberation-page, .liberation-modal) .support-heading h2 {
+  font-size: var(--liberation-support-size)
+}
+:is(.liberation-page, .liberation-modal) .ascii-brand pre {
+  font-size: var(--fs-4xs)
+}
+:is(.liberation-page, .liberation-modal) .support-gallery {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  gap: var(--space-xs)
+}
+:is(.liberation-page, .liberation-modal) .support-card,:is(.liberation-page, .liberation-modal) .support-card.is-active {
+  flex: none;
+  height: 68px;
+  transition: height var(--dur-drawer) var(--ease-drawer)
+}
+:is(.liberation-page, .liberation-modal) .support-card.is-active {
+  height: 410px
+}
+:is(.liberation-page, .liberation-modal) .support-select {
+  inset: 0 0 auto;
+  width: 100%;
+  height: 68px;
+  padding: 0 var(--space-lg);
+  flex-direction: row;
+  border-right: 0;
+  border-bottom: 1px solid var(--border)
+}
+:is(.liberation-page, .liberation-modal) .support-select span {
+  writing-mode: horizontal-tb;
+  transform: none;
+  font-size: var(--fs-xl)
+}
+:is(.liberation-page, .liberation-modal) .support-select>svg {
+  transform: rotate(90deg)
+}
+:is(.liberation-page, .liberation-modal) .is-active .support-select>svg {
+  transform: rotate(-90deg)
+}
+:is(.liberation-page, .liberation-modal) .support-body {
+  inset: 68px 0 0;
+  min-width: 0
+}
+:is(.liberation-page, .liberation-modal) .support-art {
+  width: 220px;
+  height: 220px;
+  right: 8px;
+  top: 0
+}
+:is(.liberation-page, .liberation-modal) .support-caption {
+  left: 22px;
+  bottom: 22px;
+  right: 20px
+}
+:is(.liberation-page, .liberation-modal) .support-caption p {
+  font-size: var(--liberation-value-size);
+  max-width: 260px
+}
+:is(.liberation-page, .liberation-modal) .code-art {
+  font-size: var(--liberation-value-size);
+  right: 15px;
+  margin-top: var(--space-2xs)
+}
+:is(.liberation-page, .liberation-modal) .lynx-ascii {
+  font-size: var(--fs-4xs);
+  line-height: 6px;
+  right: 8px
+}
+:is(.liberation-page, .liberation-modal) .support-note {
+  line-height: 1.7
+}
+:is(.liberation-page, .liberation-modal) .support-card.kofi.is-active {
+  height: 450px
+}
+:is(.liberation-page, .liberation-modal) .support-caption .support-message {
+  font-size: var(--fs-sm);
+  line-height: 1.55
+}
+}
+@media(max-width:370px){
+:is(.liberation-page, .liberation-modal) .hero-number {
+  padding-left: var(--space-xl);
+  font-size: var(--liberation-figure-size);
+  padding: 0
+}
+:is(.liberation-page, .liberation-modal) .hero-number small {
+  font-size: var(--fs-md)
+}
+:is(.liberation-page, .liberation-modal) .hero-clock {
+  width: 220px;
+  height: 220px
+}
+:is(.liberation-page, .liberation-modal) .hero-stat {
+  gap: var(--space-sm)
+}
+:is(.liberation-page, .liberation-modal) .stat-label {
+  font-size: var(--fs-md)
+}
+:is(.liberation-page, .liberation-modal) .metric-icon {
+  width: 26px;
+  height: 26px
+}
+:is(.liberation-page, .liberation-modal) .zero-label {
+  font-size: var(--fs-2xs)
+}
+:is(.liberation-page, .liberation-modal) .zero-card {
+  padding-right: var(--space-sm)
+}
+:is(.liberation-page, .liberation-modal) .zero-card:nth-child(even) {
+  padding-left: var(--space-sm)
+}
+:is(.liberation-page, .liberation-modal) .life-item {
+  gap: var(--space-2xs)
+}
+:is(.liberation-page, .liberation-modal) .life-item>svg {
+  width: 17px;
+  height: 17px
+}
+:is(.liberation-page, .liberation-modal) .life-value {
+  font-size: var(--liberation-value-size)
+}
+:is(.liberation-page, .liberation-modal) .life-label {
+  font-size: var(--fs-2xs)
+}
+:is(.liberation-page, .liberation-modal) .ascii-brand pre {
+  font-size: var(--fs-4xs)
+}
+:is(.liberation-page, .liberation-modal) .support-heading h2 {
+  font-size: var(--liberation-support-size)
+}
+}
+
+
+
+.liberation-page .hero-stat.long-figure { grid-template-columns: 1fr; }
+.liberation-page .long-figure .hero-number { font-size: var(--liberation-zero-size); }
+@media (max-width: 700px) {
+  .liberation-page .long-figure .hero-number { font-size: var(--liberation-caption-size); }
+}

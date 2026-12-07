@@ -1,0 +1,36 @@
+RedLnx — lensfun lens-correction data attribution
+==================================================
+
+The files in this directory contain lens-correction calibration records (camera
+maker/model/mount, crop factor, and distortion / TCA / vignetting polynomial
+coefficients) copied VERBATIM from the lensfun database:
+
+    lensfun database  —  https://github.com/lensfun/lensfun
+    Database content licensed under CC-BY-SA (Creative Commons
+    Attribution-ShareAlike). © the lensfun contributors.
+
+What is bundled
+---------------
+  * `db/` — the FULL lensfun lens database (one XML per maker/mount, e.g.
+    `slr-canon.xml`, `mil-sony.xml`, `compact-*.xml`), copied verbatim from the
+    upstream `data/db/` directory. Bundled in full (offline-first); the schema
+    files (`.dtd`/`.xsd`) and `timestamp.txt` are not used by the resolver.
+    Upstream snapshot: commit 52cf1a7b (2026-11-04).
+  * `redlnx-subset.xml` — a small representative slice (Sony E, Nikon F, Canon
+    RF, Fujifilm X, Micro 4/3) kept as the verbatim ground truth for the B1
+    conversion golden; it is also the dedup-priority source when the full DB is
+    assembled (see crates/engine/src/lens_profile/db.rs).
+
+What is NOT taken from lensfun
+------------------------------
+No lensfun *source code* is linked, copied, or derived here. The RedLnx code
+that parses this XML and converts the coefficients into the engine's
+normalisation (crates/engine/src/lens_profile/, crates/render/src/operators/
+geometry/lens.rs) is a clean-room implementation of the published correction
+*formulas* (the lensfun manual + the mod-coord/mod-color/mod-subpix math), and
+is licensed AGPL-3.0 like the rest of RedLnx.
+
+Per CC-BY-SA: this attribution must be preserved, and any redistribution of the
+bundled data (modified or not) must remain under CC-BY-SA. Distributing the
+RedLnx application (AGPL code) alongside this CC-BY-SA data is an aggregation,
+not a derivative — the two licences apply to their respective files.

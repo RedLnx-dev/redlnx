@@ -1,0 +1,46 @@
+# Per-project Cargo configuration: what the product build needs on every box.
+# It sets no compiler wrapper: this file ships with the source, and a wrapper
+# here would become a build prerequisite. A compile cache belongs in the
+# machine's own Cargo config.
+#
+# Notes for Windows builds:
+# - rust-lld ships with rustup; no extra install required.
+# - If a release build ever misbehaves (rare on recent toolchains), comment
+#   the [target.x86_64-pc-windows-msvc] block to fall back to link.exe.
+
+# Architectural baseline of the default build: x86-64-v3, i.e. AVX2 + FMA
+# (Intel Haswell 2013+, AMD Excavator 2015+). Without it every profile — the
+# `dev-rc` loop included — compiles for the plain x86-64 baseline, and an
+# image-development engine leaves most of its vector width on the table.
+# Older hardware is not chased here; a separate lower-baseline "lite" build
+# stays open as a future, pre-release option.
+#
+# It is set PER TARGET on each x86-64 triple, never in [build]: the flag is
+# x86-only and an aarch64 target (the macOS release job) rejects it outright.
+# Two consequences to respect when editing this file: rustflags for a triple
+# live in ONE table, so a linker flag added later must join the list below
+# instead of opening a second block; and a set RUSTFLAGS env var replaces
+# these entirely, which is why CI must leave it unset.
+
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld.exe"
+rustflags = ["-C", "target-cpu=x86-64-v3"]
+
+# Linux (gnu). Links through lld, the same linker family the Windows block
+# uses (rust-lld): `ld.lld` is a hard prereq on every Linux box and on CI
+# (README "Build from source"; the release workflow apt-installs it), because
+# without it every link fails here.
+# mold is faster still, but it cannot be opted into per box: this config is
+# in-repo, cargo picks the NEAREST config and does not merge rustflags for the
+# same target, so a global ~/.cargo/config.toml is shadowed dead. Switching to
+# mold means switching this line, for dev boxes and CI together.
+[target.x86_64-unknown-linux-gnu]
+rustflags = [
+    "-C",
+    "target-cpu=x86-64-v3",
+    "-C",
+    "link-arg=-fuse-ld=lld",
+]
+
+[target.x86_64-apple-darwin]
+rustflags = ["-C", "target-cpu=x86-64-v3"]

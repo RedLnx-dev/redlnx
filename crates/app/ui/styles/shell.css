@@ -1,0 +1,141 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+/* shared/status.js setFooterStatus replaces the #system-status / #status-text
+   className with `status-<tone>`, so these styles stay global: a Svelte scope
+   class would be wiped by the replace. */
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: calc(var(--space-3xs) + 1px) var(--space-sm);
+  border-top: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  box-shadow: 0 -3px 0px 0px var(--border-strong);
+  position: relative;
+  z-index: 50;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* `.active` on the dev chips is toggled by their controllers, not by
+   setFooterStatus. */
+.status-chip {
+  padding: var(--space-3xs) var(--space-2xs);
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  font: 700 var(--fs-2xs) var(--mono);
+  text-transform: uppercase;
+  letter-spacing: var(--track-snug);
+  cursor: pointer;
+}
+.status-chip:hover {
+  color: var(--text-bright);
+  border-color: var(--border-light);
+}
+.status-chip.active {
+  color: var(--primary);
+  background: var(--primary-bg);
+  border-color: var(--primary-border);
+}
+
+.status-indicator {
+  position: relative;
+  flex: none;
+  width: 8px;
+  height: 8px;
+}
+
+/* The LED and its glow are an image per tone, animated while working (loops.css). */
+.status-indicator::before {
+  content: "";
+  position: absolute;
+  inset: -100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+.status-text {
+  color: var(--text-muted);
+  font-size: var(--fs-2xs);
+  text-transform: uppercase;
+  letter-spacing: var(--track-caps);
+  max-width: min(62vw, 780px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-text.status-working {
+  color: var(--primary);
+}
+
+.status-text.status-success {
+  color: var(--success);
+}
+
+.status-text.status-warning {
+  color: var(--warning);
+}
+
+.status-text.status-error {
+  color: var(--error);
+}
+
+.help-btn {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-input);
+  color: var(--text-bright);
+  box-shadow: var(--tooltip-shadow);
+  padding: 0;
+}
+
+.help-btn:hover {
+  color: var(--primary);
+  transform: translate(-2px, -2px);
+  box-shadow: var(--brut-shadow-hover);
+}
+
+.help-btn svg {
+  display: block;
+}
+
+@media (max-width: 860px) {
+  .review-hero-top {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+}

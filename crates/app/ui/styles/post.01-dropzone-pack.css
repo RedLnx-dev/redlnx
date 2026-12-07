@@ -1,0 +1,290 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+.drop-zone {
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 3rem 2rem;
+  text-align: center;
+  background: var(--bg-input);
+  transition: border-color var(--dur-fast) var(--ease-hover), background-color var(--dur-fast) var(--ease-hover), box-shadow var(--dur-fast) var(--ease-hover), transform var(--dur-press) var(--ease-out);
+  cursor: pointer;
+  box-shadow: var(--brut-shadow);
+}
+.drop-zone:hover {
+  border-color: var(--primary);
+  background: var(--bg-subtle);
+  transform: translate(-2px, -2px);
+  box-shadow: var(--brut-shadow-hover);
+}
+
+.selected-folders-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+
+.folder-chip {
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  border-radius: var(--radius-pill);
+  padding: var(--space-3xs) var(--space-xs);
+  font-size: var(--fs-xs);
+}
+
+.post-substyle-panel {
+  min-width: 0;
+}
+
+.post-pack-picker {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
+.post-pack-card {
+  appearance: none;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--brut-shadow);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease-hover), background-color var(--dur-fast) var(--ease-hover), box-shadow var(--dur-fast) var(--ease-hover), transform var(--dur-press) var(--ease-out);
+}
+
+.post-pack-card:hover,
+.post-pack-card.selected {
+  border-color: var(--primary);
+  box-shadow: var(--brut-shadow-hover);
+  transform: translate(-2px, -2px);
+}
+
+.post-pack-card-cover {
+  display: block;
+  height: 112px;
+  overflow: hidden;
+  position: relative;
+}
+
+.post-pack-card-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--overlay-fade);
+}
+
+.post-pack-card-cover img {
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+  position: absolute;
+  width: 100%;
+}
+
+.post-pack-card-badge,
+.post-pack-card-conf {
+  background: var(--overlay-chip-bg);
+  border: 1px solid var(--overlay-chip-border);
+  border-radius: var(--radius);
+  color: var(--overlay-chip-text);
+  font-size: var(--fs-3xs);
+  padding: 0.2rem 0.45rem;
+  position: absolute;
+  z-index: 2;
+}
+
+.post-pack-card-badge {
+  left: 0.65rem;
+  top: 0.65rem;
+}
+
+.post-pack-card-conf {
+  bottom: 0.65rem;
+  right: 0.65rem;
+}
+
+.post-pack-card-body {
+  display: grid;
+  gap: var(--space-3xs);
+  padding: 0.85rem;
+}
+
+.post-pack-card-name {
+  color: var(--text-bright);
+  font-size: var(--fs-base);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.post-pack-card-meta {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+
+.post-substyle-picker {
+  display: grid;
+  gap: var(--space-xs);
+  max-height: 20rem;
+  overflow-y: auto;
+  padding-right: var(--space-3xs);
+  scrollbar-gutter: stable;
+}
+
+.post-substyle-card {
+  appearance: none;
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-sm);
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease-hover), background-color var(--dur-fast) var(--ease-hover);
+}
+
+.post-substyle-card:hover,
+.post-substyle-card.selected {
+  border-color: var(--primary);
+  background: var(--bg-input);
+}
+
+.post-substyle-card-cover {
+  align-items: center;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  display: flex;
+  flex: 0 0 3.25rem;
+  height: 3.25rem;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.post-substyle-card-cover img {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.post-substyle-card-body {
+  display: grid;
+  flex: 1;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.post-substyle-card-name {
+  color: var(--text-bright);
+  font-size: var(--fs-base);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.post-substyle-card-meta {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.post-pack-summary {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  padding: var(--space-md);
+  border-radius: var(--radius);
+  margin-bottom: 1.5rem;
+}
+
+.post-multi-style-panel {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: var(--space-md) 0 0;
+  padding: 0.8rem;
+}
+
+.post-multi-style-note {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  margin-top: var(--space-2xs);
+}
+
+.post-multi-style-list {
+  display: grid;
+  gap: 0.45rem;
+  grid-template-columns: 1fr;
+  margin-top: var(--space-sm);
+  max-height: 11.4rem;
+  overflow-y: auto;
+  padding-right: var(--space-3xs);
+  scrollbar-gutter: stable;
+}
+
+.post-multi-style-list:empty {
+  display: none;
+}
+
+.post-multi-style-item {
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-bright);
+  display: flex;
+  gap: var(--space-xs);
+  min-height: 2.35rem;
+  min-width: 0;
+  padding: var(--space-sm) var(--space-sm);
+}
+
+.post-multi-style-item input {
+  margin: 0;
+}
+
+.post-multi-style-item span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+

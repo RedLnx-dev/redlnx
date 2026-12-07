@@ -1,0 +1,65 @@
+[package]
+name = "redlnx-app-commands-develop"
+build = "../app-support/build.rs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["gpu"]
+gpu = [
+    "redlnx-render/gpu",
+    "dep:wgpu",
+    "redlnx-app/gpu",
+]
+
+[dependencies]
+redlnx-common = { path = "../common" }
+redlnx-catalog = { path = "../catalog" }
+redlnx-core = { path = "../core" }
+redlnx-xmp = { path = "../xmp" }
+redlnx-engine = { path = "../engine" }
+redlnx-ml = { path = "../ml" }
+redlnx-render = { path = "../render", features = ["ai-denoise"] }
+wgpu = { version = "30", optional = true }
+rayon = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tauri = { version = "2.3", features = ["protocol-asset"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+image = "0.25"
+ttf-parser = "0.25"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+blake3 = "1"
+redlnx-app = { package = "redlnx-app-support", path = "../app-support", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_ColorSystem",
+    "Win32_System_SystemInformation",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_WindowsProgramming",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gdkwayland-sys = "0.18"
+gtk = "=0.18.2"
+webkit2gtk = "=2.0.2"
+
+[dev-dependencies]
+tempfile = "3.14"

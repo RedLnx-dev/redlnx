@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.redlnx.client</id>
+  <name>RedLnx</name>
+  <summary>RAW culling and post-produce assistant</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <developer id="dev.redlnx">
+    <name>Daniele Di Egidio</name>
+  </developer>
+  <description>
+    <p>RedLnx culls RAW bursts, classifies scenes and writes Lightroom-compatible XMP sidecars with style-aware adjustments.</p>
+  </description>
+  <launchable type="desktop-id">com.redlnx.client.desktop</launchable>
+  <url type="homepage">https://github.com/RedLnx-dev</url>
+  <categories>
+    <category>Graphics</category>
+    <category>Photography</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>

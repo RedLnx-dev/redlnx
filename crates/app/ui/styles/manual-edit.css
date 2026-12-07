@@ -1,0 +1,213 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+/* Beside the photo the accent is achromatic: a saturated chrome shifts how
+   the picture's colour is judged. Export keeps the theme's accent. */
+#section-manual-edit-svelte {
+  --primary: var(--text-bright);
+  --primary-hover: var(--text-bright);
+  --primary-contrast: var(--bg);
+  --primary-bg: color-mix(in srgb, var(--text-bright) 8%, transparent);
+  --primary-border: color-mix(in srgb, var(--text-bright) 40%, transparent);
+  --primary-glow: color-mix(in srgb, var(--text-bright) 22%, transparent);
+}
+
+#section-manual-edit-svelte .chrome-actions .kit-btn.primary {
+  --primary: var(--brand);
+  --primary-bg: var(--brand-bg);
+}
+
+/* The photo's inset sits inside the pane, not round it: the overlays fill
+   the pane, so they reach every pixel the native presenter may draw (a zoomed
+   photo fills the whole viewer). */
+.manual-edit-preview-area {
+  --me-preview-inset: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--me-viewer-bg, var(--viewer-bg-charcoal));
+  min-width: 0;
+  overflow: hidden;
+}
+
+body.native-preview-presented .main-content,
+body.native-preview-presented #section-manual-edit-svelte.content-section.active,
+body.native-preview-presented .manual-edit-preview-area {
+  background: transparent;
+}
+
+.manual-edit-preview-area.is-side {
+  align-items: stretch;
+  gap: var(--space-xs);
+}
+
+.manual-edit-preview-area.is-side-tb {
+  flex-direction: column;
+}
+
+/* Two panes of one size: the side-by-side views carry zoom and pan across
+   them unchanged. */
+.manual-edit-preview-area.is-side > .manual-edit-preview-pane {
+  flex: 1 1 0;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.manual-edit-preview-area.is-side:not(.is-side-tb) > .manual-edit-preview-pane:first-child {
+  padding-right: 0;
+}
+.manual-edit-preview-area.is-side:not(.is-side-tb) > .manual-edit-preview-pane:last-child {
+  padding-left: 0;
+}
+.manual-edit-preview-area.is-side-tb > .manual-edit-preview-pane:first-child {
+  padding-bottom: 0;
+}
+.manual-edit-preview-area.is-side-tb > .manual-edit-preview-pane:last-child {
+  padding-top: 0;
+}
+
+.manual-edit-preview-area.is-reference-target {
+  outline: 2px dashed var(--primary);
+  outline-offset: calc(var(--space-2xs) * -1);
+}
+
+.manual-edit-preview-area.is-cropping .manual-edit-preview-pane {
+  padding: calc(var(--me-preview-inset) + var(--space-xl));
+}
+
+.manual-edit-preview-area.is-cropping .manual-edit-preview-ghost {
+  display: none;
+}
+
+.manual-edit-preview-pane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: var(--me-preview-inset);
+  overflow: hidden;
+  transition: padding var(--dur-base) var(--ease-out);
+}
+
+.manual-edit-preview-image {
+  /* object-fit:contain on a fixed pane box decouples the displayed geometry
+     from the render's pixel size: the drag render (INTERACTIVE_MAX_DIM) and
+     the release render then lay out identically. */
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.manual-edit-preview-image.hidden {
+  display: none;
+}
+
+.manual-edit-preview-ghost {
+  position: absolute;
+  inset: var(--me-preview-inset);
+  pointer-events: none;
+}
+
+.manual-edit-sidebar {
+  overflow-y: auto;
+  padding: 0;
+}
+
+/* Same insets as the Basic body below it (panel body + family padding), so the
+   select and the white-balance row share one left and right edge. */
+.manual-edit-profile-bar {
+  padding: 0 calc(var(--space-2xs) + var(--space-sm)) var(--space-2xs);
+}
+.manual-edit-profile-bar .manual-edit-field-label {
+  font-size: var(--fs-2xs);
+  text-transform: uppercase;
+  letter-spacing: var(--track-snug);
+  color: var(--text-muted);
+}
+.manual-edit-film-sim {
+  margin-top: var(--space-2xs);
+  font-size: var(--fs-2xs);
+  color: var(--text-muted);
+}
+.manual-edit-film-sim[hidden] {
+  display: none;
+}
+.manual-edit-dcp-note {
+  margin-top: var(--space-2xs);
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.manual-edit-panel-summary {
+  padding: 10px 14px;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  user-select: none;
+  color: var(--text);
+  background: var(--bg-elevated);
+  list-style: none;
+}
+
+.manual-edit-panel-summary::-webkit-details-marker {
+  display: none;
+}
+
+.manual-edit-panel-summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: var(--space-xs);
+  font-size: var(--fs-3xs);
+  transition: transform var(--dur-press) var(--ease-out);
+  color: var(--text-muted);
+}
+
+.manual-edit-panel[open] > .manual-edit-panel-summary::before {
+  transform: rotate(90deg);
+}
+
+.manual-edit-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.manual-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.manual-edit-field-label {
+  font-size: var(--fs-xs);
+  color: var(--text);
+}

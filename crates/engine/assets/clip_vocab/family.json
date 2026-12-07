@@ -1,0 +1,69 @@
+{
+  "genre": "family",
+  "status": "draft",
+  "labels": [
+    {
+      "key": "newborn-session",
+      "prompts": ["a photo from a newborn portrait session"]
+    },
+    {
+      "key": "newborn-wrapped",
+      "prompts": ["a photo of a sleeping newborn wrapped in a blanket"]
+    },
+    {
+      "key": "newborn-with-parents",
+      "prompts": ["a photo of parents holding their newborn baby"]
+    },
+    {
+      "key": "baby-details",
+      "prompts": ["a close-up photo of a baby's hands and feet"]
+    },
+    {
+      "key": "maternity",
+      "prompts": [
+        "a maternity photo of a pregnant woman",
+        "a photo of a pregnant belly portrait"
+      ]
+    },
+    {
+      "key": "maternity-couple",
+      "prompts": ["a photo of a couple expecting a baby together"]
+    },
+    {
+      "key": "family-portrait",
+      "prompts": ["a family portrait of parents and children"]
+    },
+    {
+      "key": "family-outdoor",
+      "prompts": ["a photo of a family walking outdoors together"]
+    },
+    {
+      "key": "siblings",
+      "prompts": ["a photo of brothers and sisters together"]
+    },
+    {
+      "key": "grandparents",
+      "prompts": ["a photo of grandparents with their grandchildren"]
+    },
+    {
+      "key": "kids-playing",
+      "prompts": ["a photo of children playing"]
+    },
+    {
+      "key": "candid-home",
+      "prompts": ["a candid photo of family life at home"]
+    },
+    {
+      "key": "studio-backdrop",
+      "prompts": ["a studio photo of a family on a plain backdrop"]
+    },
+    {
+      "key": "first-birthday",
+      "prompts": ["a photo of a first birthday cake smash"]
+    },
+    {
+      "key": "christening",
+      "prompts": ["a photo of a baby christening ceremony"]
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "genre": "performance",
+  "status": "draft",
+  "labels": [
+    {
+      "key": "circus",
+      "prompts": ["a photo of acrobats performing under a circus tent"]
+    },
+    {
+      "key": "clowns",
+      "prompts": ["a photo of clowns performing for an audience"]
+    },
+    {
+      "key": "dance",
+      "prompts": [
+        "a photo of dancers performing on stage",
+        "a photo of a ballet performance on stage"
+      ]
+    },
+    {
+      "key": "theatre",
+      "prompts": ["a photo of actors performing a play in a theatre"]
+    },
+    {
+      "key": "variety",
+      "prompts": ["a photo of a variety show act on stage"]
+    },
+    {
+      "key": "street-performer",
+      "prompts": ["a photo of a street performer entertaining passers-by"]
+    },
+    {
+      "key": "rehearsal",
+      "prompts": ["a photo of a rehearsal on a bare stage"]
+    },
+    {
+      "key": "dressing-room",
+      "prompts": ["a photo of performers getting ready in the dressing room"]
+    },
+    {
+      "key": "costume-detail",
+      "prompts": ["a close-up photo of a stage costume"]
+    },
+    {
+      "key": "solo-spotlight",
+      "prompts": ["a photo of a performer alone in a spotlight"]
+    },
+    {
+      "key": "aerial-act",
+      "prompts": ["a photo of an aerial silks and trapeze act"]
+    },
+    {
+      "key": "ensemble-finale",
+      "prompts": ["a photo of the whole cast bowing at the end of the show"]
+    },
+    {
+      "key": "audience",
+      "prompts": ["a photo of the theatre audience watching the show"]
+    },
+    {
+      "key": "stage-set",
+      "prompts": ["a photo of the stage set and scenery"]
+    }
+  ]
+}

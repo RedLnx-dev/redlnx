@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  RedLnx bundled lensfun lens-correction subset (Fase B1).
+
+  This is a SMALL representative slice of the lensfun lens database, NOT the
+  full multi-megabyte DB. Records are copied VERBATIM (maker/model/mount/
+  cropfactor/calibration coefficients unchanged) from the upstream lensfun
+  database so the resolver + golden have real ground-truth coefficients to
+  convert. The full DB ships later as a runtime dependency (like onnxruntime);
+  see the long-tail seam in matcher.rs.
+
+  Database content is CC-BY-SA (see assets/lensfun/NOTICE). RedLnx code that
+  parses/converts it is AGPL-3.0. No lensfun *code* is linked or copied.
+
+  Mounts sampled: Sony E, Nikon F, Canon RF, Fujifilm X, Micro 4/3.
+-->
+<lensdatabase version="2">
+
+    <!-- Sony E APS-C wide prime: ptlens distortion + poly3 TCA. -->
+    <lens>
+        <maker>Sony</maker>
+        <model>E 16mm f/2.8</model>
+        <mount>Sony E</mount>
+        <cropfactor>1.534</cropfactor>
+        <calibration>
+            <distortion model="ptlens" focal="16" a="0.01701" b="-0.02563" c="-0.0052"/>
+            <tca model="poly3" focal="16" br="-0.0003027" vr="1.0010272" bb="0.0003454" vb="0.9993952"/>
+        </calibration>
+    </lens>
+
+    <!-- Nikon F full-frame zoom: multi-focal ptlens (focal interpolation),
+         poly3 TCA, and pa vignetting across apertures (aperture interp). -->
+    <lens>
+        <maker>Nikon</maker>
+        <model>Nikkor AF-S 16-35mm f/4G ED VR</model>
+        <mount>Nikon F AF</mount>
+        <cropfactor>1</cropfactor>
+        <calibration>
+            <distortion model="ptlens" focal="16" a="0.01589" b="-0.08067" c="0.06712"/>
+            <distortion model="ptlens" focal="20" a="0.00036" b="-0.01787" c="0.02308"/>
+            <distortion model="ptlens" focal="28" a="0" b="0.004" c="0"/>
+            <distortion model="ptlens" focal="35" a="0" b="0.00551" c="0"/>
+            <tca model="poly3" focal="16" vr="1.0000631" vb="1.0003332"/>
+            <tca model="poly3" focal="28" vr="1.0000512" vb="1.0001421"/>
+            <vignetting model="pa" focal="16.0" aperture="4.0" distance="10" k1="-0.4916504" k2="0.0158418" k3="-0.1895798"/>
+            <vignetting model="pa" focal="16.0" aperture="5.6" distance="10" k1="-0.5624878" k2="0.3675234" k3="-0.3586229"/>
+            <vignetting model="pa" focal="16.0" aperture="8.0" distance="10" k1="-0.5143070" k2="0.0853224" k3="-0.0378366"/>
+            <vignetting model="pa" focal="16.0" aperture="11.0" distance="10" k1="-0.4678073" k2="-0.0544546" k3="0.0789826"/>
+        </calibration>
+    </lens>
+
+    <!-- Canon RF full-frame zoom: ptlens distortion + poly3 TCA (v-only). -->
+    <lens>
+        <maker>Canon</maker>
+        <model>Canon RF 24-105mm F4L IS USM</model>
+        <mount>Canon RF</mount>
+        <cropfactor>1.0</cropfactor>
+        <calibration>
+            <distortion model="ptlens" focal="24.0" a="0.024775" b="-0.084337" c="0.064191"/>
+            <tca model="poly3" focal="24.0" vr="1.0002511" vb="1.0000958"/>
+        </calibration>
+    </lens>
+
+    <!-- Fujifilm X APS-C prime: poly3 TCA + pa vignetting (no distortion cal
+         upstream — Fuji bodies bake distortion; resolver must cope with a
+         partial calibration). -->
+    <lens>
+        <maker>Fujifilm</maker>
+        <model>XF35mmF1.4 R</model>
+        <mount>Fujifilm X</mount>
+        <cropfactor>1.529</cropfactor>
+        <calibration>
+            <tca model="poly3" focal="35" vr="1.0001" vb="0.9999"/>
+            <vignetting model="pa" focal="35" aperture="2" distance="1000" k1="-0.1860" k2="-0.4906" k3="0.1979"/>
+        </calibration>
+    </lens>
+
+    <!-- Micro 4/3 prime: declares aspect-ratio 4:3, which drives a different
+         half-height->half-diagonal factor S=hypot(4/3,1) in the conversion. -->
+    <lens>
+        <maker>Olympus</maker>
+        <model>Olympus M.Zuiko Digital 25mm f/1.8</model>
+        <mount>Micro 4/3 System</mount>
+        <cropfactor>2</cropfactor>
+        <aspect-ratio>4:3</aspect-ratio>
+        <calibration>
+            <distortion model="ptlens" focal="25" a="0.00454" b="-0.0141" c="0.00283"/>
+            <tca model="poly3" focal="25" vr="1.0003" vb="1.0001"/>
+            <vignetting model="pa" focal="25" aperture="1.8" distance="1000" k1="-0.9277" k2="0.5280" k3="-0.1581"/>
+        </calibration>
+    </lens>
+
+</lensdatabase>

@@ -1,0 +1,34 @@
+[package]
+name = "redlnx-common"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Diagnostic timing trace (`trace` module): one line per render event in
+# `trace.log` beside `client.log`. Only a local build of the app with
+# `--features diag-trace` turns it on; the installer and the tests build
+# without it.
+diag-trace = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+
+# Utilities
+num_cpus.workspace = true
+
+hex = "0.4"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3"

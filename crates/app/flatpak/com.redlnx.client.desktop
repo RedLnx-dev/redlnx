@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RedLnx
+Comment=RAW culling and post-produce assistant
+Exec=redlnx-app
+Icon=com.redlnx.client
+Terminal=false
+Categories=Graphics;Photography;
+StartupWMClass=redlnx-app

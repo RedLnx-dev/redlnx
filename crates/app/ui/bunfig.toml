@@ -1,0 +1,3 @@
+[test]
+# Resolve the island bridges' external imports from dist/, where they run.
+preload = ["./svelte/scripts/test-runtime-depth.js"]

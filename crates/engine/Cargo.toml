@@ -1,0 +1,66 @@
+[package]
+name = "redlnx-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+autobins = false
+
+[dependencies]
+redlnx-common = { path = "../common" }
+redlnx-core = { path = "../core" }
+redlnx-xmp = { path = "../xmp" }
+redlnx-ml = { path = "../ml" }
+# style_extract reuses the render colour infra (OkLab kernel, 3D-LUT
+# bake/apply/.cube serialisation, sRGB gamma) instead of re-implementing it.
+# Default features: the same render variant the app builds.
+redlnx-render = { path = "../render" }
+
+# Image processing (for pipeline thumbnail/histogram)
+image = "0.25"
+
+# Current pure-Rust AKAZE; crates.io 0.7.0 still contains the archived 2020 code.
+akaze = { git = "https://github.com/rust-cv/cv", rev = "d271a9ac6a9d7b39c6f22573d26d63b5ce94f3cb", features = ["rayon"] }
+
+# Linear algebra (SVD-based least squares)
+nalgebra = "0.35"
+
+# Statistical utilities (outlier detection)
+
+# Smooth interpolation for variant blending
+
+# Pure-Rust event XML parser for the bundled lensfun lens-correction DB subset
+# (lens_profile). No C binding, no Windows DLL (approach (b), clean-room parser).
+quick-xml.workspace = true
+
+# Decompress the full lensfun DB blob (assets/lensfun/db/*.xml, ~1.5k lenses
+# across all mainstream mounts) that build.rs concatenates + gzips into OUT_DIR,
+# so the resolver works headless with no runtime filesystem access. The interim
+# 1-blob packaging (Fase B3b) replaces the prior per-file include_dir! embed.
+flate2 = "1"
+
+# RenderSession actor (render_session/): watch mailbox + spawn_blocking render
+# loop — the single UI→backend door for the interactive develop render.
+tokio.workspace = true
+
+# batch_commit: commit stamp identity (batch_id UUID + RFC3339 journal time).
+uuid.workspace = true
+chrono.workspace = true
+
+# Utilities
+rayon.workspace = true
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# RT-5 raster-by-reference (raster_store.rs): content-addressing of mask
+# weight rasters. Same crate/version redlnx-core already pins.
+blake3 = "1"
+
+[dev-dependencies]
+# batch_commit tests: synthetic sidecars on a tempdir, never the real store.
+tempfile = "3"
+
+[build-dependencies]
+# Gzip the concatenated lensfun DB blob at compile time (build.rs). Pairs with
+# the runtime flate2 decompress in db::full().
+flate2 = "1"

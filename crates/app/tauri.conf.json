@@ -1,0 +1,156 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RedLnx",
+  "version": "0.42.0",
+  "identifier": "com.redlnx.client",
+  "build": {
+    "frontendDist": "./gen/frontend"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "launcher",
+        "title": "RedLnx",
+        "url": "launcher.html",
+        "width": 620,
+        "height": 440,
+        "center": true,
+        "resizable": false,
+        "decorations": false,
+        "fullscreen": false
+      },
+      {
+        "label": "main",
+        "title": "RedLnx",
+        "userAgent": "RedLnx (+https://github.com/RedLnx-dev/redlnx)",
+        "width": 1200,
+        "height": 800,
+        "resizable": true,
+        "maximized": true,
+        "transparent": true,
+        "fullscreen": false,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://tiles.openfreemap.org; img-src 'self' data: blob: asset: http://asset.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' asset: http://asset.localhost; script-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'",
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb", "rpm", "app", "dmg"],
+    "shortDescription": "RAW culling and post-produce assistant",
+    "longDescription": "RedLnx culls RAW bursts, classifies scenes and writes Lightroom-compatible XMP sidecars with style-aware adjustments.",
+    "category": "Photography",
+    "license": "AGPL-3.0-only",
+    "licenseFile": "../../LICENSE",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installerHooks": "./windows/hooks.nsh",
+        "headerImage": "./windows/header.bmp",
+        "sidebarImage": "./windows/sidebar.bmp",
+        "installMode": "currentUser",
+        "compression": "lzma",
+        "languages": [
+          "English",
+          "Italian",
+          "French",
+          "German",
+          "SimpChinese",
+          "PortugueseBR",
+          "Spanish",
+          "Japanese",
+          "Korean",
+          "Dutch",
+          "Polish",
+          "Russian",
+          "TradChinese",
+          "Swedish",
+          "Norwegian",
+          "Thai",
+          "Turkish",
+          "Indonesian",
+          "Vietnamese",
+          "Ukrainian",
+          "Hindi",
+          "Arabic"
+        ],
+        "customLanguageFiles": {
+          "Polish": "./windows/languages/Polish.nsh",
+          "Thai": "./windows/languages/Thai.nsh",
+          "Indonesian": "./windows/languages/Indonesian.nsh",
+          "Vietnamese": "./windows/languages/Vietnamese.nsh",
+          "Hindi": "./windows/languages/Hindi.nsh"
+        },
+        "displayLanguageSelector": true
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "15.0",
+      "frameworks": ["./gen/frameworks/libMoltenVK.dylib"],
+      "signingIdentity": "-",
+      "entitlements": "./macos/RedLnx.entitlements"
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libc6 (>= 2.39)",
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0",
+          "libgomp1",
+          "libvulkan1",
+          "libkeyutils1",
+          "libstdc++6 (>= 12)",
+          "libgcc-s1"
+        ],
+        "recommends": [
+          "mesa-vulkan-drivers"
+        ]
+      },
+      "rpm": {
+        "depends": [
+          "libc.so.6(GLIBC_2.39)(64bit)",
+          "libgomp.so.1()(64bit)",
+          "libvulkan.so.1()(64bit)",
+          "libkeyutils.so.1()(64bit)",
+          "libstdc++.so.6(GLIBCXX_3.4.30)(64bit)",
+          "libgcc_s.so.1()(64bit)"
+        ],
+        "recommends": [
+          "mesa-vulkan-drivers"
+        ]
+      }
+    },
+    "resources": {
+      "../../models/*.onnx": "models",
+      "../../models/*.LICENSE.txt": "models",
+      "../../models/nr-provenance.json": "models/nr-provenance.json",
+      "../../models/ncnn": "models/ncnn",
+      "../../LICENSE": "LICENSE",
+      "../../NOTICE": "NOTICE",
+      "../render/assets/packs": "packs",
+      "./gen/runtime": "gen/runtime",
+      "./gen/postgresql": "postgresql",
+      "./gen/vcredist": "",
+      "./icons/variants/light.ico": "icons/light.ico",
+      "./icons/variants/red.ico": "icons/red.ico"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

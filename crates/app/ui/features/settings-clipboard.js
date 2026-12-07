@@ -1,0 +1,124 @@
+// RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+// Agpl3 - © Daniele Di Egidio
+//
+//
+//                  ▄
+//                  █   ▄
+//                 █▀  ▄▀
+//               ▄██▒▄▄█
+//              ▄███▄▄███▄▄
+//    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+//      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+//        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+//           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+//          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+//          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+//         ████▀▀▒▒▒▒▒▀██▄
+//        ██▀▀       ▒▒▒███
+//       ▀▀              ▀▀█
+//
+//    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+//    A. Gramsci
+//
+
+// Shared application clipboard: Rust owns immutable snapshots and durable history.
+import { invoke } from '../core/tauri.js';
+
+const GROUP_KEYS = ['basic', 'toneCurve', 'hsl', 'colorGrading', 'detail', 'effects', 'lens', 'calibration', 'geometry', 'retouch', 'masks'];
+const DEFAULT_EXCLUDED = new Set(['geometry', 'retouch', 'masks']);
+const STORAGE_GROUPS = 'redlnx.pasteSettings.groups';
+let state = { entries: [], activeId: null, controls: [], error: '', loading: false };
+let requested = false;
+let queue = Promise.resolve();
+let pendingRequests = 0;
+const listeners = new Set();
+const historyListeners = new Set();
+
+function notify() {
+  for (const run of listeners) { try { run(getClipboard(), state.loading); } catch (error) { console.error(error); } }
+  for (const run of historyListeners) { try { run(state); } catch (error) { console.error(error); } }
+}
+
+function absorb(response) {
+  state = { ...response.history, controls: response.controls, error: '', loading: pendingRequests > 0 };
+  notify();
+  return state;
+}
+
+function request(action = null) {
+  pendingRequests += 1;
+  state = { ...state, loading: true };
+  notify();
+  const work = queue.then(async () => {
+    try { return absorb(await invoke('settings_clipboard', { action })); }
+    catch (error) { state = { ...state, error: String(error) }; throw error; }
+    finally { pendingRequests -= 1; state = { ...state, loading: pendingRequests > 0 }; notify(); }
+  });
+  queue = work.catch(() => {});
+  return work;
+}
+
+export function loadClipboardHistory() {
+  requested = true;
+  return request();
+}
+
+export function subscribeClipboard(run) {
+  listeners.add(run);
+  run(getClipboard(), state.loading);
+  if (!requested) void loadClipboardHistory().catch(() => {});
+  return () => listeners.delete(run);
+}
+
+export function subscribeClipboardHistory(run) {
+  historyListeners.add(run);
+  run(state);
+  if (!requested) void loadClipboardHistory().catch(() => {});
+  return () => historyListeners.delete(run);
+}
+
+export function getClipboard() {
+  return state.entries.find((entry) => entry.id === state.activeId) || null;
+}
+
+export function copySettings(adjustments, sourcePath) {
+  if (!adjustments) return Promise.resolve(null);
+  return request({ kind: 'copy', adjustments: JSON.parse(JSON.stringify(adjustments)), sourcePath: sourcePath || '', selection: loadPasteGroups() });
+}
+
+export const selectClipboard = (id) => request({ kind: 'select', id });
+export const cycleClipboard = (direction) => request({ kind: 'cycle', direction });
+export const updateClipboard = (id, change) => request({ kind: 'update', id, ...change });
+export const deleteClipboard = (id) => request({ kind: 'delete', id });
+export const pasteGroupKeys = () => [...GROUP_KEYS];
+export const defaultPasteGroups = () => GROUP_KEYS.filter((key) => !DEFAULT_EXCLUDED.has(key));
+
+export function loadPasteGroups() {
+  const entry = getClipboard();
+  if (entry) return [...entry.selection];
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_GROUPS));
+    if (Array.isArray(stored)) return stored.filter((key) => GROUP_KEYS.includes(key));
+  } catch (_) { /* Fresh profile uses the existing paste defaults. */ }
+  return defaultPasteGroups();
+}
+
+export async function savePasteGroups(groups, id = getClipboard()?.id) {
+  if (id) return updateClipboard(id, { selection: [...groups] });
+  localStorage.setItem(STORAGE_GROUPS, JSON.stringify(groups));
+}
+
+/// The groups a selection touches, in catalogue order: a group key selects it
+/// whole, a control key selects it in part.
+export function pasteSelectionGroups(keys, controls = state.controls) {
+  const selected = new Set(keys || []);
+  const partial = new Set(
+    controls.filter((control) => selected.has(control.key)).map((control) => control.group),
+  );
+  return GROUP_KEYS.filter((key) => selected.has(key) || partial.has(key));
+}
+
+export function expandPasteSelection(keys, controls) {
+  const selected = new Set(keys);
+  return controls.filter((control) => selected.has(control.key) || selected.has(control.group)).map((control) => control.key);
+}

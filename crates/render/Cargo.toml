@@ -1,0 +1,140 @@
+[package]
+name = "redlnx-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Experimental raster export pipeline for RedLnx (RAW + XMP -> JPEG/WebP/AVIF/TIFF)."
+autobins = false
+autoexamples = false
+
+[features]
+# The app's feature set, so tests, harnesses and the app share one compiled
+# variant of this crate and exercise the same GPU path. A CPU-only build opts
+# out explicitly: `--no-default-features --features avif`.
+default = ["avif", "gpu", "ai-denoise"]
+# Gate of the measurement code: the audit hooks of the library and every bin or
+# example whose only job is to measure, compare or dump (never the render
+# itself) sit behind it, so the default build of this crate links the lib and
+# its tests and nothing else. With auto-discovery off
+# (autobins/autoexamples above) a target enters the build only through its
+# declaration here, and an ungated new one is a target compiled by every
+# `cargo test -p redlnx-render`. A harness runs with `--features render-audit`.
+# With `gpu` and `ai-denoise` on by default, the harnesses that need them sit
+# behind this gate too.
+render-audit = []
+# AVIF encode through libavif + libaom (all-intra still-picture mode), both
+# built from the sources vendored in the crates with CMake, like turbojpeg; the
+# x86 SIMD needs nasm on PATH. Keep the feature switch for custom no-AVIF
+# builds, but enable it by default.
+avif = ["dep:libavif-sys"]
+# GPU spatial operators + chain residency on top of wgpu (preview and export).
+# Falls back to the CPU path automatically when the GpuContext init fails
+# (no DX12/Vulkan/Metal available); building it needs no GPU.
+gpu = [
+    "dep:wgpu",
+    "dep:pollster",
+    "dep:ash",
+    "dep:objc2-metal",
+    "dep:objc2-core-graphics",
+    "dep:objc2-quartz-core",
+]
+# In-pipeline AI raw denoise (RawNIND linear-RGB UNet via ONNX/ort) at
+# the camera-linear demosaic seam; the NR plan supplies the model and the
+# runtime. See operators/ai_denoise.rs.
+ai-denoise = ["dep:ort", "dep:redlnx-ml", "dep:redlnx-ncnn-sys", "ort/half"]
+# Diagnostic timing trace (`redlnx_common::trace`): `trace.log` beside
+# `client.log`. Only a local build of the app with `--features diag-trace`
+# turns it on.
+diag-trace = ["redlnx-common/diag-trace"]
+
+[dependencies]
+redlnx-common = { path = "../common" }
+redlnx-core = { path = "../core" }
+redlnx-xmp = { path = "../xmp" }
+
+image = "0.25"
+# The denoise-plane collateral: half-float samples, zstd payload, blake3
+# identity, and the zero-copy byte view the identity hashes. All four already
+# ship in the workspace; see src/denoise_plane.rs for what each one buys.
+half = "2"
+zstd = { version = "0.14", features = ["zstdmt"] }
+blake3 = "1"
+bytemuck = { version = "1.16", features = ["derive"] }
+# Glyph rasterization for the export watermark's textual mark (src/watermark).
+ab_glyph = "0.2"
+rawler = "0.8"
+tiff = { version = "0.11", default-features = false, features = ["deflate"] }
+# Standalone WebP encoder for quality-tunable lossy output. image-rs 0.25
+# only ships a lossless encoder, so we pull this in directly.
+webp = "0.3"
+libavif-sys = { version = "0.18", default-features = false, features = ["codec-aom"], optional = true }
+# Pure-Rust JPEG XL VarDCT encode/decode for the AI-denoise plane.
+# Its transitive jxl-encoder-simd 0.3.0 asks for magetypes ^0.9.15 but still
+# calls the NEON accessors (`f32x4::raw`, `from_float32x4_t`) that magetypes
+# dropped in 0.9.27 — so an unpinned resolve builds on x86 and fails to compile
+# on aarch64. Cargo.lock therefore holds magetypes at 0.9.26; do not bump it
+# past 0.9.26 until jxl-encoder-simd publishes a release built against the new
+# API, or the macOS/ARM build breaks again.
+jxl-encoder = { version = "0.3.4", default-features = false, features = ["std", "parallel"] }
+jxl-oxide = { version = "0.12.6", default-features = false, features = ["rayon"] }
+
+# GPU pipeline (gated by `gpu` feature). Default wgpu features enable
+# DX12 (Windows), Vulkan (Linux), Metal (macOS) plus WGSL, which is
+# exactly what we need; no need to override.
+wgpu = { version = "30", optional = true }
+pollster = { version = "1", optional = true }
+
+# AI raw-denoise (gated by `ai-denoise`). Same ort version/features as
+# redlnx-ml so the workspace links one ONNX Runtime (load-dynamic; the
+# onnxruntime shared lib is provided at runtime, as for the app's
+# scene/cull models).
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["api-31", "load-dynamic", "ndarray", "tracing"], optional = true }
+# Reuse redlnx-ml's proven ONNX Runtime init + CUDA/Vulkan/CPU provider
+# chain (the same path the app/training use) instead of re-deriving the
+# provider-dll discovery here. Optional, only with `ai-denoise`.
+redlnx-ml = { path = "../ml", optional = true }
+redlnx-ncnn-sys = { path = "../ncnn-sys", optional = true }
+
+rayon.workspace = true
+# Portable SIMD (f32x8, plus f32x4 on the coordinate-aware transport) for the
+# shared Oklab kernel hot loop, and f32x8 for the CAM16/ODT kernels. Stable,
+# no nightly. See src/oklab.rs.
+wide = "1.7"
+thiserror.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+# The NR worker process (`nr_worker`) prints redlnx-ml/ort provider
+# diagnostics on stderr.
+tracing-subscriber.workspace = true
+serde.workspace = true
+# Parse the bundled darktable noiseprofiles.json (measured per-camera noise
+# coefficients) in noise_profiles_db.rs.
+serde_json.workspace = true
+# Decompress the gzipped noiseprofiles blob that build.rs writes to OUT_DIR, so
+# the measured noise data ships in the binary with no runtime filesystem access
+# (same 1-blob packaging as the engine's lensfun DB).
+flate2 = "1"
+
+[target.'cfg(any(target_os = "linux", windows))'.dependencies]
+ash = { version = "0.38", optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-metal = { version = "0.3", optional = true, default-features = false, features = ["MTLDevice"] }
+objc2-core-graphics = { version = "0.3", optional = true, default-features = false, features = ["std", "CGColorSpace"] }
+objc2-quartz-core = { version = "0.3", optional = true, default-features = false, features = ["std", "objc2-core-graphics", "CALayer", "CAMetalLayer"] }
+
+[build-dependencies]
+# Gzip the darktable noiseprofiles.json asset at compile time (build.rs). Pairs
+# with the runtime flate2 decompress in noise_profiles_db::bundled_profiles().
+flate2 = "1"
+
+[dev-dependencies]
+tempfile = "3.14"
+
+[[test]]
+name = "gpu_parity"
+path = "tests/gpu_parity/main.rs"
+
+[lib]
+name = "redlnx_render"
+path = "src/lib.rs"

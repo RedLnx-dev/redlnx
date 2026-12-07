@@ -1,0 +1,91 @@
+{
+  "name": "redlnx-looks",
+  "kind": "lut",
+  "colorspace": "srgb",
+  "encoding": "srgb",
+  "license": "AGPL-3.0-only",
+  "attribution": "RedLnx film looks",
+  "source_url": "",
+  "entries": [
+    {
+      "key": "wasteland",
+      "file": "wasteland.cube.gz",
+      "label": "Wasteland"
+    },
+    {
+      "key": "plastic-pink",
+      "file": "plastic-pink.cube.gz",
+      "label": "Plastic Pink"
+    },
+    {
+      "key": "candlelight",
+      "file": "candlelight.cube.gz",
+      "label": "Candlelight"
+    },
+    {
+      "key": "electric-sheep",
+      "file": "electric-sheep.cube.gz",
+      "label": "Electric Sheep"
+    },
+    {
+      "key": "redrum",
+      "file": "redrum.cube.gz",
+      "label": "Redrum"
+    },
+    {
+      "key": "second-breakfast",
+      "file": "second-breakfast.cube.gz",
+      "label": "Second Breakfast"
+    },
+    {
+      "key": "channel-grey",
+      "file": "channel-grey.cube.gz",
+      "label": "Channel Grey"
+    },
+    {
+      "key": "soap-club",
+      "file": "soap-club.cube.gz",
+      "label": "Soap Club"
+    },
+    {
+      "key": "city-of-stars",
+      "file": "city-of-stars.cube.gz",
+      "label": "City of Stars"
+    },
+    {
+      "key": "mount-doom",
+      "file": "mount-doom.cube.gz",
+      "label": "Mount Doom"
+    },
+    {
+      "key": "bullet-time",
+      "file": "bullet-time.cube.gz",
+      "label": "Bullet Time"
+    },
+    {
+      "key": "bat-country",
+      "file": "bat-country.cube.gz",
+      "label": "Bat Country"
+    },
+    {
+      "key": "spice-desert",
+      "file": "spice-desert.cube.gz",
+      "label": "Spice Desert"
+    },
+    {
+      "key": "forest-spirit",
+      "file": "forest-spirit.cube.gz",
+      "label": "Forest Spirit"
+    },
+    {
+      "key": "cartel-yellow",
+      "file": "cartel-yellow.cube.gz",
+      "label": "Cartel Yellow"
+    },
+    {
+      "key": "seahaven",
+      "file": "seahaven.cube.gz",
+      "label": "Seahaven"
+    }
+  ]
+}

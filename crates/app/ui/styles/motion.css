@@ -1,0 +1,63 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+/* Instant durations are near-zero rather than zero so transitionend and
+   animationend contracts survive. */
+:root[data-motion='off'] {
+  --dur-press: 0.01ms;
+  --dur-spring: 0.01ms;
+  --dur-tooltip: 120ms;
+  --dur-popover: 120ms;
+  --dur-base: 0.01ms;
+  --dur-fade: 120ms;
+  --dur-toast: 120ms;
+  --dur-glide: 120ms;
+  --dur-curve: 120ms;
+  --dur-modal: 120ms;
+  --dur-morph: 200ms;
+  --dur-drawer: 0.01ms;
+  --dur-drawer-out: 0.01ms;
+  --dur-out: 100ms;
+  --stagger: 0ms;
+  --motion-shift: 0px;
+  --motion-scale-in: 1;
+  --motion-press: 1;
+  --loop: 0;
+}
+
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
+  animation-delay: 0s;
+  transition-delay: 0s;
+  scroll-behavior: auto;
+}
+
+/* Heavy GPU work in flight (data-gpu-busy, set by the app shell): looping motion rests as it does
+   with motion off, and the motion that plays once runs as usual, so what opens meanwhile still
+   arrives. */
+:root[data-gpu-busy] {
+  --loop: 0;
+}

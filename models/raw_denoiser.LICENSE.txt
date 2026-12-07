@@ -1,0 +1,27 @@
+RawNIND pretrained model weights license and attribution
+
+Asset: raw_denoiser.onnx
+Upstream checkpoint: iter_3900000
+Project: RawNIND joint denoising, demosaicing, and compression
+Author: Benoit Brummer
+
+The pretrained weights are dual-licensed under GPL-3.0 OR CC-BY-4.0,
+as granted by Benoit Brummer on 2026-07-03. RedLnx redistributes these
+weights under CC-BY-4.0.
+
+Attribution:
+Benoit Brummer and Christophe De Vleeschouwer, "Learning Joint Denoising,
+Demosaicing, and Compression from the Raw Natural Image Noise Dataset",
+arXiv:2501.08924 (2025).
+https://arxiv.org/abs/2501.08924
+https://github.com/trougnouf/rawnind_jddc
+
+Canonical license texts:
+GPL-3.0: https://www.gnu.org/licenses/gpl-3.0.html
+CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode.en
+
+SHA256 (raw_denoiser.onnx):
+266ff93a023e404522cb520b6d3454d5f9f6ef818e7715ee7468f040ce9fe606
+
+See the repository-root NOTICE for complete provenance, training-data
+licensing, and redistribution details.

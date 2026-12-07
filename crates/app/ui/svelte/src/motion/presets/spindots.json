@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "effectId": "spindots",
+  "settings": {
+    "density": 40,
+    "size": 3,
+    "speed": 42,
+    "chaos": 30,
+    "glow": 30,
+    "opacity": 100,
+    "scale": 100,
+    "angle": 0,
+    "color": "#ed4355",
+    "blend": "normal",
+    "seed": 42
+  }
+}

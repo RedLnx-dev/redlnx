@@ -1,0 +1,11 @@
+-- classification: derived-cheap (pure access-path acceleration; rebuildable by
+-- REINDEX, carries no data). Additive only — never edits an applied migration.
+--
+-- On a 283k-photo catalog the month-grid queries drove a seq scan +
+-- sort over every asset. `capture_ts` stores the EXIF wall-clock instant (naive
+-- local time recorded as UTC at ingest), so a
+-- month bucket is a plain half-open range on this column and keyset pagination
+-- orders by it. This btree serves both: the range predicate in
+-- `assets_for_bucket` and the (capture_ts DESC, id DESC) keyset walk. NULLS LAST
+-- matches the "unknown capture" bucket sorting last.
+CREATE INDEX asset_capture_ts_id_idx ON asset (capture_ts DESC NULLS LAST, id DESC);

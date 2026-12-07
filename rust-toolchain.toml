@@ -1,0 +1,8 @@
+# Pinned so rustfmt and clippy give the same result on every machine and in CI:
+# a newer toolchain reformats files and adds lints that fail under -D warnings.
+# Bump it deliberately, in a dedicated commit that also carries what
+# `cargo fmt --all` and `cargo clippy --workspace --all-targets -- -D warnings`
+# ask for with the new version.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]

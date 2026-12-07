@@ -1,0 +1,61 @@
+RedLnx — noise-profile data attribution
+=======================================
+
+The file `noiseprofiles.json` in this directory contains measured per-camera
+Poisson-Gauss sensor-noise calibration records (maker / model / ISO, and the
+fitted `(a, b)` coefficients per colour channel) copied VERBATIM from the
+darktable project:
+
+    darktable  —  https://github.com/darktable-org/darktable
+    Source file: `data/noiseprofiles.json`
+    © 2012-2026 the darktable developers.
+
+Licence
+-------
+darktable, including its bundled data files, is licensed under the
+**GNU General Public License v3.0 or later (GPL-3.0-or-later)**. The full GPLv3
+text is kept alongside this notice as `LICENSE.GPL-3.0`.
+
+RedLnx as a whole is licensed under the **GNU Affero General Public License v3.0
+(AGPL-3.0)**. AGPL-3.0 and GPL-3.0 are cross-compatible by construction: GPLv3
+§13 and AGPLv3 §13 each grant explicit permission to combine works under the two
+licences, so a GPL-3.0 data asset is bundled inside an AGPL-3.0 work with no
+licence friction. This GPL-3.0 notice and attribution are retained for the
+bundled asset; the RedLnx code that parses and uses it stays AGPL-3.0.
+
+What is bundled
+---------------
+  * `noiseprofiles.json` — the FULL darktable noise-profile database (every
+    maker/model/ISO entry contributed upstream), copied verbatim from the
+    darktable `data/` directory. Bundled in full (offline-first, local-first).
+    Snapshot taken from a local darktable checkout, 2026-06.
+
+What is NOT taken from darktable
+--------------------------------
+No darktable *source code* is linked, copied, or derived from the denoise
+operator. darktable's `src/iop/denoiseprofile.c` is a per-profile NLM / wavelet
+denoiser in a variance-stabilised (generalised Anscombe) space — a different
+algorithm from RedLnx's own gaussian-luma + YCbCr-chroma slider NR. RedLnx reads
+ONLY the published `(a, b)` coefficients and the documented noise model
+`V(X) = a·E[X] + b` (denoiseprofile.c:968-972) to seed its ISO-aware NR. The
+parser and the coefficient mapping (green-channel reduction, as the denoiseprofile
+v2 path itself does with `d->a[1]`/`d->b[1]`) live in
+`crates/render/src/noise_profiles_db.rs` and are clean-room RedLnx code (AGPL-3.0).
+
+PhotonsToPhotos.net sensor measurements
+=======================================
+
+The file `sensors.json` in this directory holds, for 404 camera bodies, the
+input-referred read noise and the full-well capacity at each ISO's gain, in
+electrons, taken from the sensor measurements published by PhotonsToPhotos.net:
+
+    PhotonsToPhotos.net  —  Bill Claff  —  https://www.photonstophotos.net
+
+Used in RedLnx with the permission of Bill Claff, granted by email on
+2026-11-23. The data is not covered by the GPL-3.0 text above nor licensed
+under AGPL-3.0 by this notice; keep this attribution when redistributing it.
+`crates/render/src/noise_profiles_db.rs` reads it; for these bodies it takes
+precedence over the darktable profiles.
+
+Thanks to Bill Claff and PhotonsToPhotos.net for measuring and publishing
+this data.

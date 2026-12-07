@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "effectId": "xferpile",
+  "settings": {
+    "density": 50,
+    "size": 1.5,
+    "speed": 42,
+    "chaos": 30,
+    "glow": 50,
+    "opacity": 100,
+    "scale": 100,
+    "angle": 0,
+    "color": "#ed4355",
+    "blend": "normal",
+    "seed": 42
+  }
+}

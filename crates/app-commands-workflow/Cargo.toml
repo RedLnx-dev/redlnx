@@ -1,0 +1,41 @@
+[package]
+name = "redlnx-app-commands-workflow"
+build = "../app-support/build.rs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["gpu"]
+gpu = [
+    "redlnx-render/gpu",
+    "redlnx-app/gpu",
+    "redlnx-app-commands-develop/gpu",
+    "redlnx-app-commands-catalog/gpu",
+]
+
+[dependencies]
+redlnx-common = { path = "../common" }
+redlnx-catalog = { path = "../catalog" }
+redlnx-core = { path = "../core" }
+redlnx-xmp = { path = "../xmp" }
+redlnx-engine = { path = "../engine" }
+redlnx-interop = { path = "../interop" }
+redlnx-ml = { path = "../ml" }
+redlnx-render = { path = "../render", features = ["ai-denoise"] }
+tracing = { workspace = true }
+tauri = { version = "2.3", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+image = "0.25"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+sha2 = "0.11"
+semver = "1"
+hex = "0.4"
+dirs = "7"
+redlnx-app = { package = "redlnx-app-support", path = "../app-support", default-features = false }
+redlnx-app-commands-develop = { path = "../app-commands-develop", default-features = false }
+redlnx-app-commands-catalog = { path = "../app-commands-catalog", default-features = false }

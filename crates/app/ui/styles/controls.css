@@ -1,0 +1,377 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+button {
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  text-transform: uppercase;
+  letter-spacing: var(--track-snug);
+  cursor: pointer;
+  border-radius: var(--radius);
+  transition:
+    color var(--dur-fast) var(--ease-hover),
+    background-color var(--dur-fast) var(--ease-hover),
+    border-color var(--dur-fast) var(--ease-hover),
+    box-shadow var(--dur-fast) var(--ease-hover),
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-press) var(--ease-out);
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+button.is-busy {
+  opacity: 1;
+  cursor: progress;
+  filter: saturate(0.92);
+}
+
+button.is-success {
+  border-color: var(--success) !important;
+  color: var(--text-bright) !important;
+  background: var(--success) !important;
+  box-shadow: 0 0 0 2px var(--success-bg);
+}
+
+button.is-error {
+  border-color: var(--error) !important;
+  color: var(--text-bright) !important;
+  background: var(--error) !important;
+  box-shadow: 0 0 0 2px var(--error-bg);
+}
+
+button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+/* Subtle 6% surface lift on keyboard focus across all interactive controls. */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+:where(
+  [tabindex]:not([tabindex="-1"]),
+  [role="button"],
+  [role="tab"],
+  [role="slider"],
+  [role="radio"],
+  [role="checkbox"],
+  [role="switch"],
+  [role="option"]
+):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: var(--primary-contrast);
+  border: 1px solid var(--primary);
+  padding: 0.6rem 1.2rem;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+.btn-secondary {
+  background: var(--bg-subtle);
+  color: var(--text);
+  border: 1px solid var(--border-light);
+  padding: 0.6rem 1.2rem;
+}
+
+.btn-secondary:hover {
+  background: var(--bg-elevated);
+  border-color: var(--text-muted);
+  color: var(--text-bright);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  padding: 0.6rem 1.2rem;
+}
+.btn-ghost:hover { color: var(--text-bright); background: var(--bg-subtle); }
+
+.btn-small { padding: var(--space-2xs) var(--space-sm); font-size: var(--fs-xs); }
+.btn-danger { background: var(--error); border-color: var(--error); color: var(--danger-contrast); padding: 0.6rem 1.2rem; }
+.btn-danger:hover { filter: brightness(1.2); box-shadow: 0 0 10px var(--error-border); }
+.btn-text { background: transparent; border: none; color: var(--text-muted); padding: 0.6rem 1.2rem; }
+.btn-text:hover { color: var(--text-bright); }
+
+/* Confirm dialog of shared/confirm.js: Tauri's webview blocks
+   `window.confirm`. */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--modal-scrim);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  animation: confirm-fade-in var(--dur-modal) var(--ease-out);
+}
+.confirm-modal {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--brut-shadow-hover);
+  padding: 1.4rem 1.5rem 1.2rem;
+  max-width: 440px;
+  width: calc(100% - 2rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  animation: confirm-scale-in var(--dur-modal) var(--ease-out);
+}
+.confirm-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--text-bright);
+  font-weight: 600;
+}
+.confirm-message {
+  margin: 0;
+  font-size: var(--fs-base);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  margin-top: var(--space-3xs);
+}
+.confirm-actions button {
+  min-width: 6rem;
+}
+@keyframes confirm-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes confirm-scale-in {
+  from { opacity: 0; transform: scale(var(--motion-scale-in)); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.form-input, .setting-select {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-bright);
+  font-family: var(--mono);
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  width: 100%;
+}
+
+.setting-select {
+}
+
+.setting-select option,
+.setting-select optgroup {
+  background: var(--bg-elevated);
+  color: var(--text-bright);
+}
+.form-input:focus, .setting-select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+/* appearance:none on every <select>: webkit2gtk paints the light GTK widget
+   and breaks the dark theme. The chevron is two currentColor gradients,
+   since a data-URI SVG cannot see currentColor. */
+.kit-select {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  padding: var(--space-3xs) var(--space-lg) var(--space-3xs) var(--space-2xs);
+  color: var(--text);
+  background-color: var(--bg-input);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right calc(var(--space-2xs) + var(--space-3xs)) center,
+    right var(--space-2xs) center;
+  background-size: var(--space-3xs) var(--space-3xs);
+  background-repeat: no-repeat;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.kit-select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.kit-select:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.kit-select option,
+.kit-select optgroup {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  --range-progress: 50%;
+  --range-track-bg: linear-gradient(90deg, var(--primary) 0%, var(--primary) var(--range-progress), var(--bg-input) var(--range-progress), var(--bg-input) 100%);
+  background: var(--range-track-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: 3px 3px 0px 0px var(--border);
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  background: var(--range-track-bg);
+  border-radius: var(--radius-pill);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid var(--border-strong);
+  box-shadow: 2px 2px 0px 0px var(--border-strong);
+  margin-top: -6px;
+}
+
+input[type="range"]::-moz-range-track {
+  height: 8px;
+  background: var(--range-track-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  box-shadow: 3px 3px 0px 0px var(--border-strong);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid var(--border-strong);
+  box-shadow: 2px 2px 0px 0px var(--border-strong);
+}
+
+input[type="range"]:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.wizard-step {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  border-radius: var(--radius-lg);
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+  box-shadow: var(--brut-shadow);
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-fast) var(--ease-hover), border-color var(--dur-fast) var(--ease-hover);
+}
+
+.wizard-step.active {
+  border-color: var(--primary);
+  box-shadow: var(--brut-shadow-hover);
+  transform: translate(-2px, -2px);
+}
+
+.wizard-step-header {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  background: var(--bg-elevated);
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+}
+
+.wizard-step-header:hover { background: var(--surface-hover); }
+.wizard-step-header:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.wizard-step.active .wizard-step-header { border-bottom-color: var(--border); }
+
+.wizard-step-number {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-weight: bold;
+}
+
+.wizard-step.active .wizard-step-number {
+  background: var(--primary-bg);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.wizard-step.completed .wizard-step-number {
+  background: var(--success-bg);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.wizard-step-title {
+  font-family: var(--sans);
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--text-bright);
+  letter-spacing: var(--track-snug);
+}
+
+.wizard-step-content { padding: 1.5rem; display: none; }
+.wizard-step.active .wizard-step-content { display: block; }
+

@@ -1,0 +1,44 @@
+[package]
+name = "redlnx-app-commands-catalog"
+build = "../app-support/build.rs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["gpu"]
+gpu = [
+    "redlnx-app/gpu",
+    "redlnx-app-commands-develop/gpu",
+]
+
+[dependencies]
+redlnx-common = { path = "../common" }
+redlnx-catalog = { path = "../catalog" }
+redlnx-core = { path = "../core" }
+redlnx-xmp = { path = "../xmp" }
+redlnx-engine = { path = "../engine" }
+redlnx-interop = { path = "../interop" }
+redlnx-ml = { path = "../ml" }
+rayon = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tauri = { version = "2.3", features = ["protocol-asset"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+blake3 = "1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+image = "0.25"
+sha2 = "0.11"
+hex = "0.4"
+dirs = "7"
+trash = "5"
+fs4 = "1.1"
+redlnx-app = { package = "redlnx-app-support", path = "../app-support", default-features = false }
+redlnx-app-commands-develop = { path = "../app-commands-develop", default-features = false }
+
+[dev-dependencies]
+tempfile = "3.14"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "json"] }

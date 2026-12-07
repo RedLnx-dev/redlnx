@@ -1,0 +1,58 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+.pack-mini-bars {
+  display: flex;
+  gap: var(--space-3xs);
+  align-items: center;
+  margin: var(--space-2xs) 0;
+}
+.pack-mini-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pack-mini-bar-label {
+  font-family: var(--mono);
+  font-size: var(--fs-4xs);
+  color: var(--text-muted);
+  width: 20px;
+}
+.pack-mini-bar-track {
+  width: 40px;
+  height: 4px;
+  background: var(--bg-input);
+  border-radius: 1px;
+  position: relative;
+}
+.pack-mini-bar-fill {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 1px;
+}
+.pack-mini-bar-fill.positive { left: 50%; background: var(--primary); }
+.pack-mini-bar-fill.negative { right: 50%; background: var(--accent-blue); }
+

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="124" viewBox="0 0 190 62">
+<rect x="0.5" y="0.5" width="189" height="61" fill="#101010" stroke="#484848"/>
+<g transform="translate(18 19)"><path fill="#f0eeea" d="M2 4.5 11 3v8H2zm11-1.8L22 1v10h-9zM2 13h9v8l-9-1.5zm11 0h9v10l-9-1.7z"/></g>
+<text x="56" y="28" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="17" fill="#f0eeea">Windows</text>
+<text x="56" y="45" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10" fill="#9a9894">x64 installer</text>
+</svg>

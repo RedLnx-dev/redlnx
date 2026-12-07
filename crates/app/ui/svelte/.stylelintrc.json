@@ -1,0 +1,56 @@
+{
+  "plugins": ["stylelint-declaration-strict-value"],
+  "rules": {
+    "no-duplicate-selectors": true,
+    "declaration-no-important": true,
+    "color-no-hex": true,
+    "scale-unlimited/declaration-strict-value": [
+      [
+        "/^color$/",
+        "/color$/",
+        "fill",
+        "stroke",
+        "font-size",
+        "/^margin/",
+        "/^padding/",
+        "gap",
+        "row-gap",
+        "column-gap",
+        "/radius$/",
+        "letter-spacing"
+      ],
+      {
+        "ignoreValues": [
+          "transparent",
+          "currentColor",
+          "inherit",
+          "initial",
+          "unset",
+          "revert",
+          "none",
+          "auto",
+          "normal",
+          "0",
+          "50%"
+        ],
+        "ignoreFunctions": false,
+        "disableFix": true,
+        "message": "token-only: use a var(--*) token for /${property}/ (got \"${value}\")"
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["**/*.svelte"],
+      "customSyntax": "postcss-html"
+    },
+    {
+      "comment": "tokens.css is the single source of truth: it DEFINES the raw hex/size/space values that every other file must consume via var(--*). Exempt it from the value rules (structural rules still apply).",
+      "files": ["**/tokens.css"],
+      "rules": {
+        "color-no-hex": null,
+        "scale-unlimited/declaration-strict-value": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,984 @@
+RedLnx Notice
+
+Code license
+
+- Unless stated otherwise, the RedLnx application source code in this repository is licensed under AGPL-3.0. See `LICENSE`.
+
+Project name and logo (trademark - not under AGPL)
+
+- The "RedLnx" name and wordmark, the RedLnx logo, favicon, and official brand imagery (e.g. `assets/brand/`, `favicon.svg`, `.github/readme/` brand art) are trademarks of the RedLnx project. All rights reserved.
+- These brand assets are NOT licensed under AGPL-3.0. The code license covers the code, not the name or logo (GPLv3 §7(b) expressly permits withholding trademark rights). See `TRADEMARK.md` for the policy.
+- If you redistribute a modified version (a fork), you must replace the RedLnx name and logo with your own. You may describe your work as a "fork of RedLnx", but it must not be named "RedLnx" or use the RedLnx logo.
+
+Acknowledgements
+
+- `crates/ml/src/geocalib/lm.rs` ports the pinhole Levenberg-Marquardt
+  optimizer, analytical perspective-field Jacobians and spherical gravity update
+  from cvg/GeoCalib, revision `97b8968e7798a66bf04fcf791fb535624241bda7`.
+  Copyright 2024 GeoCalib authors, Apache License 2.0.
+  Source: https://github.com/cvg/GeoCalib. RedLnx rejects failed/nonconverged
+  solutions instead of returning the final iterate. The ONNX asset remains
+  network-only; this solver runs separately in Rust.
+
+- RAW panorama in `crates/engine/src/panorama_merge/` uses the pure-Rust AKAZE
+  implementation from rust-cv/cv, pinned to
+  d271a9ac6a9d7b39c6f22573d26d63b5ce94f3cb. Copyright (c) 2020 rust-cv, MIT.
+  Source: https://github.com/rust-cv/cv/tree/d271a9ac6a9d7b39c6f22573d26d63b5ce94f3cb/akaze.
+- The overlap-graph/reference-camera composition, cylindrical forward/inverse
+  formulas and common-camera-axis straightening are informed by OpenPano
+  `src/stitch/stitcher.cc`, `warp.cc` and `camera.cc` (Camera::straighten),
+  revision f9b246945e891b67e200def47e399bf591422c9e. Copyright (c) 2015-2017
+  Yuxin Wu, MIT. Source: https://github.com/ppwwyyxx/OpenPano/tree/f9b246945e891b67e200def47e399bf591422c9e/src/stitch.
+- Gaussian mask/Laplacian pyramid blending follows Enblend `src/blend.h`,
+  revision 1b7746445aac94432bc8b795b034f759138a5aed. Copyright (C) 2004-2009
+  Andrew Mihal and (C) 2009-2017 Christoph Spiel, GPL-2.0-or-later.
+  Source: https://github.com/jackmitch/enblend-enfuse/blob/1b7746445aac94432bc8b795b034f759138a5aed/src/blend.h.
+  The Rust homography fitting, joint registration, exposure solve, spatial seam
+  relaxation and bounded disk-backed tile implementation are independently
+  written; Enblend and OpenPano are not linked runtime dependencies. Existing
+  RedLnx RCD demosaic and rawler 0.8 TIFF/EXIF encoding are reused. No OpenCV
+  runtime or source is incorporated. These algorithm references do not establish
+  Photomerge parity or a state-of-the-art performance claim.
+
+MIT notices for AKAZE and OpenPano
+
+Copyright (c) 2020 rust-cv
+Copyright (c) 2015-2017 Yuxin Wu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+- RAW-domain HDR in `crates/engine/src/hdr_merge.rs` and
+  `crates/engine/src/hdr_merge/alignment.rs` uses independently written Rust
+  algorithms informed by darktable's `src/common/hdr_alignment.cc`: CFA-free
+  luminance proxies, same-phase CFA interpolation, and alignment reliability
+  gates. Copyright 2026 darktable developers, GPL-3.0-or-later.
+  Source: https://github.com/darktable-org/darktable/blob/master/src/common/hdr_alignment.cc.
+- Coherent exposure selection and mask feathering for HDR are informed by
+  HDRMerge's `src/ImageStack.cpp`, copyright 2012 Javier Celaya,
+  GPL-3.0-or-later. Source: https://github.com/jcelaya/hdrmerge/blob/master/src/ImageStack.cpp.
+- The float CFA container in `crates/core/src/raw_processor/raw_cfa.rs` follows
+  darktable's `dt_imageio_dng_write_float` format contract in
+  `src/imageio/imageio_dng.c`, copyright 2011-2026 darktable developers,
+  GPL-3.0-or-later. Encoding uses the existing rawler dependency; no upstream
+  C/C++ code or OpenCV dependency is incorporated.
+  Source: https://github.com/darktable-org/darktable/blob/master/src/imageio/imageio_dng.c.
+- The dual-illuminant ColorMatrix interpolation in
+  `crates/core/src/raw_processor/dng_color.rs` is ported from the Adobe DNG SDK
+  `source/dng_color_spec.cpp` (DNG Specification chapter 6), whose notice reads:
+  "Copyright 2006-2019 Adobe Systems Incorporated. All Rights Reserved.
+  NOTICE: Adobe permits you to use, modify, and distribute this file in
+  accordance with the terms of the Adobe license agreement accompanying it."
+  Source: https://android.googlesource.com/platform/external/dng_sdk/.
+- This product includes DNG technology under license by Adobe Systems
+  Incorporated.
+
+- The RedLnx logo (the lynx pictogram, the wordmark and their lockups, the app icons and the in-app marks) was reworked by Alessio Acunzio ~ octadigital. Thank you, Alessio. The artwork contains outlined letterforms; no font software is shipped or loaded for it. It remains project brand artwork under the trademark policy above.
+
+- RedLnx's Manual Edit screen draws UX inspiration from RapidRAW (https://github.com/CyberTimon/RapidRAW) by CyberTimon, AGPL-3.0. No code is ported; several UI patterns inform the design — Temperature / Tint gradient sliders (5-stop colour palette), bipolar slider fill-from-default-origin behaviour, the click-label-to-reset affordance, the click-value-to-edit-numeric affordance, the slider unit-suffix convention. Thanks to CyberTimon for shipping a beautiful, fast, and open-source RAW editor that elevates the bar for the FOSS photography toolchain.
+- Additional inspiration from darktable (https://www.darktable.org/), RawTherapee (https://www.rawtherapee.com/), the Lumariver Profile Designer community, and Pat David's PIXLS.US skin-tone DCP collection. See the per-file algorithmic credits below for the operator ports + algorithm idea attributions.
+
+JPEG XL denoise-plane persistence
+
+- Package: jxl-encoder 0.3.4 (vendored bounded-memory correction).
+- Purpose: JPEG XL denoise-plane persistence.
+- Source: https://github.com/imazen/jxl-encoder, revision a8a51052a22d469d668e9ed0fd4668305f431c16, published crates.io source.
+- Copyright: Imazen LLC and the JPEG XL Project Authors; algorithms and constants derived from libjxl (BSD-3-Clause).
+- License: AGPL-3.0-only (the upstream commercial alternative is not used).
+- Local changes: compact parallel AC-strategy results and a tabled u16 gamma linearization; see crates/render/vendor/jxl-encoder/REDLNX-PATCH.md. Original notices and license texts are retained.
+
+JPEG XL decoding of DNG image data
+
+- Package: jxl 0.8.0 (vendored decoding correction).
+- Purpose: decoding JPEG XL compressed DNG tiles (DNG 1.7).
+- Source: https://github.com/libjxl/jxl-rs, revision 9a08ca643fd2d01f803dd0be6a5bebc9cc11e597, published crates.io source, in crates/core/vendor/jxl.
+- Copyright: the JPEG XL Project Authors.
+- License: BSD-3-Clause.
+- Local change: modular data is always decoded in 32-bit buffers; see crates/core/vendor/jxl/REDLNX-PATCH.md. Original notices and license texts are retained.
+
+AVIF export encoding
+
+- Package: libavif-sys 0.18.0+libavif.1.4.2 (https://github.com/njaard/libavif-rs, revision 5ecd9ad247e1cbfdfda48b3fa0ffdbbc1d0ee5d1, published crates.io source), BSD-2-Clause.
+- Bundled libavif 1.4.2 (https://github.com/AOMediaCodec/libavif): BSD-2-Clause, Copyright 2019 Joe Drago; src/obu.c under the dav1d BSD-2-Clause license. Statically linked.
+- Package: libaom-sys 0.18.1+libaom.3.15.3 (https://github.com/njaard/libavif-rs, revision fa13ba0b5c9fad521ac2164ce4a24a97cef0dba5), BSD-2-Clause, vendored from the published crates.io source in crates/render/vendor/libaom-sys. Local change: under MSVC its build script selects the DLL CRT unless the target sets crt-static. Original notices and license texts are retained.
+- Bundled libaom 3.15.3 (https://aomedia.googlesource.com/aom): BSD-2-Clause, Copyright the Alliance for Open Media, with the Alliance for Open Media Patent License 1.0 (vendor/PATENTS). Statically linked. Its third_party code keeps its own license texts: fastfeat, highway, libyuv and libwebm (BSD-3-Clause), vector (MIT), x86inc (ISC).
+
+Third-party HEIF decoding library
+
+- Package: heic-rs 0.1.1 (https://github.com/tbraun96/heic-rs).
+- Purpose: local full-resolution HEIC/HEIF decoding, including 8/10-bit HEVC and item presentation transforms.
+- License: MIT OR Apache-2.0; the Apache-2.0 option is used.
+- Copyright: 2026 Thomas Braun and the heic-rs contributors. Original package license texts are retained in the dependency distribution.
+- HEVC codec patent rights are not granted by the software copyright license; platform and distribution obligations remain applicable.
+
+Local photo maps
+
+- Package: MapLibre GL JS 6.19.0, https://github.com/maplibre/maplibre-gl-js, BSD-3-Clause. Copyright 2023 MapLibre contributors; includes earlier BSD-3-Clause Mapbox GL JS code. The complete upstream notices are shipped as `svelte/dist/maplibre-LICENSE.txt` with its local worker and stylesheet.
+- Map interactions (photo selection, cluster expansion and viewport updates) are adapted from Immich's `web/src/lib/components/shared-components/map/Map.svelte`, https://github.com/immich-app/immich, AGPL-3.0. RedLnx uses native MapLibre with its own local catalog and components; no Immich SDK or server is included.
+- Offline world land polygons: Natural Earth, public domain, 1:110m `ne_110m_land.geojson`, sourced from https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson. Bundled as `crates/app/ui/assets/maps/natural-earth-land.geojson`, SHA256 `9e0729ee253ca7d7a5c4ae9395fb1902264c5377c52e224d13dd85010e2835d9`. Terms: https://www.naturalearthdata.com/about/terms-of-use/.
+- Offline place names for the map's place search: GeoNames, https://www.geonames.org/, licensed under Creative Commons Attribution 4.0 (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Derived from the `cities500.zip`, `admin1CodesASCII.txt` and `countryInfo.txt` dumps of https://download.geonames.org/export/dump/ (retrieved 2026-11-05), keeping names, coordinates, region and country and dropping the other columns. Bundled as `crates/app-support/assets/places.tsv.gz`, SHA256 `50e7dbab03d2ee8a16491ed46b7de5e90303772602ebda7b954bee48a83fb517`. Searched locally; no request leaves the computer.
+- Optional online vector tiles and label glyphs: OpenFreeMap, https://openfreemap.org, serving OpenMapTiles-schema tiles (© OpenMapTiles, https://www.openmaptiles.org/) built from OpenStreetMap data (© OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright), with Noto Sans glyphs (SIL Open Font License 1.1). Tiles and glyphs are requested from https://tiles.openfreemap.org only when online maps are explicitly enabled. The map style is RedLnx's own, drawn from the active theme. Attribution remains visible on the map.
+
+Third-party RAW decoding libraries
+
+- Package: rawler 0.8.0 (vendored in crates/core/vendor/rawler from the published crates.io source, dnglab revision ae01bcb2d0f8a74f9dfbb9f7b5c7e315c8e668b7).
+- Purpose: RAW/DNG decoding and metadata support.
+- Source: https://github.com/dnglab/dnglab
+- License: GNU Lesser General Public License, version 2.1 (LGPL-2.1).
+- Local changes (original notices and license text are retained):
+  - A single-strip image is read to the end of the file instead of to its
+    declared StripByteCounts (src/formats/tiff/ifd.rs, `strip_data`).
+  - `RawSource::new_for_metadata` maps a file without reading it ahead, for
+    metadata-only reads (src/rawsource.rs).
+  - A dummy RAF decode checks the strip bounds without copying the strip
+    (src/decoders/raf.rs, `raw_image`).
+  - `RawSource::new_read` reads a file whole in one sequential read, and
+    `RawLoader::decode_file` uses it (src/rawsource.rs, src/decoders/mod.rs).
+  - A lossless JPEG whose restart interval (DRI) is a whole number of lines
+    restarts its entropy data and prediction at each RSTn marker
+    (src/decompressors/ljpeg/mod.rs, src/decompressors/ljpeg/decompressors.rs,
+    `decode_ljpeg`).
+  - The lens resolver narrows a lens ID shared by several lenses to the one
+    matching the reported focal range and maximum aperture (src/lens.rs,
+    `LensDescription::fits_lens_info`).
+  - CR2 and CR3 pass the lens focal range and maximum aperture from the
+    CameraSettings makernote to the lens resolver (src/decoders/cr2.rs,
+    `camera_settings_lens_spec`; src/decoders/cr3.rs).
+  - ARW identifies a Canon EF lens on an E-mount adapter from its LensType and
+    LensSpecification (src/decoders/arw.rs, `adapted_ef_lens`).
+  - The EF-mount Tamron entries for lens IDs 26 and 161 carry Tamron's
+    published names for Models 272E and A16
+    (data/lenses/ef_mount/tamron.toml).
+
+- Package: rawloader 0.37.1
+- Purpose: RAW image decoding support.
+- Source: https://github.com/pedrocr/rawloader
+- License: GNU Lesser General Public License, version 2.1 (LGPL-2.1).
+
+Bundled catalog database server
+
+- PostgreSQL 16.16 (https://www.postgresql.org), the catalog's database server, shipped in the app's `postgresql/` folder: the `postgres`, `pg_ctl` and `initdb` programs, the server modules and `share/`. Binaries: theseus-rs/postgresql-binaries release 16.16.0 (https://github.com/theseus-rs/postgresql-binaries), unmodified; their build scripts are under the PostgreSQL Licence, Copyright (c) 2024, Theseus (`postgresql/LICENSE`). License: PostgreSQL Licence, text below.
+- pgvector (https://github.com/pgvector/pgvector), the vector similarity extension, in `postgresql/lib` and `postgresql/share/extension`: version 0.8.0 on Windows and macOS, 0.7.4 on Linux. Binaries: portalcorp/pgvector_compiled release v0.16.105 (https://github.com/portalcorp/pgvector_compiled), unmodified. License: PostgreSQL Licence, Portions Copyright (c) 1996-2024, PostgreSQL Global Development Group; Portions Copyright (c) 1994, The Regents of the University of California; same terms as below.
+- Libraries the server loads, shipped as separate shared libraries beside it. Their upstream license texts ship in `postgresql/dependency-notices/`.
+  - Windows (vcpkg builds): ICU 79 (Unicode License v3), OpenSSL 3 (Apache License 2.0), libxml2 and libxslt (MIT), zlib (zlib License), lz4 (BSD-2-Clause), zstd (BSD-3-Clause option of its BSD/GPL-2.0 dual license), GNU libiconv 1.19 as `iconv-2.dll` (LGPL-2.1-or-later, https://www.gnu.org/software/libiconv/). Its source is attached to every RedLnx release on GitHub: `libiconv-1.19.tar.gz`, the upstream release (SHA-256 `88dd96a8c0464eca144fc791ae60cd31cd8ee78321e67397e25fc095c4a19aa6`), and `libiconv-1.19-vcpkg-port.tar.gz`, the vcpkg port that built the DLL with its patches (https://github.com/microsoft/vcpkg/tree/d208d23cd962bdc2a61cc44f3cc64ed671ddc8bd/ports/libiconv).
+  - macOS (Homebrew builds): ICU 79 (Unicode License v3), OpenSSL 3 (Apache License 2.0), libxml2 and libxslt (MIT), lz4 (BSD-2-Clause), liblzma from xz (0BSD), zstd (BSD-3-Clause option). libiconv, zlib and libc++ are the system's.
+  - Linux (Debian 12 builds): ICU 72 (Unicode/ICU License), OpenSSL 3 (Apache License 2.0), MIT Kerberos libkrb5, libgssapi_krb5, libk5crypto and libkrb5support (MIT Kerberos License), libcom_err from e2fsprogs (MIT-style), OSSP uuid (MIT-style), libxml2 and libxslt (MIT), zlib (zlib License), lz4 (BSD-2-Clause), liblzma from xz (public domain), zstd (BSD-3-Clause option). libkeyutils, libstdc++ and libgcc_s are the system's: the `.deb` and `.rpm` depend on the distribution's packages.
+
+PostgreSQL Licence
+
+PostgreSQL Database Management System
+(also known as Postgres, formerly known as Postgres95)
+
+Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group
+
+Portions Copyright (c) 1994, The Regents of the University of California
+
+Permission to use, copy, modify, and distribute this software and its
+documentation for any purpose, without fee, and without a written agreement
+is hereby granted, provided that the above copyright notice and this
+paragraph and the following two paragraphs appear in all copies.
+
+IN NO EVENT SHALL THE UNIVERSITY OF CALIFORNIA BE LIABLE TO ANY PARTY FOR
+DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING
+LOST PROFITS, ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS
+DOCUMENTATION, EVEN IF THE UNIVERSITY OF CALIFORNIA HAS BEEN ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+THE UNIVERSITY OF CALIFORNIA SPECIFICALLY DISCLAIMS ANY WARRANTIES,
+INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS FOR A PARTICULAR PURPOSE.  THE SOFTWARE PROVIDED HEREUNDER IS
+ON AN "AS IS" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO
+PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
+
+Third-party model assets
+
+- File: runtime model `geocalib-perspective-field-pinhole.onnx`
+- Purpose: optional local perspective-field inference for Develop Auto Upright when line detection has insufficient evidence
+- SHA256: `1d59fa256989dabb33e03fdcd85813d2c860c4fab7c127e470f924647b06d13c`
+- Source: cvg/GeoCalib, https://github.com/cvg/GeoCalib, upstream revision `97b8968e7798a66bf04fcf791fb535624241bda7`
+- Paper: Luca Veicht, Paul-Edouard Sarlin, Philipp Lindenberger, Viktor Larsson, Marc Pollefeys, and Torsten Sattler, "GeoCalib: Single-image Calibration with Geometric Optimization", ECCV 2024, https://arxiv.org/abs/2409.06704
+- Upstream code license: Apache License 2.0.
+- Pretrained `pinhole` weights license: Creative Commons Attribution 4.0 International (CC BY 4.0). Attribution to the GeoCalib authors and paper is preserved here.
+- `geocalib-perspective-field-pinhole-fp16.onnx` (SHA256 `6ab0020b818ebe2e7bfb0cb5b19de05a3ebc77bd1c30ac34f88783e30b7af317`), the one TensorRT for RTX runs: the file above with its constants folded by ONNX Runtime's basic passes and converted to FP16 with LayerNormalization and the L2 normalization in FP32 (`onnxruntime.transformers.float16`, inputs and outputs kept). Same license and distribution.
+- RedLnx exports only the deterministic perspective-field network (up-vector, latitude, and confidences) to ONNX; the upstream Levenberg-Marquardt optimization loop is not included. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `depth-anything-v2-small-fp16.onnx`
+- Purpose: optional local relative-depth inference for depth-range masks
+- SHA256: `10d35ac4e5e705a6d2bcbcb7685e11846fc02e2658cc61ac3a7c6984bb807e11`
+- Source: DepthAnything/Depth-Anything-V2 and the `onnx-community/depth-anything-v2-small-ONNX` FP16 export at revision `c3b67641fd837b2368757101311e5d21e511441e`
+- Paper: Lihe Yang et al., "Depth Anything V2", NeurIPS 2024, https://arxiv.org/abs/2406.09414
+- License: Apache License 2.0. Only the Small checkpoint is redistributed: the upstream Base, Large, and Giant checkpoints are CC-BY-NC-4.0 and are deliberately excluded from RedLnx distribution.
+- The ONNX external tensor data is consolidated into the single pinned file above. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+- `depth-anything-v2-small-fp16-plain.onnx` (SHA256 `c4511a3a3e7ccc381b7823a19781822d5a29ccb7daaf4cf292acaa8e77c811e6`), the one TensorRT for RTX runs: the file above with ONNX Runtime's contrib MultiHeadAttention and SkipLayerNormalization nodes written as standard ONNX operators; weights unchanged. Same license and distribution.
+- Files: runtime models `zim-vitb-encoder-fp16-f16out.onnx`, `zim-vitb-decoder-f16in.onnx` (ZIM-B, the click-select model)
+- Purpose: optional local point/box-prompt matting for click-select masks
+- SHA256: ZIM-B encoder `6230d56276f47eef5dd6f7d02f2fe21355a3c1ae7376a251da226319b8f90916`, decoder `70dfe514006ce011ee44f0d4264fce62670f0a1c586137b2de7f8931b4fa5c56`
+- Source: NAVER Cloud ZIM-Anything ViT-B and ViT-L, `naver-iv/zim-anything-vitb` (`zim_vit_b_2043/encoder.onnx`, `decoder.onnx`) and `naver-iv/zim-anything-vitl` (`zim_vit_l_2092/encoder.onnx`, `decoder.onnx`); RedLnx rewrote the encoders' relative-position Einsum nodes as equivalent MatMul nodes, converted the ViT-B encoder to FP16 (`onnxruntime.transformers.float16`), made both encoders return their four feature planes in FP16 and both decoders take them in FP16 (one Cast per input), files renamed
+- Paper: Beomyoung Kim et al., "ZIM: Zero-Shot Image Matting for Anything", ICCV 2025, https://arxiv.org/abs/2411.00626
+- License: Creative Commons Attribution 4.0 International (CC BY 4.0) for the weights; the modified graphs are derivatives of them. The ZIM repository code (CC BY-NC 4.0) is not used.
+- The assets are distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+- Files: runtime models `sam21-base-plus-encoder.onnx`, `sam21-base-plus-decoder.onnx`
+- Purpose: former click-select model, no longer downloaded; a previous install's files still serve the click when no ZIM is installed
+- SHA256: encoder `cd533697c042c3f8226bffff57df93fe093d5d53131fbb05d8fa7875b61f7112`, decoder `ba53b70276327e9ee63cfaf6c94a5944d8658cdfb0cf015c059ca3da6d6591f2`
+- Source: facebookresearch/sam2 (SAM 2.1 Hiera Base Plus), ONNX export `mask-object-sam21-base-plus` from darktable-org/darktable-ai release `release-5.6.0`, files renamed
+- Paper: Nikhila Ravi et al., "SAM 2: Segment Anything in Images and Videos", https://arxiv.org/abs/2408.00714
+- License: Apache License 2.0 (code and checkpoints, per the SAM 2 README). Training data: SA-V (CC BY 4.0) and SA-1B (Meta research license), as stated by the darktable-ai model card.
+- The assets are distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `efficient-sam-ti-2025apr.onnx`
+- Purpose: optional local point-prompt segmentation for click-select masks
+- SHA256: `4eb496e0a7259d435b49b66faf1754aa45a5c382a34558ddda9a8c6fe5915d77`
+- Source: yformer/EfficientSAM and the OpenCV model asset `opencv/image_segmentation_efficientsam` at revision `1e791988b34b2098736003057da0f3e6bc826259`
+- Paper: Yunyang Xiong et al., "EfficientSAM: Leveraged Masked Image Pretraining for Efficient Segment Anything", https://arxiv.org/abs/2312.00863
+- License: Apache License 2.0. The OpenCV model repository states that all files in the model directory, including this April 2025 EfficientSAM-Ti ONNX asset, are Apache-2.0.
+- The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `birefnet-general-fp16.onnx`
+- Purpose: optional high-quality local subject/background segmentation; preferred over BiRefNet Lite on hardware that can load it
+- SHA256: `3654c741eb80bd926ada8fed1713b506ccf8d30eb1f6487e87eb9f234f33df09`
+- Source: ZhengPeng7/BiRefNet and the `onnx-community/BiRefNet-ONNX` FP16 export at revision `534d3c82d3bb8b2f0867db6dfbc3a525b8e42f67`
+- Paper: Zheng Peng et al., "Bilateral Reference for High-Resolution Dichotomous Image Segmentation", https://arxiv.org/abs/2401.03407
+- License: MIT License.
+- Derivative: `birefnet-general-fp16-webgpu.onnx` (SHA256 `0da495879ec1ca03d7a8f876ec7da72a5b60cf3cfae264c9f41bce904575ec3d`), the same graph with each Split of more than eight outputs written as Slice nodes and each Sum as Add nodes, for ONNX Runtime's WebGPU provider.
+- The General model is the preferred subject-mask asset; `birefnet_lite_fp16.onnx` (SHA256 `311cfd8088ee71224ba0687b00dfad1ed28fc05aae0ce64e87965cc3d4b29d6a`) is offered where General does not fit. Both are distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `birefnet-dynamic-512-fp16.onnx`
+- Purpose: the Subject on graphics cards that hold neither General nor Lite
+- SHA256: `aec798e8ee8d816956c589e7163446d3d5d2cbb5e117082179a16ac3b0e8e1e4`
+- Source: ZhengPeng7/BiRefNet_dynamic (Hugging Face, revision `280306042f57b7a33854319da62fd86aaa89ec4c`), exported by RedLnx at a fixed 512x512 input with ONNX opset 17, its constant shape subgraphs folded with ONNX Runtime's basic passes and converted to FP16 (`onnxconverter_common.float16`, `keep_io_types=True`), file renamed
+- Paper: Zheng Peng et al., "Bilateral Reference for High-Resolution Dichotomous Image Segmentation", https://arxiv.org/abs/2401.03407
+- License: MIT License. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `birefnet-lite-512-fp32.onnx`
+- Purpose: the Subject where the subject model runs on the CPU or on WebGPU, drawn on the frame and again on the subject's box
+- SHA256: `d14251e9421cf9e92cd27281109a47b8e4e45fa7a32cf2fc34a080af69f01471`
+- Source: ZhengPeng7/BiRefNet_lite (Hugging Face, revision `aa62cd87eafb9cc43056d08ef3615a14628b831d`), exported by RedLnx at a fixed 512x512 input with ONNX opset 17 in FP32; torchvision's `deform_conv2d` written for the export as the same bilinear sampling with `grid_sample` and `matmul` (whole-model output within 6.0e-05 of torchvision's)
+- Paper: Zheng Peng et al., "Bilateral Reference for High-Resolution Dichotomous Image Segmentation", https://arxiv.org/abs/2401.03407
+- License: MIT License. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `vitmatte-small-512-fp32.onnx`
+- Purpose: the Subject's edge matted on its uncertain band, 512 px tiles, where the hair matting does not fit
+- SHA256: `6cec4099aee37d67f1038a94f9495e241ed7c7d5384e28e5a873f91d4ab13ed3`
+- Source: hustvl/vitmatte-small-composition-1k (Hugging Face, revision `6a58ad7646403c1df626fbd746900aec7361ea1d`), exported by RedLnx at a fixed 1x4x512x512 input with ONNX opset 17 in FP32; the backbone's relative-position `einsum` written as `matmul` (output within 0.002 of the upstream graph on real tiles)
+- Paper: Jingfeng Yao et al., "ViTMatte: Boosting Image Matting with Pretrained Plain Vision Transformers", https://arxiv.org/abs/2305.15272
+- License: weights Apache License 2.0, code MIT License. Trained on Composition-1k (Adobe Deep Image Matting), whose terms are not public. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `vitmatte-base-fp32.onnx`
+- Purpose: the sky's edge and the tree crowns near it, matted behind the landscape model on the graphics cards it fits
+- SHA256: `f6978437f5068849bcbf49b1f4e37b90aaca5155744e9fde4e6c689f70c2b9ee`
+- Source: hustvl/vitmatte-base-composition-1k as exported to ONNX by `Xenova/vitmatte-base-composition-1k` (Hugging Face): its `onnx/model.onnx`, the same SHA256 at revision `1290b014b994e95ca1b9dd9c5f72c3b6d5b7236a`, unmodified, file renamed
+- Paper: Jingfeng Yao et al., "ViTMatte: Boosting Image Matting with Pretrained Plain Vision Transformers", https://arxiv.org/abs/2305.15272
+- License: weights Apache License 2.0, code MIT License. Trained on Composition-1k (Adobe Deep Image Matting), whose terms are not public. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- Files: runtime models `birefnet-matting-fp16.onnx`, `birefnet-matting-fp16-gather.onnx`, `birefnet-matting-fp16-ln32.onnx`, and `birefnet-matting-fp32.onnx`, served while only that one is installed
+- Purpose: the Subject's hair matting refinement
+- SHA256: `355a76c0c68f6a896a11c566765e0f57bbb732c5cb1b8518a0f7cf4b87b84d68`, gather `4395dedf8d0f2e14defa243235914f944d559553909d53feccb03f5be083ae0b`, ln32 `c2ab7c9ca41bf00afbb2dcb938c22fe65876b7a6d0252c8aa43886e82d3dd248`, fp32 `f0843e38f6a4e88efc8c5fad4178ad7ed6c818346ce12f82e7b579324fe7e0c5`
+- The ln32 file, the one TensorRT for RTX runs: RedLnx folded the constants of `birefnet-matting-fp32.onnx` with ONNX Runtime's basic passes and converted it to FP16 keeping every LayerNorm and GridSample in FP32 (`onnxruntime.transformers.float16`, node block list, the FP32 round trips it inserts removed)
+- Source: ZhengPeng7/BiRefNet matting weights, the `birefnet-matting-fp32.onnx` export RedLnx distributes; RedLnx rewrote its deformable convolutions' 1x1 Einsum projections as Conv, folded its constants with ONNX Runtime's basic passes and converted it to FP16 with GridSample in FP32 (`onnxruntime.transformers.float16`); the gather file also writes each GridSample as its bilinear gathers, files renamed
+- Paper: Zheng Peng et al., "Bilateral Reference for High-Resolution Dichotomous Image Segmentation", https://arxiv.org/abs/2401.03407
+- License: MIT License.
+- The assets are distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `birefnet-portrait-fp16.onnx`
+- Purpose: former matting refinement, no longer downloaded; a previous install's file still serves the Subject's matting when the fine matting model is not installed
+- SHA256: `4c05930c0b6f1418d02eb1de81c46fe37638ba54f5a93adeb5c674521db10110`
+- Source: ZhengPeng7/BiRefNet-portrait, the `onnx-community/BiRefNet-portrait-ONNX` FP16 export (`onnx/model_fp16.onnx`, the same SHA256 at revision `dd7167f6a8b54ff7efc29a4c988938d79866464f`), file renamed
+- Paper: Zheng Peng et al., "Bilateral Reference for High-Resolution Dichotomous Image Segmentation", https://arxiv.org/abs/2401.03407
+- License: MIT License. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `birefnet-hr-matting-1024-fp16.onnx`
+- Purpose: the Subject's edge matted at the photo's own size, 1024 px tiles over its band
+- SHA256: `09526f688c23fbb5d590f9c4f70823dbb9690269702d86eecde90aed9bf370ce`
+- Source: ZhengPeng7/BiRefNet_HR-matting (Hugging Face, revision `5d6b6f8adcb5b417c871b1d84ceaae9871355b7f`, `model.safetensors` SHA256 `a5a4de698739ea5e0e8bbab28e1b293dde95092b87a442d566cbc585c53cef55`), exported by RedLnx at a fixed 1024x1024 input with ONNX opset 18; torchvision's `deform_conv2d` written as bilinear sampling with `grid_sample`, then each deformable convolution as gathers of its four bilinear corners over groups of taps multiplied into the output by the weight's slice; constants folded with ONNX Runtime's basic passes, the Swin window partition reshaped to rank 5 and every reshape's inferred size written out, converted to FP16 (`onnxconverter_common.float16`, `keep_io_types=True`) with the global-pool ReduceMean in FP32, file renamed
+- Paper: Zheng Peng et al., "Bilateral Reference for High-Resolution Dichotomous Image Segmentation", https://arxiv.org/abs/2401.03407
+- License: MIT License. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `rvm_mobilenetv3_fp32.onnx`
+- Purpose: light-tier human alpha matting for the subject mask producer, and the people-only Subject on machines that hold no BiRefNet
+- SHA256: `88d4531297118f595bf2fd60f6f566aec2e559393802d1f436c380f0cbbd2828`
+- Source: the unmodified official release asset of PeterL1n/RobustVideoMatting, release `v1.0.0` (`rvm_mobilenetv3_fp32.onnx`, MD5 `dae652b8c8269948cb4229cda0cb999e`)
+- Paper: Shanchuan Lin et al., "Robust High-Resolution Video Matting with Temporal Guidance", WACV 2022, https://arxiv.org/abs/2108.11515
+- License: GNU General Public License v3.0 (the upstream repository license, covering code and released model weights). GPL-3.0 is compatible with this project's AGPL-3.0. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: runtime model `modnet-fp32.onnx`
+- Purpose: light-tier portrait alpha matting, the people-only Subject where RVM is not installed
+- SHA256: `1e7ce054eb030ba3e297f8878d5e7be0b3c1b89b20ea80f35646bae2ec8865b6`
+- Source: exported by RedLnx from the official checkpoint `modnet_photographic_portrait_matting.ckpt` (MD5 `63396b0e3fdf0a7ef11dfc850cde2773`) of ZHKKKe/MODNet — no third-party re-publication is redistributed
+- Paper: Zhanghan Ke et al., "MODNet: Real-Time Trimap-Free Portrait Matting via Objective Decomposition", AAAI 2022, https://arxiv.org/abs/2011.11961
+- License: Apache License 2.0. The upstream README states the code, models, and demos (excluding `doc/gif`) are released under Apache-2.0. The asset is distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- Files: `upernet_convnext_large_sky_768_fp16.onnx`, `upernet_convnext_large_landscape_768_fp16.onnx`, `upernet_convnext_large_landscape_768_v2_fp16.onnx`
+- Purpose: sky and landscape-region masks (sky, mountains, water, vegetation, natural and artificial ground, architecture)
+- SHA256: sky `a10cfb29f38eed194634c69ca109aa948e467e55f74d51dafa42e4ab55f7df98`, landscape `f748b3207da82a4172d08da2df0309c662a5554de5a5cf0a2ccf73b1b12e8365`, landscape v2 `03768bd516f8bc88a84ab2b2aa20f226fee455efd749a23a9bd5ec8c4649c2f3`
+- Source: the Hugging Face transformers port `openmmlab/upernet-convnext-large` (UperNet with a ConvNeXt-Large backbone, ADE20K, 150 classes), exported by RedLnx to return the softmax sky plane with FP16 weights (`onnxconverter_common.float16`, `keep_io_types=True`). The landscape files add the per-category sums of the same softmax (`models/upernet_landscape.py`); v2 is the one the sky and landscape masks load.
+- License: MIT. The assets are distributed separately through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+- File: `models/face_detection_yunet_n_2024.onnx`
+- Purpose: local face detection used by RedLnx Cull Assist for conservative portrait/face cues
+- SHA256: `25a606a145a5b6d7271ae138fbd00eba91dad8b83222ae3f2c7ecd0f4a7b0e31`
+- Source: ShiqiYu/libfacedetection.train upstream training repo, `onnx/yunet_n_640_640.onnx` (YuNet "n" variant — improved over the YuNet "s" 2023mar shipped via OpenCV Zoo, +4.3% AP_hard on WIDER Face).
+- Upstream project: https://github.com/ShiqiYu/libfacedetection.train
+- License: BSD 3-Clause License, the upstream `LICENSE` since commit `f91699de` (2026-06-14); the identical file (same SHA256, last changed upstream in `02246e79`, 2023-01-10) was published before under the Apache License 2.0. Full text below.
+- Copyright: Copyright (c) 2022-2026, Shiqi Yu <shiqi.yu@gmail.com>.
+- I/O schema is identical to the older `face_detection_yunet_2023mar.onnx` from OpenCV Zoo (same input shape, same 12 output tensor names cls_8/16/32, obj_8/16/32, bbox_8/16/32, kps_8/16/32), so the Rust decoder works unchanged.
+
+BSD 3-Clause License notice for YuNet (libfacedetection.train upstream)
+
+Copyright (c) 2022-2026, Shiqi Yu <shiqi.yu@gmail.com>
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software
+   without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+- File: `models/open_closed_eye.onnx`
+- Purpose: local eye-state classification (open / closed) on crops around the YuNet eye landmarks, used by RedLnx Cull Assist for the "possible closed eyes" warning
+- SHA256: `4daa100034482525a26c9afb9297c16580a531189e66e3d2b2ac7d32becfd593` (46164 bytes; SHA-384 matches the upstream manifest checksum `2615bce5…8cba27`)
+- Source: Intel Open Model Zoo `open-closed-eye-0001`, manifest `models/public/open-closed-eye-0001/model.yml` at tag 2023.3.0, file `https://storage.openvinotoolkit.org/repositories/open_model_zoo/public/2022.1/open-closed-eye-0001/open_closed_eye.onnx` (original: openvino_training_extensions `open_closed_eye.onnx`)
+- Upstream projects: https://github.com/openvinotoolkit/open_model_zoo, https://github.com/openvinotoolkit/training_extensions
+- License: Apache License 2.0 (model license linked by the manifest: openvino_training_extensions `LICENSE`).
+- Copyright: Copyright (c) 2022-2023 Intel Corporation (manifest header).
+- Redistributed unmodified. The output softmax is read as `[closed, open]`, as Open Model Zoo's `gaze_estimation_demo` consumes it; the model README's `[open, closed]` does not match that consumer or real crops.
+
+Apache License 2.0 notice for Open Model Zoo open-closed-eye-0001
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not
+use this file except in compliance with the License. You may obtain a copy of
+the License at:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+- File: `models/face_detection_yolov8n_1024x4.onnx`
+- Purpose: local face detection for the catalog's face index: the boxes, five points and scores of the photos' faces
+- SHA256: `aa84fdb266530c58a6fea6d3e7b9242a64ea2f7f587239ba1ff5a7b8b9554fe0`
+- Source: YOLOv8n-face by derronqi, https://github.com/derronqi/yolov8-face (a YOLOv8n pose model trained on WIDER FACE with five facial points), as exported to ONNX by yakhyo/yolov8-face-onnx-inference (https://github.com/yakhyo/yolov8-face-onnx-inference), `yolov8n-face.onnx`, SHA256 `33f3951af7fc0c4d9b321b29cdcd8c9a59d0a29a8d4bdc01fcb5507d5c714809`; its weights are identical to those of clibdev/yolov8-face's `yolov8n-face-derronqi.onnx` (SHA256 `af09683be4937ebe23e9da0346cbf46cd937b73ed5fac986e6205e6c7cdd2c25`). RedLnx fixed its input to 4x3x1024x1024 and inferred the output shapes again, the metadata's batch and image size updated to match; weights unchanged, outputs identical to the source graph's on the same input.
+- License: GNU General Public License v3.0 (the derronqi/yolov8-face repository license); the export's metadata names Ultralytics' AGPL-3.0 for the YOLOv8 code. Both are compatible with this project's AGPL-3.0. Training data: WIDER FACE; RedLnx records this source without extending its terms.
+
+- File: `models/face_recognition_sface_2021dec_dyn.onnx`
+- Purpose: local face recognition for the catalog's people index where the user keeps it as the faces model or the ArcFace R50 download is not installed, and on the CPU
+- SHA256: `275d0ee201bc147a16cfd9208a6e5fb238eb094fa51ae2011f74f2fe1d9d9dec`
+- Source: OpenCV Zoo `models/face_recognition_sface/face_recognition_sface_2021dec.onnx` (SHA256 `0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79`), https://github.com/opencv/opencv_zoo ; RedLnx made the batch dimension of its input `data` and output `fc1` symbolic and took its initializers out of the graph's inputs, weights unchanged.
+- Paper: Yaoyao Zhong, Weihong Deng et al., "SFace: Sigmoid-Constrained Hypersphere Loss for Robust Face Recognition", IEEE Transactions on Image Processing, 2021
+- License: Apache License 2.0 (OpenCV Zoo's license for the model), http://www.apache.org/licenses/LICENSE-2.0
+
+- File: `models/scene_classifier.onnx`
+- Purpose: local scene classification used by RedLnx for scene-aware processing
+- SHA256: `65d5ceca2db9f8068fd68d118b387092d317250cbf81b1be67359695541f4174`
+- Provenance: trained by RedLnx with PyTorch, an EfficientNetV2-Small network started from TorchVision's ImageNet-1K weights with one head per scene axis, on the datasets listed below. No Places-CNN model or weight is used.
+- Third-party sources referenced by the project documentation and model pipeline include:
+  - Places365 project: https://github.com/CSAILVision/places365
+  - TorchVision project: https://github.com/pytorch/vision
+
+Attribution and licensing note for `models/scene_classifier.onnx`
+
+- The repository code remains AGPL-3.0.
+- The `models/scene_classifier.onnx` asset is treated as a separate model artifact shipped with RedLnx for local inference.
+- Its training data includes Places365-Standard images, which MIT CSAIL's terms allow for non-commercial research and educational use only and forbid redistributing (see the training datasets below). No Places365 image is distributed with RedLnx. RedLnx distributes the trained weights; MIT CSAIL has granted no licence for them. No other non-commercial or research-only restriction is known for this asset.
+- PyTorch/TorchVision tooling and architectures are used under their upstream open-source terms; TorchVision pretrained weights, when used, may carry terms separate from the TorchVision code license.
+- When distributing RedLnx releases that include `models/scene_classifier.onnx`, keep this notice with the release and preserve upstream attribution.
+
+Training datasets — public sources feeding the scene-classifier lineage
+
+The scene classifier is trained on public image datasets. The CC-BY / CC-BY-SA /
+MIT sources below require attribution in any release that bundles a model trained
+on them; this block gives it for each dataset it lists. Licenses marked
+"(per dataset page)" are as declared by the dataset's distribution page and have
+not been independently re-verified against the original images.
+
+  - Places365-Standard — MIT CSAIL Vision Group (Zhou et al., 2017),
+    http://places2.csail.mit.edu / https://github.com/CSAILVision/places365 —
+    images under MIT CSAIL's terms of use: non-commercial research and
+    educational use only, no redistribution of the images. The CC BY terms
+    the project publishes cover its pretrained Places-CNN models, not the
+    images. Obtained through the Kaggle mirror `benjaminkz/places365`; no
+    image is redistributed. (environment / subject backbone)
+  - Intel Image Classification — Kaggle user puneet6060,
+    https://www.kaggle.com/datasets/puneet6060/intel-image-classification —
+    CC BY 4.0 (per dataset page). (landscape / urban / water cues; LEGACY
+    single-axis classifier only — dropped from the comprehensive multi-axis mix,
+    so it does not feed the shipping multi-axis model)
+  - Sports Classification Dataset — Gerald Pierson (Kaggle gpiosenka),
+    https://www.kaggle.com/datasets/gpiosenka/sports-classification —
+    CC BY 4.0 (per dataset page). (sport event axis)
+  - Sea Animals Image Dataset — Vencer Lanz (Kaggle vencerlanz09),
+    https://www.kaggle.com/datasets/vencerlanz09/sea-animals-image-dataste —
+    CC BY 4.0 (per dataset page). (underwater axis)
+  - Animals Detection Images Dataset — Antoreep Jana (Kaggle antoreepjana),
+    https://www.kaggle.com/datasets/antoreepjana/animals-detection-images-dataset —
+    CC BY 4.0 (per dataset page). (wildlife axis)
+  - EuroSAT (Sentinel-2 RGB) — Helber et al., 2019,
+    https://github.com/phelber/EuroSAT — MIT License. (aerial / land-cover axis)
+  - Oxford-IIIT Pet Dataset — Parkhi, Vedaldi, Zisserman & Jawahar (VGG, Oxford),
+    https://www.robots.ox.ac.uk/~vgg/data/pets/ — CC BY-SA 4.0. ShareAlike: a
+    model trained on it inherits CC BY-SA's share-alike attribution terms for
+    that contribution. Accepted by the project: the
+    share-alike is compatible with RedLnx's AGPL-3.0 copyleft — kept and
+    attributed, not substituted. (pet axis)
+  - ISSAI Central Asian Food Scenes Dataset (CAFSD) — ISSAI, Nazarbayev University,
+    https://huggingface.co/datasets/issai/Central_Asian_Food_Scenes_Dataset —
+    CC BY 4.0 (verified at source; attribution required, no share-alike). (food axis)
+  - DocLayNet — IBM Deep Search / DS4SD (Pfitzmann et al., 2022),
+    https://github.com/DS4SD/DocLayNet — CDLA-Permissive-1.0 (permissive,
+    commercial-friendly; attribution-style, no copyleft). (document axis)
+  - EfficientNetV2-Small backbone (ImageNet-1K weights via torchvision,
+    Tan & Le, 2021) — torchvision BSD-3-Clause; ImageNet pretrained-weight terms
+    apply to the weights. (pretrained feature extractor)
+
+  Curated CC sources (concerts, weddings, business, performing arts, fashion
+  shows, ceremonies, parties, family celebrations, sport and everyday scenes)
+  come from Wikimedia Commons and Flickr under per-file Creative Commons
+  licences, some CC BY-SA (share-alike). Their per-image attribution (author,
+  licence, source URL) is recorded in per-source provenance manifests kept
+  with the training corpus, outside this repository; this release does not
+  include that list.
+
+  All other sources in the comprehensive multi-axis training mix are
+  redistribution-clean (CC-BY / CC-BY-SA / CC0 / MIT / CDLA-Permissive);
+  Places365-Standard, above, is the exception.
+  Two earlier flags were resolved:
+    - The "Food-101 NOT cleared" flag was a FALSE ALARM. Food-101 is not on disk
+      and is collected by no live path (it was the dead first-choice of the legacy
+      `add_food`); the real food source that ships is CAFSD (CC BY 4.0, above).
+    - The document set was identified from disk as DocLayNet (CDLA-Permissive-1.0,
+      above), not a research-only set — cleared.
+
+Third-party model asset — RAW denoiser (RawNIND)
+
+- File: `models/raw_denoiser.onnx`
+- Purpose: optional in-pipeline AI raw denoise at the post-demosaic camera-linear seam (RedLnx render/export pipeline). Strict opt-in, off by default.
+- SHA256: `266ff93a023e404522cb520b6d3454d5f9f6ef818e7715ee7468f040ce9fe606`
+- Provenance: this asset is the upstream pretrained "ProfiledRGB → ProfiledRGB" (scene-linear Rec.2020/D65, no transfer function) denoiser from the RawNIND joint denoising / demosaicing / compression project, exported to ONNX unchanged (UtNet2 U-Net, in_channels 3, funit 32, MS-SSIM loss, checkpoint `iter_3900000`, trained 2024-10-09). RedLnx did NOT train or fine-tune this model — it is the published checkpoint re-exported to ONNX. RedLnx's own photographs were used only for qualitative evaluation of the model, never as training data.
+- Upstream project: trougnouf/rawnind_jddc — https://github.com/trougnouf/rawnind_jddc
+- Paper / citation: Benoit Brummer and Christophe De Vleeschouwer, "Learning Joint Denoising, Demosaicing, and Compression from the Raw Natural Image Noise Dataset", arXiv:2501.08924 (2025).
+- Code license: the upstream repository source code is GPL-3.0. RedLnx source is AGPL-3.0, which is GPL-compatible. Only the exported model weights are redistributed here, not the upstream training code.
+- Pretrained-weights license: dual-licensed **GPL-3.0 OR CC-BY-4.0**. The weights author, Benoit Brummer, granted this dual license by email on 2026-07-03 (the dual license was his own proposal, chosen for AGPL-3.0 compatibility). RedLnx redistributes the exported checkpoint under CC-BY-4.0, satisfied by the attribution and paper citation in this notice. The grant email is retained on record by the project.
+- Training data: the RawNIND dataset (UCLouvain Dataverse, DOI 10.14428/DVN/DEQCIM) for the noisy/clean pairs, plus the authors' "extraraw" clean captures. Per the author's 2026-07-03 email, the entire RawNIND dataset is **CC0** ("I captured the rest of the images and they are CC0 as well"), which closes the earlier open-provenance question about scenes not individually documented in `permissions.txt`. The shipped model is `bayer_only` (trained on Bayer pairs). There is no share-alike (CC-BY-SA) obligation on the dataset. RawNIND photography credit: Benoit Brummer.
+- Attribution: attribution to Benoit Brummer and the RawNIND paper (arXiv:2501.08924, cited above) is preserved in this notice — appreciated by the author and required under the CC-BY-4.0 arm of the weights license. When distributing RedLnx releases that include `models/raw_denoiser.onnx`, keep this notice and preserve the RawNIND attribution and citation.
+
+The Bayer variant of the RawNIND denoiser (`models/raw_denoiser_bayer.onnx`, SHA256 `da27509dab6a2915da67e988acd86cf71f9d5bbc8d1aa0ed32933578a887b901`) is covered by the same dual GPL-3.0 OR CC-BY-4.0 grant and redistributed by RedLnx under CC-BY-4.0. Attribution belongs to Benoit Brummer and Christophe De Vleeschouwer, “Learning Joint Denoising, Demosaicing, and Compression from the Raw Natural Image Noise Dataset”, arXiv:2501.08924 (2025). It was trained on the RawNIND Bayer split only (entirely CC0); X-Trans was excluded and no X-Trans support is claimed.
+
+User-trained style models and user data
+
+- Style profiles, weights, sidecars, catalogs, and other artifacts generated locally by RedLnx from the user's own edits or photos are not claimed here as third-party upstream assets unless the user explicitly initializes them from external model weights with separate license terms.
+- User photos, XMP sidecars, Lightroom catalogs, and derived local models remain under the rights and obligations attached to that user content.
+
+Bundled assets - built-in style covers
+
+- Path: `crates/app/ui/assets/style-covers/`
+- Purpose: the cover photographs of the built-in styles on the Styles page.
+- Contents: 9 photographs as WebP, 2048 px on the long side, sRGB, metadata removed.
+- Copyright: © Daniele Di Egidio. All rights reserved; not licensed under AGPL-3.0.
+- Attribution: `© Daniele Di Egidio`, shown on each cover in the app.
+
+Bundled assets - interface fonts
+
+- Path: `crates/app/ui/styles/fonts/`, and `crates/render/assets/fonts/` for the watermark text
+- Contents: Instrument Sans Regular and SemiBold, Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans), as WOFF2 for the interface and SemiBold as TTF compiled into the app for watermarks; Commit Mono Regular (https://commitmono.com), as WOFF2.
+- License: SIL Open Font License 1.1. The license texts ship beside the fonts as `InstrumentSans-OFL.txt` and `CommitMono-OFL.txt`.
+
+Bundled assets - interface libraries
+
+- Svelte 5 (https://github.com/sveltejs/svelte), compiled into the interface with its runtime: Copyright (c) 2016-2025 Svelte Contributors, MIT License.
+- justified-layout 4.1.0 (https://github.com/flickr/justified-layout), the row layout of the library grid: Copyright 2019 SmugMug, Inc., MIT License.
+- The MIT License text is reproduced above, under "MIT notices for AKAZE and OpenPano".
+
+Bundled assets - t3mujin film emulation pack
+
+- Path: `crates/render/assets/packs/t3mujin/`
+- Purpose: bundled film-emulation LUT pack for local RedLnx render looks.
+- Contents: 24 curated `.cube.gz` looks derived from the t3mujinpack film-emulation HaldCLUT collection by João Almeida.
+- Derivation: upstream level-12 HaldCLUT PNG looks were resampled through RedLnx's `load_hald_clut_resampled` + `.cube` writer down to compact 25³ cubes and gzipped. No colour intent is added or removed by RedLnx.
+- Source: https://github.com/t3mujinpack/t3mujinpack
+- License: MIT License.
+- Copyright: Copyright (c) 2017 João Almeida.
+- Attribution: `t3mujinpack © 2017 João Almeida (MIT)`.
+- Full upstream MIT text and detailed per-pack derivation/trademark notes are bundled alongside the pack in `crates/render/assets/packs/t3mujin/LICENSE` and `crates/render/assets/packs/t3mujin/NOTICE`.
+
+Bundled assets - RedLnx film looks
+
+- Path: `crates/render/assets/packs/redlnx-looks/`
+- Purpose: bundled creative look LUTs for local RedLnx render looks.
+- Contents: 16 `.cube.gz` looks, 33³, sRGB-encoded input.
+- Derivation: first-party. Each cube is RedLnx's reference colour-match engine fitted from a pool of neutral renders to the colour statistics of a set of reference frames, then baked at 70% of the fitted move. No image content is distributed.
+- License: AGPL-3.0-only, as the rest of RedLnx.
+
+Bundled assets - RawTherapee camera calibrations
+
+- Path: `crates/core/assets/camera-calibrations/`
+- Purpose: per-body camera calibration (matrices and HueSatMap). Kept in the source tree only: the build no longer packs them and the decode reads each body's ColorMatrix.
+- Contents: 160 `.dcp` profiles derived from the RawTherapee 5.12 `rtdata/dcpprofiles` collection; `Sony SLT-A55V.dcp`, an Adobe profile, is excluded.
+- Derivation: a RedLnx script removed ProfileLookTable, ProfileToneCurve and BaselineExposureOffset; all other entries are copied byte for byte. Per-file SHA-256 and removed tags: `SOURCES.csv`.
+- Source: https://github.com/RawTherapee/RawTherapee
+- License: GPL-3.0; bundled in the AGPL-3.0 work under GPLv3 §13 / AGPLv3 §13.
+- Copyright: the RawTherapee developers and the profile authors named in each file's ProfileCopyright tag, including Maciej Dworak.
+- Full GPL-3.0 text and the detailed notice are bundled in `crates/core/assets/camera-calibrations/LICENSE.GPL-3.0` and `crates/core/assets/camera-calibrations/NOTICE`.
+
+Bundled assets - measured Fuji film looks
+
+- Path: `crates/render/assets/film-looks/`
+- Purpose: RedLnx's rendering of the Fuji film simulations, applied above the common base like a DCP's LookTable and tone curve.
+- Derivation: each look is fitted from Fujifilm X-H2 in-camera RAW conversions (FUJIFILM X RAW STUDIO) of RAWs owned by the RedLnx author, against RedLnx's own Neutral render of the same RAWs. No third-party profile, LUT or software output other than the camera's own rendering is used.
+- License: AGPL-3.0, as part of RedLnx.
+- Fujifilm and its film simulation names are trademarks of FUJIFILM Corporation, used only to describe compatibility. RedLnx is not affiliated with or endorsed by FUJIFILM.
+
+Bundled data - PhotonsToPhotos.net sensor measurements
+
+- File: `crates/render/assets/noiseprofiles/sensors.json`, 404 camera bodies.
+- Source: PhotonsToPhotos.net by Bill Claff (https://www.photonstophotos.net). Per body and ISO, the input-referred read noise and the full-well capacity at that ISO's gain, in electrons, taken from the sensor measurements published there.
+- Purpose: the ISO-aware sensor-noise profiles behind noise reduction (`crates/render/src/noise_profiles_db.rs`, `crates/render/src/noise_model.rs`, `crates/render/src/operators/detail/noise_reduction.rs`). These bodies take precedence over the darktable noise profiles.
+- Permission: used in RedLnx with the permission of Bill Claff, granted by email on 2026-11-23. The data is not licensed under AGPL-3.0 by this notice; redistributors keep this attribution and do not extend the permission beyond RedLnx.
+- Thanks to Bill Claff and PhotonsToPhotos.net for measuring and publishing this data.
+
+Algorithmic credits - Krita
+
+- `crates/render/src/gpu/spatial/ops/masks/weights.rs` and `crates/render/src/gpu/spatial/shaders/masks_weights.wgsl`
+  Brush-mask work is partitioned into spatial patches while preserving each patch's original dab order, adapting the ordered patch-filtering design in Krita commit `4169dfcdc699`: `libs/image/brushengine/kis_paintop_utils.cpp` and `libs/image/kis_painter_blt_multi_fixed.cpp`. Krita is GPL-2.0-or-later; RedLnx's implementation is original AGPL-3.0-only Rust/WGSL. Algorithm credit: Krita developers.
+
+Algorithmic credits - darktable
+
+- Some operators in `crates/render/src/operators/` are ports or adaptations of algorithms from the darktable project (https://github.com/darktable-org/darktable), licensed GPL-3.0-or-later.
+- RedLnx source code is licensed AGPL-3.0, which is GPL-compatible (AGPL-3.0 is GPL-3.0 plus the network-use clause).
+- Bundled DATA — `crates/render/assets/noiseprofiles/noiseprofiles.json` is the darktable measured per-camera noise-profile database, copied VERBATIM (GPL-3.0-or-later). It seeds the ISO-aware noise-reduction auto-amounts (`crates/render/src/noise_profiles_db.rs`, a clean-room parser over the published `(a, b)` coefficients + the documented `V(X) = a·E[X] + b` model — NO darktable code copied). GPLv3 §13 and AGPLv3 §13 are cross-compatible, so this GPL-3 asset bundles inside the AGPL-3 work with attribution. See `crates/render/assets/noiseprofiles/NOTICE` + `LICENSE.GPL-3.0`.
+- Per-file attribution lives in the file header of each ported operator. The file index below is kept in sync with each port:
+  - `crates/render/src/operators/basic/exposure.rs`
+    Ported from darktable's `src/iop/exposure.c` (GPL-3.0-or-later). Algorithm credit: darktable developers.
+  - `crates/render/src/operators/basic/contrast.rs`
+    Ported from darktable's `src/iop/colisa.c` (contrast curve; GPL-3.0-or-later). Algorithm credit: darktable developers.
+  - `crates/render/src/operators/basic/white_balance.rs`
+    Original RedLnx implementation of a White Balance control (Temperature + Tint) as a continuous D65-relative chromatic-adaptation channel rescale. NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/temperature.c` is a camera-native CAT requiring the camera colour matrix — the CameraProfile/DCP path, out of scope here). Only the standard Planckian-locus CCT → chromaticity → channel-ratio model informed the design. Inspired by `src/iop/temperature.c` (GPL-3.0-or-later). Idea credit: darktable developers.
+  - `crates/render/src/operators/colour/tone_curve_unified.rs`
+    Original RedLnx implementation of tonal-region controls (Highlights/Shadows/Whites/Blacks). NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied. The design is only inspired by the structural ideas in darktable's `src/iop/toneequal.c` (per-zone luminance weighting) and `src/iop/basecurve.c` (precomputed LUT), GPL-3.0-or-later. Idea credit: darktable developers.
+  - `crates/render/src/operators/basic/vibrance_saturation.rs`
+    Original RedLnx implementation of Vibrance + Saturation controls, in OkLCh. NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/vibrance.c` is Lab, deprecated, and boosts already-saturated pixels, the opposite of the intended behaviour). Only the chroma-weighted-lift idea from `src/iop/vibrance.c` (GPL-3.0-or-later) informed the design. Idea credit: darktable developers. Oklab transform math is Björn Ottosson's public-domain reference.
+  - `crates/render/src/operators/colour/color_grading.rs` (and the shared `crates/render/src/oklab.rs` kernel)
+    Original RedLnx implementation of Color Grading wheels (Shadows/Midtones/Highlights/Global + Blending/Balance), in OkLCh. NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/colorbalancergb.c` is a ~2068-line superset in a bespoke Yrg/JzAzBz space). Only the wheels + per-zone luminance-mask weighting idea from `src/iop/colorbalancergb.c` (GPL-3.0-or-later) informed the design. Idea credit: darktable developers. Oklab transform math is Björn Ottosson's public-domain reference.
+  - `crates/render/src/operators/colour/hsl.rs`, `hsl_equalizer.rs`, `hsl_perceptual.rs` and `crates/render/src/gpu/spatial/shaders/hsl_equalizer.wgsl`
+    Ported from darktable Color Equalizer (`src/iop/colorequal.c`, `data/kernels/colorequal.cl`), UCS22 conversions, the working-gamut boundary LUT and soft clip (`src/common/darktable_ucs_22_helpers.h`), recursive Gaussian and Cholesky helpers (GPL-3.0-or-later, Copyright darktable developers). Includes periodic eight-node interpolation and both guided filters. RedLnx adaptations keep the input unclamped Rec.2020/D65, soft-clip only the colorfulness an edit adds beyond the working gamut, apply Luminance as a chroma- and lightness-weighted exposure shift fitted on reference renders instead of upstream's saturation-scaled brightness gain, bound brightening at the module white and retain the all-band desaturation endpoint. `hsl_perceptual.rs` (the Perceptual colour mode) keeps upstream's band layout, radial-basis interpolation and Cholesky solve, slider mapping and saturation-scaled brightness gain on the same pixel path. RedLnx adaptations: AGPL-3.0-only. No Adobe code is used.
+  - `crates/render/src/operators/colour/calibration.rs`
+    Original RedLnx implementation of a Calibration control set (ShadowTint + per-primary Red/Green/Blue Hue & Saturation), in OkLCh on the shared `crates/render/src/oklab.rs` kernel. NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/channelmixerrgb.c` is a ~4775-line CAT16 + illuminant-estimation + channel-mixer-matrix module, a fundamentally different model). Only the "camera colour calibration" family idea from `src/iop/channelmixerrgb.c` (GPL-3.0-or-later) informed the design. Idea credit: darktable developers. Oklab transform math is Björn Ottosson's public-domain reference.
+  - `crates/render/src/operators/basic/local_contrast_bands.rs`
+    Original RedLnx implementation of Texture + Clarity (two radius-banded unsharp local-contrast bands). NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/bilat.c` + `src/common/locallaplacian.c` are a bilateral-grid / local-laplacian module, a fundamentally different model from radius-banded unsharp Texture/Clarity). Only the "local contrast" family idea from `src/iop/bilat.c` (GPL-3.0-or-later) informed the design. Idea credit: darktable developers.
+  - `crates/render/src/operators/detail/demosaic_sharpen.rs`, `crates/render/src/gpu/spatial/ops/demosaic_sharpen.rs`, `crates/render/src/gpu/spatial/shaders/demosaic_sharpen.wgsl`
+    Ported from darktable's `src/iop/diffuse.c` (GPL-3.0-or-later): the "sharpen demosaicing | AA filter" preset, one iteration, radius 8, four speeds -0.25 and isophote anisotropy 1. CPU Rayon and resident wgpu implementations share the resolution-dependent coefficients. Algorithm credit: darktable developers. RedLnx adaptations: AGPL-3.0-only.
+  - `crates/render/src/operators/detail/sharpening.rs`
+    Original RedLnx implementation of capture sharpening (Amount/Radius/Detail/Masking, unsharp mask on luma). NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/sharpen.c` is a Lab radius/amount/threshold USM, a different param model). The USM + threshold family idea from `src/iop/sharpen.c` (GPL-3.0-or-later) informed the design — in particular the Detail param is modelled as an inverse high-pass threshold, the semantics of darktable's `threshold` control. Idea credit: darktable developers.
+- `crates/render/src/operators/basic/dehaze.rs`
+    Original RedLnx implementation of Dehaze via the dark-channel-prior method (He, Sun & Tang 2009). NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/hazeremoval.c` is an adaptive guided-filter strength+distance module, a different param surface from a single Dehaze slider). Only the dark-channel-prior family idea from `src/iop/hazeremoval.c` (GPL-3.0-or-later) informed the design. Idea credit: darktable developers; dark-channel-prior is He/Sun/Tang (CVPR 2009).
+  - `crates/render/src/operators/curve/point_curves.rs`
+    Original RedLnx implementation of a point Tone Curve (master RGB + per-channel Red/Green/Blue point curves). NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/tonecurve.c` works in Lab with Hermite splines and autoscale, a fundamentally different model from RGB point curves). Only the tone-curve family idea from `src/iop/tonecurve.c` (GPL-3.0-or-later) informed the design. Idea credit: darktable developers.
+  - `crates/render/src/operators/geometry/transform.rs`
+    Original RedLnx implementation of manual geometry — flip, Straighten, the 7 manual Perspective sliders (homography resample) and the axis crop. NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/ashift.c` builds a different homography and its auto-fit is CV-based; `src/iop/crop.c` is its own module). Only the manual-perspective + crop family ideas from `src/iop/ashift.c` + `src/iop/crop.c` (GPL-3.0-or-later) informed the design. Idea credit: darktable developers. Automatic upright detection is out of scope.
+  - `crates/render/src/operators/retouch/spot_retouch.rs`
+    Adapted from darktable's `src/iop/retouch.c` and `src/common/heal.c` (GPL-3.0-or-later): clipped-ROI clone and Laplace-field healing. The red/black SOR relaxation and 500-iteration safety cap follow GIMP `app/paint/gimpheal.c`, and perspective source mapping follows GIMP `app/paint/gimpperspectiveclone.c` at pinned upstream revision `00d79ace26f0cea2c3b4f12cbbcb637383efe392` (GPL-3.0-or-later). RedLnx implementations are in `spot_retouch.rs`, `retouch/source_transform.rs`, and the resident GPU `gpu/spatial/ops/retouch.rs`/`shaders/retouch.wgsl`; RedLnx code is AGPL-3.0-only.
+  - `crates/render/src/operators/retouch/red_eye.rs`
+    Red-pupil test and red-channel replacement (coefficients 0.5133333 / 1 / 0.1933333 on non-linear R'G'B') follow GEGL `operations/common-gpl3+/red-eye-removal.c` by Robert Merkel, Andreas Røsdal and Robert Sasu (GPL-3.0-or-later), at pinned upstream revision `07596dd2d0654e2fcfa9a0e5a5be99a53d0cdc72` (https://gitlab.gnome.org/GNOME/gegl). RedLnx evaluates it in linear Rec.2020 through sRGB primaries and transfer, softens GEGL's hard threshold, and mirrors it in the resident GPU `shaders/retouch.wgsl`; RedLnx code is AGPL-3.0-only.
+  - `crates/render/src/operators/detail/noise_reduction.rs`
+    Original RedLnx implementation of slider noise reduction — Luminance (Smoothing/Detail/Contrast) + Color (Amount/Detail/Smoothness). NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/denoiseprofile.c` is a per-camera-profile non-local-means / wavelet denoiser in Lab, a fundamentally different model from gaussian-luma + YCbCr-chroma slider NR). Only the profiled-denoise family idea from `src/iop/denoiseprofile.c` (GPL-3.0-or-later) informed the design. Idea credit: darktable developers.
+  - `crates/render/src/operators/pipeline_core/bayer_ca.rs`
+    Ported from darktable's `src/iop/cacorrect.c` (Martinec-family Bayer mosaic lateral-CA estimator, robust polynomial fit, and colour-difference resampling; GPL-3.0-or-later). Algorithm credit: Emil Martinec, Ingo Weyrich, RawTherapee contributors, and darktable developers. Independently validated against a separately written implementation of the same equations.
+  - `crates/render/src/operators/detail/defringe.rs`
+    Purple/green hue-band defringe with native RedLnx controls; no Adobe code or proprietary hue calibration is used. CIELAB D50 chroma-edge energy, Gaussian neighborhood comparison and one-pixel region growth adapt darktable's `src/iop/defringe.c` and `src/common/colorspaces_inline_conversions.h` (GPL-3.0-or-later). Only the detector converts linear Rec.2020 D65 to Lab D50; RedLnx uses luminance-preserving desaturation instead of Lab neighbor reconstruction. CPU implementation: `defringe_edges.rs` beside this file; GPU counterpart: `crates/render/src/gpu/spatial/shaders/defringe_planes.wgsl`. Algorithm credit: darktable developers. RedLnx code: AGPL-3.0-only.
+  - `crates/render/src/operators/detail/mod.rs` (DetailScale — resolution-aware spatial operators)
+    PORTED IDEA from darktable's pixelpipe scale model (GPL-3.0-or-later): every IOP with a pixel-domain parameter multiplies it by `roi_in->scale / piece->iscale` so a reduced-resolution (preview) render gives the same perceptual effect as the full render — verified on the real source in `src/iop/sharpen.c` (`radius * roi_in->scale / piece->iscale`), `src/iop/denoiseprofile.c` (`fminf(roi_in->scale / piece->iscale, 1.0)`) and `src/iop/defringe.c` (`sigma = radius * roi_in->scale / piece->iscale`). RedLnx processes the full demosaiced buffer with a single post-demosaic downscale, so `piece->iscale == 1.0` and the factor reduces to `render_long_side / native_long_side`; the detail operators (sharpening / noise_reduction / capture_sharpen / defringe) multiply their blur sigmas/radii by it. RedLnx code is AGPL-3.0, which is GPL-3.0-compatible. Idea credit: darktable developers.
+  - `crates/render/src/operators/effect/vignette.rs`
+    Original RedLnx implementation of Post-Crop Vignetting — Amount / Midpoint / Feather / Roundness + Style (Highlight Priority / Color Priority / Paint Overlay) + Highlight Contrast. NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no darktable code is copied (darktable's `src/iop/vignette.c` is a scale/falloff + brightness(-1..1) + saturation(-1..1) + shape radial model with no Style enum, Highlight-Contrast, or midpoint — a different param surface). Only the radial-weight + brightness/saturation-split family idea from `src/iop/vignette.c` (GPL-3.0-or-later) informed the design. Idea credit: darktable developers.
+  - `crates/render/src/operators/colour/camera_profile.rs`
+    RedLnx-native profile selection and camera bridge dispatcher. New developments use Standard; an imported generic Standard profile retains Neutral semantics. User-supplied DCP profiles apply ForwardMatrix interpolation, HueSatMap, ProfileLookTable, ProfileToneCurve and BaselineExposureOffset. Format reference: DNG Specification 1.7.1.0; interpolation reference: RawTherapee 5.12 rtengine/dcp.cc, Copyright (c) 2012 Oliver Duis and RawTherapee contributors, GPL-3.0-or-later. No Adobe SDK code or proprietary profiles are distributed. RedLnx implementation: AGPL-3.0.
+  - `crates/render/src/operators/colour/camera_profile_presets.rs`
+    RedLnx-native character math for Neutral, Standard, Landscape, Portrait and Monochrome. Saturation, hue/chroma and skin-wedge adjustments are separate from the measured display-referred profile curves in operators/curve/profile_curve.rs; no upstream preset tone curve is applied. The display curves use paired local RAW/reference-render measurements; they do not reproduce or distribute proprietary DCP tables. Implementation: AGPL-3.0. Historical Lumariver/PIXLS.US references are design context; no specific licensed asset from those collections is incorporated or attributed here.
+  - `crates/render/src/operators/effect/grain.rs`
+    PORTED from darktable's `src/iop/grain.c` (GPL-3.0-or-later), Copyright (C) 2010-2024 darktable developers (Aldric Renaudin et al.). Unlike the inspired-by operators above, this is a faithful algorithm port: the 3-octave 3D-Simplex noise (octave constants calibrated to real film-scan power spectra), the sigmoidal photographic-paper response `paper_resp`/`paper_resp_inverse`, and the 128x128 2D response LUT are ported from grain.c. The Simplex permutation/gradient tables are the classic Perlin/Gustavson public-domain reference. Deviations: applied in Oklab L* instead of CIE Lab (RedLnx pipeline coherence), f32 hot path, native param surface (Amount/Size/Frequency + FilmGrainType presets). RedLnx code is AGPL-3.0, which is GPL-3.0-compatible. Algorithm credit: darktable developers.
+  - `crates/render/src/operators/effect/soften.rs`
+    PORTED from darktable's `src/iop/soften.c` (GPL-3.0-or-later), Copyright (C) 2011-2026 darktable developers (Ulrich Pegelow et al.). The Orton-effect structure is darktable's: build an overexposed (saturation-scaled, brightness-lifted) copy, blur it, then linear-blend it back over the original by `mix`. Deviations: applied scene-linear (RedLnx's effect stage runs before the tone map) instead of darktable's display-referred placement, so the brightness gain is a plain linear multiply and the blend stays unclamped; saturation is done as a luma-domain desaturation (`c' = Y + (c-Y)*sat`) rather than an HSL S scale; the blur reuses RedLnx's shared `crate::filters` Gaussian/box primitive. RedLnx code is AGPL-3.0, which is GPL-3.0-compatible. Algorithm credit: darktable developers.
+  - `crates/render/src/operators/effect/bloom.rs`
+    PORTED from darktable's `src/iop/bloom.c` (GPL-3.0-or-later), Copyright (C) 2010-2026 darktable developers. The structure is darktable's: gather the luminance above a threshold, blur that light map, then composite the soft glow back. Deviation: applied scene-linear with an ADDITIVE achromatic glow (`px += glow*strength` on R/G/B) instead of darktable's display-referred Lab-L screen blend, because the screen formula assumes [0,1] operands and breaks on the unclamped scene-linear highlights of RedLnx's effect stage; additive is the physically correct generalisation in linear light (optical bloom is summed scattered light) and is monotone. The gathered light is the soft luminance excess `max(0, Y - threshold)`; the luma + blur reuse RedLnx's shared `crate::filters`/`crate::color` primitives. RedLnx code is AGPL-3.0, which is GPL-3.0-compatible. Algorithm credit: darktable developers.
+  - `crates/render/src/operators/hotpixels.rs`
+    PORTED from darktable's `src/iop/hotpixels.c` (GPL-3.0-or-later), Copyright (C) 2011-2026 darktable developers. The detection/correction algorithm is darktable's: a photosite above `threshold` whose four nearest same-colour CFA neighbours are all dimmer than `value * strength / 2` is replaced by the brightest of those neighbours; the Bayer ±2 neighbour offsets and the X-Trans per-cell radially-ordered same-colour offset search (20-candidate ring) follow hotpixels.c. Re-implemented as original AGPL-3.0 Rust (no code copied); deviations: always-on with darktable's stock defaults (threshold 0.05, strength 0.25), no `permissive`/`markfixed` modes, read-only detection with clone-on-fix at the pre-demosaic seam. RedLnx code is AGPL-3.0, which is GPL-3.0-compatible. Algorithm credit: darktable developers.
+  - `crates/core/src/raw_processor/dng_opcode.rs` and `crates/render/src/operators/pipeline_core/dng_opcode.rs`
+    Original RedLnx implementation of DNG 1.7.1.0 OpcodeList parsing and the GainMap, WarpRectilinear, and FixVignetteRadial formulas. Binary layouts, stage semantics, clipping, and formulas follow the public DNG specification; no Adobe SDK code is copied. GainMap interpolation and the lens-correction application were cross-checked against darktable's `src/common/dng_opcode.c`, `src/iop/rawprepare.c`, and `src/iop/lens.cc` (GPL-3.0-or-later). RedLnx code is AGPL-3.0. Idea credit: darktable developers.
+  - `crates/render/src/operators/geometry/lens.rs`
+    Original RedLnx implementation of manual lens corrections — manual barrel/pincushion distortion, manual per-channel chromatic aberration (R/B), and Auto Lateral CA (cross-channel radial-scale detect + align). NOT a port: no Adobe code is used (ACR is Adobe proprietary) and no GPL code is copied — darktable's `src/iop/lens.cc` is a ~4700-line lensfun-database integration (the out-of-scope LensProfile bridge), and RawTherapee's `cacorrect.cc` is a separate project. Only the standard models informed the design: the single-parameter radial distortion model and the edge-cross-correlation lateral-CA auto-estimate (Niu/Mishchenko family) as implemented in darktable `lens.cc` and RawTherapee `cacorrect.cc` (both GPL-3.0-or-later). Idea credit: darktable developers and the RawTherapee developers.
+
+Camera Looks runtime pack
+
+- Camera Looks F v1 runtime pack: F-AS, F-CC, F-MO, F-PR and F-VE derive from Jo's Fuji film emulation presets in darktable src/iop/colorchecker.c; F-AC derives from Acros 100 spectral weights in src/iop/channelmixerrgb.c. Copyright darktable developers and the respective preset contributors; GPL-3.0-or-later. The pack preserves luminance and excludes the source tone curve. Source: https://github.com/darktable-org/darktable and https://jo.dreggn.org/blog/darktable-fuji-styles.tar.xz. Reproduction is in redlnx-runtime-deps/bin/bake-camera-looks.py. Pinned source SHA256: colorchecker.c fde70924e5774b587b8398b2ffd501daad83e5a5b8925ae69fc8edf06e0d63e5; channelmixerrgb.c 2eda8d4b1906fe3565e96d22c89980a93095e4aeca314fcde71869d392e1a5f8. Pack archive SHA256: 7b5266f1e15e9b7bf8f40919a5d00b56892c6158f291486bac6410d44ef6830e. Fujifilm names describe inspiration; no affiliation or numerical-equivalence claim. Filtered Acros/Monochrome and the other simulations use separate mathematical presets or user-supplied DCPs, not these six LUTs.
+
+Algorithmic credits - RawTherapee
+
+- `crates/render/src/operators/detail/moire.rs`, `crates/render/src/gpu/spatial/ops/moire.rs`, and `crates/render/src/gpu/spatial/shaders/moire.wgsl`: local false-colour suppression adapts the median-then-mean chroma filtering structure from RawTherapee commit `46b92d8e411916fd8074fe97e559dc18fb8fb073`, `rtengine/rawimagesource.cc` (`processFalseColorCorrection`, GPL-3.0-or-later). RedLnx uses unclamped linear Rec.2020 Cr=R-Y/Cb=B-Y planes, preserves the source luminance, and uses a fixed current-raster 3x3 neighborhood. RedLnx code is AGPL-3.0-only. Algorithm credit: RawTherapee developers.
+
+- `crates/render/src/operators/curve/parametric.rs` and `crates/app/ui/svelte/src/lib/parametric-curve.js`: parametric curve shape adapted from RawTherapee 5.12 `rtengine/diagonalcurves.cc` (DiagonalCurve constructor/getVal) and `rtengine/curves.h` (pfull_alt, basel_alt, baseu_alt), https://github.com/RawTherapee/RawTherapee/tree/5.12/rtengine. Copyright (c) 2004-2010 Gabor Horvath <hgabor@rawtherapee.com>; GPL-3.0-or-later. RedLnx adaptations: bounded split positions, display-luma CPU/GPU LUT and matching UI geometry. Reference samples in `crates/render/tests/fixtures/parametric_rawtherapee.json` were generated from the upstream C++ with standard libm in place of fast-math log/exp. No Adobe code or numerical-equivalence claim.
+
+- The `crates/render/src/operators/geometry/lens.rs` Auto Lateral CA design is informed by the edge cross-correlation channel-shift idea from the RawTherapee project (`rtengine/cacorrection`/`rtgui/cacorrect.cc`, https://github.com/Beep6581/RawTherapee), licensed GPL-3.0-or-later. No RawTherapee code is copied; only the algorithm family informed the RedLnx-original implementation. RedLnx source is AGPL-3.0, which is GPL-compatible. Idea credit: RawTherapee developers.
+
+Algorithmic credits - Film Density DCTL (Paul Dore)
+
+- `crates/render/src/operators/colour/colorist/density.rs`
+  Adapted from the Film Density DCTL by Paul Dore (baldavenger), `DCTL_OFX/Film_Density_OFX_DR17.dctl` in https://github.com/baldavenger/DCTLs, licensed GPL-3.0. The Colorist's per-colour Density follows its math: each channel pulled toward an equal-weight luma by s = 1/(1+D), then the HSV saturation multiplied by 1/s, which together take (1 - s)(max - luma) from every channel. RedLnx applies it to each of the Colorist's six AP1 vertices, interpolated by the colour's Range, and bounds the result to AP1; the luma weights and limiters are not carried. RedLnx source is AGPL-3.0, which is GPL-compatible (AGPL-3.0 is GPL-3.0 plus the network-use clause). Algorithm credit: Paul Dore.
+
+Algorithmic credits - tone mapping (Timothy Lottes)
+
+- `crates/render/src/operators/tone_map.rs`
+  Original RedLnx implementation of the neutral scene-referred -> display tone render that defines RedLnx's owned Linear-honest base look. NOT a port: no third-party source code is copied. The tonal curve is the published Timothy Lottes tone operator ("Advanced Techniques and Optimization of HDR Color Pipelines", GDC 2016), implemented as an original closed-form solve with a pinned mid-grey and RedLnx-tuned constants (A/D/HDR_MAX/MID_IN/MID_OUT), plus a RedLnx-original same-luminance gamut roll-off. The Lottes operator is a published algorithm, not licensed code; RedLnx code is AGPL-3.0. Algorithm credit: Timothy Lottes.
+
+NVIDIA CUDA / cuDNN runtime (Windows and Linux)
+
+- RedLnx may download pre-built NVIDIA CUDA and cuDNN runtime libraries to enable GPU-accelerated inference on Windows and Linux.
+- These binaries are proprietary NVIDIA software, NOT covered by AGPL-3.0, and are redistributed under the NVIDIA Software License Agreement.
+- See `NVIDIA-CUDA-LICENSE.txt` and `NVIDIA-CUDNN-LICENSE.txt` shipped alongside the runtime files for terms.
+- NVIDIA, CUDA, and cuDNN are trademarks or registered trademarks of NVIDIA Corporation.
+
+NVIDIA TensorRT for RTX (Windows)
+
+- On NVIDIA RTX 30 and later GPUs, RedLnx may download NVIDIA's TensorRT for RTX execution provider plugin for ONNX Runtime, with the TensorRT for RTX runtime it loads, from the `redlnx-runtime-deps` release repository.
+- Current package: `redlnx-tensorrt-rtx-windows-x64-1.7-ep0.5.0.zip` (SHA256 `f8346c94ad6c1ab01464103228fb4d328f863d7be8ec64f66a52abf2b9964e17`): the unmodified DLLs of the PyPI wheel `onnxruntime-ep-nv-tensorrt-rtx-cu13` 0.5.0 (TensorRT for RTX 1.7).
+- The plugin `onnxruntime_providers_nv_tensorrt_rtx.dll` is licensed under the Apache License 2.0 (`LICENSE` in the package). The TensorRT for RTX runtime and the CUDA runtime beside it are proprietary NVIDIA software, NOT covered by AGPL-3.0, redistributed incorporated into RedLnx under the NVIDIA Software License Agreement (`NVIDIA-TENSORRT-RTX-LICENSE.txt`, with NVIDIA's `TRTRTX_Acknowledgements.txt`); only RedLnx accesses them.
+- NVIDIA, TensorRT, and RTX are trademarks or registered trademarks of NVIDIA Corporation.
+
+AMD MIGraphX through Windows ML (Windows)
+
+- On AMD Radeon GPUs, RedLnx may download Microsoft's Windows ML provider catalog component from the `redlnx-runtime-deps` release repository and, at the user's request, run it once in a separate process to have Windows download AMD's certified MIGraphX execution provider plugin, which RedLnx copies into its runtime directory and loads into its own ONNX Runtime. The app never loads the catalog component; the install deletes it.
+- Current package: `redlnx-winml-catalog-windows-x64-2.5.96.zip` (SHA256 `2b2ecb2676233640e42755d9399479b496ca2c9ccc05b81fa3f05aa93ac221ce`): the unmodified `Microsoft.Windows.AI.MachineLearning.dll` of the NuGet package `Microsoft.Windows.AI.MachineLearning` 2.5.96, redistributed under the Microsoft Windows ML Runtime license terms (`Microsoft.Windows.AI.MachineLearning-LICENSE.txt`), NOT covered by AGPL-3.0. Under those terms the component may send Microsoft usage data while it runs.
+- AMD's MIGraphX plugin is downloaded by Windows from Microsoft's catalog under AMD's terms; RedLnx does not redistribute it.
+- Microsoft and Windows are trademarks of the Microsoft group of companies. AMD, Radeon and MIGraphX are trademarks of Advanced Micro Devices, Inc.
+
+Windows ONNX Runtime
+
+- The Windows installer ships Microsoft's ONNX Runtime 1.31.1 core, `onnxruntime.dll`, unmodified, in `gen/runtime` with its `LICENSE` and `ThirdPartyNotices.txt`. It comes from Microsoft's release asset `onnxruntime-win-x64-gpu_cuda13-1.31.1.zip` (SHA256 `6c64508de9c04f9d938297287e9d81fa47a2fbbb30cc04e6fac0db88f6cb68c1`, https://github.com/microsoft/onnxruntime/releases/tag/v1.31.1); the CUDA engine download installs the same archive, with its CUDA providers, from an unmodified mirror in the `redlnx-runtime-deps` release repository.
+- DirectML engine download, `redlnx-onnxruntime-windows-x64-directml-1.31.1.zip` (SHA256 `179ca7485f0bf6af7bd7899505bf1164b8bbd97f106b5c495266a805e10c71ca`): ONNX Runtime 1.31.1 built by RedLnx from the v1.31.1 tag with the DirectML execution provider and telemetry off, with Microsoft's unmodified `DirectML.dll` 1.15.4 from the `Microsoft.AI.DirectML` NuGet package, redistributed under the Microsoft DirectML license shipped beside it as `DIRECTML-LICENSE.txt`, NOT covered by AGPL-3.0.
+- WebGPU engine download, `redlnx-onnxruntime-windows-x64-webgpu-1.31.1.zip` (SHA256 `1eb67098882a2144cf12bad349e69e8ab3698da9a7f0a0d800f748379ccde28c`): ONNX Runtime 1.31.1 built by RedLnx from the same tag with the WebGPU execution provider and telemetry off. `webgpu_dawn.dll` is Dawn (BSD-3-Clause, its notice in `ThirdPartyNotices.txt`) and `dxcompiler.dll` the DirectX Shader Compiler (University of Illinois/NCSA Open Source License, shipped as `DXC-LICENSE.txt`), both built from source in the same build.
+- ONNX Runtime is licensed under the MIT License; every archive carries its `LICENSE` and `ThirdPartyNotices.txt`. These runtime libraries are separate third-party binary artifacts and are not covered by the RedLnx AGPL-3.0 source-code license.
+
+Microsoft Visual C++ runtime (Windows)
+
+- The Windows installer carries `vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140.dll`, `msvcp140_1.dll` and `vcomp140.dll` beside `redlnx-app.exe` and in `postgresql\bin`: unmodified files of the Microsoft Visual C++ Redistributable of the Visual Studio that built the release, distributed under the Microsoft Visual Studio license terms for redistributable code, NOT covered by AGPL-3.0. The all-in-one CUDA installer also carries `concrt140.dll` beside its runtime under the same terms. Microsoft and Visual C++ are trademarks of the Microsoft group of companies.
+
+Microsoft Edge WebView2 (Windows)
+
+- The Windows installer embeds Microsoft's Evergreen WebView2 Runtime bootstrapper (`MicrosoftEdgeWebview2Setup.exe`), unmodified, which installs the WebView2 Runtime from Microsoft on a machine that lacks it. Both are Microsoft software under Microsoft's WebView2 Runtime distribution terms (https://developer.microsoft.com/microsoft-edge/webview2/), NOT covered by AGPL-3.0; RedLnx does not redistribute the Runtime itself. Microsoft Edge and WebView2 are trademarks of the Microsoft group of companies.
+
+Linux ONNX Runtime CUDA runtime
+
+- On NVIDIA GPUs RedLnx may download `redlnx-onnxruntime-linux-x64-cuda-1.31.1.tar.zst` (SHA256 `925587c9894f73e1b099dfab59be7846e45a15c2ccac6dbaf2f6045017a76b9a`) from the `redlnx-runtime-deps` release repository: the libraries of Microsoft's `onnxruntime-linux-x64-gpu_cuda13-1.31.1.tgz`, unmodified, without its headers and its TensorRT provider. The NVIDIA CUDA and cuDNN libraries it loads are covered by the NVIDIA section above.
+- ONNX Runtime is licensed under the MIT License. These runtime libraries are separate third-party binary artifacts and are not covered by the RedLnx AGPL-3.0 source-code license.
+
+Linux ONNX Runtime WebGPU/Vulkan runtime
+
+- RedLnx may download a pre-built Linux x64 ONNX Runtime runtime bundle from the `redlnx-runtime-deps` release repository to enable local GPU-accelerated inference through the ONNX Runtime WebGPU execution provider with the Dawn Vulkan backend.
+- Current package: `redlnx-onnxruntime-linux-x64-webgpu-1.31.1-glibc2.28.tar.zst`
+- SHA256: `5ccc2d2cd3f81060762874337b40e739a4f5c6d65a9c55927891cc77528fc983`
+- The bundle includes ONNX Runtime `libonnxruntime.so` and `libonnxruntime_providers_shared.so` built from ONNX Runtime 1.31.1 with telemetry off, on AlmaLinux 8 (glibc 2.28); the WebGPU execution provider and Dawn are linked into `libonnxruntime.so`.
+- ONNX Runtime is licensed under the MIT License. The release archive includes ONNX Runtime `LICENSE` and `ThirdPartyNotices.txt` files with notices for bundled third-party components, including Dawn/WebGPU-related dependencies.
+- These runtime libraries are separate third-party binary artifacts and are not covered by the RedLnx AGPL-3.0 source-code license.
+
+Linux AMD MIGraphX runtime
+
+- On AMD GPUs RedLnx may download the Linux ONNX Runtime core built with the MIGraphX execution provider and WebGPU, with AMD's ROCm 7.1.1 libraries MIGraphX runs on beside it, from the `redlnx-runtime-deps` release repository.
+- Current package: `redlnx-onnxruntime-linux-x64-migraphx-1.31.1-rocm7.1.1-bundled.tar.zst` (SHA256 `6ea690136247d8aaa37238793ae98db3b921a9ecb73dcf93e5370c1bb494dcb4`).
+- ONNX Runtime 1.31.1 (MIT) with telemetry off, built on AlmaLinux 8 (glibc 2.28) against MIGraphX 2.14, with RedLnx's patch to its MIGraphX provider (`patches/onnxruntime-1.31.1-migraphx-resize-policy.patch` in `redlnx-runtime-deps`).
+- AMD's unmodified ROCm 7.1.1 libraries from AMD's RHEL 8 repository: MIGraphX, rocBLAS, hipBLASLt, MIOpen, HIP, HSA runtime, comgr, rocm-core, rocprofiler-register, roctx, rocRoller, and libnuma; the kernels of AMD Instinct GPUs (gfx908, gfx90a, gfx94x, gfx950) left out of rocBLAS and hipBLASLt. Their licenses are in the package's `licenses/` directory: MIT, with the LLVM notices comgr carries, and LGPL-2.1 for libnuma (numactl 2.0.16), loaded as a shared library, its source pointed to in `licenses/numactl-SOURCE.txt`.
+- These libraries are separate third-party binary artifacts and are not covered by the RedLnx AGPL-3.0 source-code license. AMD, Radeon, ROCm and MIGraphX are trademarks of Advanced Micro Devices, Inc.
+
+macOS ONNX Runtime core
+
+- The macOS app bundles Microsoft's official ONNX Runtime 1.31.1 from the NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1 (`microsoft.ml.onnxruntime.1.31.1.nupkg`, SHA256 `6871ccbc97f3d5bdb4095a1dcec33aa78d56f6ed8de5980ef5fa1d9f2e7c679a`), downloaded at build time; `libonnxruntime.dylib` is the unmodified `runtimes/osx-arm64/native/libonnxruntime.dylib`, with the CoreML and WebGPU execution providers compiled in.
+- ONNX Runtime is licensed under the MIT License. Its `LICENSE` and `ThirdPartyNotices.txt` ship beside the core in `Contents/Resources/gen/runtime`.
+- This runtime library is a separate third-party binary artifact and is not covered by the RedLnx AGPL-3.0 source-code license.
+
+Trademark notice
+
+RedLnx is an independent open-source project. It is not affiliated with, endorsed by, or sponsored by Adobe Inc., NVIDIA Corporation, or any other third party.
+
+- Adobe, Lightroom, Lightroom Classic, Camera Raw, Photoshop, DNG, and XMP are trademarks or registered trademarks of Adobe Inc.
+- NVIDIA, CUDA, cuDNN, and TensorRT are trademarks or registered trademarks of NVIDIA Corporation.
+- ONNX Runtime is a project by Microsoft and is licensed under the MIT License.
+- Vulkan is a registered trademark of the Khronos Group Inc. WebGPU is a W3C web standard; Dawn is an open-source WebGPU implementation from the Chromium project.
+
+All third-party trademarks are the property of their respective owners and are used here solely for identification and interoperability purposes.
+
+Practical summary
+
+- RedLnx source code: AGPL-3.0
+- Some `crates/render/src/operators/` files: ports/adaptations of darktable GPL-3.0-or-later algorithms, AGPL-compatible, per-file attribution in headers
+- `crates/render/assets/noiseprofiles/noiseprofiles.json`: darktable measured noise-profile database, copied verbatim (GPL-3.0-or-later), bundled AGPL-compatibly with attribution (asset-dir NOTICE + LICENSE.GPL-3.0)
+- `crates/render/assets/noiseprofiles/sensors.json`: PhotonsToPhotos.net (Bill Claff) per-ISO read noise and full-well capacity, used with the author's permission (email, 2026-11-23); see the dedicated note above
+- `models/face_detection_yunet_n_2024.onnx`: BSD-3-Clause-licensed YuNet "n" face detector asset (upstream libfacedetection.train, drop-in replacement for OpenCV Zoo's MIT-licensed YuNet "s" 2023mar)
+- `models/open_closed_eye.onnx`: Apache-2.0-licensed Intel Open Model Zoo `open-closed-eye-0001` eye-state classifier, redistributed unmodified
+- `models/face_detection_yolov8n_1024x4.onnx`: GPL-3.0-licensed YOLOv8n-face detector (derronqi/yolov8-face), input fixed to 4x1024x1024, weights unchanged
+- `models/face_recognition_sface_2021dec_dyn.onnx`: Apache-2.0-licensed OpenCV Zoo SFace recognizer, batch made symbolic, initializers out of the graph's inputs, weights unchanged
+- `w600k_r50_fp16.onnx` (if downloaded): InsightFace ArcFace R50, non-commercial research only, converted to FP16; see the dedicated note above
+- `models/scene_classifier.onnx`: trained by RedLnx; its training data includes Places365-Standard images under research-only terms (see its note above)
+- `models/raw_denoiser.onnx`: upstream RawNIND Linear-RGB denoiser (Brummer & De Vleeschouwer, arXiv:2501.08924) exported to ONNX; upstream code GPL-3.0, pretrained weights dual-licensed GPL-3.0 OR CC-BY-4.0 (author grant by email 2026-07-03); trained on the CC0 RawNIND dataset (Bayer split). See the dedicated provenance note above.
+- `models/raw_denoiser_bayer.onnx`: upstream RawNIND Bayer-to-camera-RGB denoiser/demosaicer; same dual GPL-3.0 OR CC-BY-4.0 weights grant, redistributed under CC-BY-4.0; Bayer split CC0, X-Trans excluded. See the dedicated provenance note above and `models/raw_denoiser_bayer.LICENSE.txt`.
+- NVIDIA runtime DLLs (if downloaded): proprietary NVIDIA binaries, separate license; the TensorRT for RTX plugin itself is Apache-2.0
+- Linux ONNX Runtime WebGPU/Vulkan runtime (if downloaded): MIT-licensed ONNX Runtime binary bundle with included third-party notices
+- macOS app bundle: MIT-licensed ONNX Runtime core and Apache-2.0-licensed MoltenVK, unmodified upstream binaries with their licenses
+- Windows installer: MIT-licensed ONNX Runtime core, the unmodified Microsoft binary with its license and third-party notices
+- User-generated style outputs: controlled by the user, subject to the origin of that user content
+
+Third-party EXIF parser code
+
+- Files: `crates/core/src/exif_native/`
+- Source: kamadak-exif 0.5.5 and 0.6.1, https://github.com/kamadak/exif-rs
+- Purpose: TIFF/EXIF value parsing, display and JPEG/PNG/WebP/HEIF metadata demux.
+- License: BSD-2-Clause.
+
+Copyright (c) 2016-2017, 2020 KAMADA Ken'ichi.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGE.
+
+TurboJPEG preview encoding
+
+- Rust turbojpeg 1.5.1 / turbojpeg-sys 1.2.0: MIT OR Unlicense (MIT selected), https://github.com/honzasp/rust-turbojpeg.
+- turbojpeg-sys is vendored from the published crates.io source (revision 05da705c6b6147baec1834a4c1f0de5e1df2614b) in crates/core/vendor/turbojpeg-sys. Local change: its build script links libjpeg-turbo against the MSVC DLL C run-time. Original notices and license texts are retained.
+- Bundled libjpeg-turbo: IJG and BSD-3-Clause licenses, with SIMD code under zlib.
+- This software is based in part on the work of the Independent JPEG Group.
+
+Copyright 2023 Jan Špaček
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the “Software”), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The Modified (3-clause) BSD License
+===================================
+
+Copyright (C)2009-2024 D. R. Commander.  All Rights Reserved.<br>
+Copyright (C)2015 Viktor Szathmáry.  All Rights Reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+- Redistributions of source code must retain the above copyright notice,
+  this list of conditions and the following disclaimer.
+- Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+- Neither the name of the libjpeg-turbo Project nor the names of its
+  contributors may be used to endorse or promote products derived from this
+  software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS",
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+Optional Real-ESRGAN enhancer plugin
+
+- Explicitly installed upstream distribution, not bundled into RedLnx: Real-ESRGAN v0.2.5.0, realesrgan-ncnn-vulkan-20220424 platform archives, general-image realesrgan-x4plus model.
+- Upstream executable wrapper: https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan — MIT, copyright 2021 Xintao Wang; the upstream aggregate notice also retains its dependency notices. Installed notice: LICENSE-ncnn.
+- Model/project: https://github.com/xinntao/Real-ESRGAN — BSD-3-Clause, copyright 2021 Xintao Wang. Installed notice: LICENSE-model.
+- Archive URLs and SHA-256 pins, licensing evidence and platform/runtime limitations: crates/app-support/src/plugins/plugins.md and crates/app/assets/plugin-index.json. RedLnx's adapter is original host code; no upstream source is copied into it.
+
+Sensor AI denoise ncnn Vulkan engine
+
+- ncnn source commit 1dd0355612763ea467631ef14489a727c06c9141 (https://github.com/Tencent/ncnn), BSD-3-Clause, copyright Tencent. The pinned source archive in `crates/ncnn-sys/native/` retains `LICENSE.txt` and is compiled locally.
+- The ncnn archive includes glslang source at 780b6a2 for runtime shader compilation. glslang's `LICENSE.txt` and `LICENSES/` retain the BSD-3-Clause, MIT and Apache-2.0 notices of its components.
+- ncnn `.param/.bin` models in `models/ncnn/` are conversions of the shipped TreeNet and Ansel checkpoints. Their provenance and digests are in `models/nr-provenance.json`; their upstream notices remain in `models/`.
+- macOS Vulkan execution runs on MoltenVK v1.4.2 (Apache-2.0, https://github.com/KhronosGroup/MoltenVK). The macOS build downloads Khronos' release `MoltenVK-macos.tar` (SHA256 `f95765a6229cb7b915990a2890ce12ebe36a730b021545d3d52ae69ce4c4024e`) and bundles `libMoltenVK.dylib` unmodified in `Contents/Frameworks`, with its license as `LICENSE-MoltenVK` beside the ONNX Runtime core. No MoltenVK binary is included in this source tree.
+
+Physical device memory queries
+
+- Package: ash 0.38 (https://github.com/ash-rs/ash), MIT OR Apache-2.0.
+- Package: objc2-metal 0.3 (https://github.com/madsmtm/objc2), Zlib OR Apache-2.0 OR MIT.
+- Purpose: read-only Vulkan memory-budget and Metal working-set queries through the wgpu-owned adapter. Original dependency license texts are retained.
+
+Search model
+
+- Files: `immich-app/ViT-L-16-SigLIP2-384__webli` at revision `20c4d1191a49d0e0dc4a57e271a6a68fc3e55a1d`, the image tower `visual/model.onnx` (SHA-256 `6d0bdc5166de8e1570c4a8b5f8b74c78ee5b636f3e0ce869e8cc6d236fd291fa`), the text tower `textual/model.onnx` (SHA-256 `d503868df1eab9a4f0bb7761274757df8caaae8f791c3c28c12d902aa57a64f4`), their external weight files and tokenizer: 154 files whose SHA-256 the app checks (`crates/ml/src/clip/siglip2_files.rs`). Downloaded from Hugging Face when the search model is installed, not bundled.
+- Purpose: local image and text embeddings for library search.
+- Source: SigLIP 2 ViT-L/16 at 384 px (google/siglip2, the `timm/ViT-L-16-SigLIP2-384` weights) as exported to ONNX by immich-app; the immich-app repository states no license of its own.
+- Paper: Michael Tschannen et al., "SigLIP 2: Multilingual Vision-Language Encoders with Improved Semantic Understanding, Localization, and Dense Features", https://arxiv.org/abs/2502.14786
+- License: Apache License 2.0 (the SigLIP 2 weights, as stated by `google/siglip2-large-patch16-384` and `timm/ViT-L-16-SigLIP2-384`).
+
+Search model, TensorRT for RTX graphs
+
+- Files: `siglip2-visual-fp16.onnx` (630,758,343 bytes, SHA-256 `5cc461c3c6430bd663f02a7a97652234e3861ec96f292064ad578f99c69d8f86`) and `siglip2-textual-fp16.onnx` (1,131,430,844 bytes, SHA-256 `d58adc896e54a2aa05dd62e367b0ef8682dacb504215e8aff2be0dabf2a4a2b2`), fetched only where the user installed TensorRT for RTX, beside the search model's own files.
+- Derived from the image and text towers of `immich-app/ViT-L-16-SigLIP2-384__webli` at revision `20c4d1191a49d0e0dc4a57e271a6a68fc3e55a1d` (SigLIP 2, google/siglip2, Apache License 2.0): RedLnx folded their constants with ONNX Runtime's basic passes and converted them to FP16 with the final L2 normalization in FP32 (`onnxruntime.transformers.float16`, inputs and outputs kept). Distributed through `RedLnx-deps/redlnx-runtime-deps` release `v1-models`, not committed to this repository.
+
+Alternative search model
+
+- Files: `onnx-community/embeddinggemma-2-ONNX` at revision `daa72c51243991dfcaf9f9137d2c573d8f7790c0`: `config.json`, `tokenizer.json`, the text graph `onnx/model.onnx` (SHA-256 `bc47de15f81208a5c99e5ab10f746d5e33b51ea228b7dc0bef9c133a94f1c1c3`) and the vision graph `onnx/vision_encoder.onnx` (SHA-256 `a3fb44f8b5b152cfee6afe16e2cd69e774b7e1d3b822d1db1190ddf7b08b575e`), each with its external weight file: 6 files whose SHA-256 the app checks (`crates/ml/src/clip/hub.rs`). The audio encoder is never downloaded. Downloaded from Hugging Face only when EmbeddingGemma 2 is the search model chosen in Settings, not bundled.
+- Purpose: local image and text embeddings for library search, in place of SigLIP 2.
+- Source: google/embeddinggemma-2 (https://huggingface.co/google/embeddinggemma-2), as exported to ONNX by onnx-community.
+- License: Apache License 2.0, as stated by `google/embeddinggemma-2` and `onnx-community/embeddinggemma-2-ONNX`.
+
+Optional face recognizer
+
+- System Check, Settings and People view download, not bundled: `w600k_r50_fp16.onnx`, 87,202,009 bytes, SHA-256 `321fb75e7027e18a65656759179101265593c1de1486cf4a135629a4a6ac0d5f`, published in `RedLnx-deps/redlnx-runtime-deps` release `v1-models`.
+- Source: InsightFace's ArcFace ResNet-50 trained on WebFace600K, `w600k_r50.onnx` of the `buffalo_l` model pack (SHA-256 `4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43`), https://github.com/deepinsight/insightface/tree/master/model_zoo ; RedLnx converted it to FP16 (`onnxruntime.transformers.float16`, inputs and outputs kept FP32) and made its batch dimension symbolic. Its vectors stay within cosine 0.9996 of the FP32 graph's on real faces.
+- License: InsightFace states that its pretrained models, as the training data behind them, are available for non-commercial research purposes only. RedLnx does not bundle it and records this source without extending its terms; the bundled SFace serves where it is not installed.
+
+Optional face-parts parser
+
+- Explicit Settings download, not bundled: `parsing_resnet18_gpu.onnx`, 53,204,968 bytes, SHA-256 `80498345d01c4ff371aa98f292937736749e7222ce8da05a7b6d8ebcf8f50101`, published in `RedLnx-deps/redlnx-runtime-deps` release `v1-models`. It is the BiSeNet ResNet-18 face parser below with its four whole-map AveragePool nodes written as GlobalAveragePool (identical outputs on CPU); weights unchanged.
+- `parsing_resnet18_gpu-fp16.onnx`, 26,623,731 bytes, SHA-256 `9f7b87b71213841ff68a36b2746aa3420b31825363796226b77e086c78599245`, the one TensorRT for RTX runs: the file above with its constants folded by ONNX Runtime's basic passes and converted to FP16 (`onnxruntime.transformers.float16`, inputs and outputs kept FP32). Same release.
+- Source file: `parsing_resnet18.onnx`, 53,205,364 bytes, SHA-256 `0d9bd318e46987c3bdbfacae9e2c0f461cae1c6ac6ea6d43bbe541a91727e33f`.
+- Upstream code: https://github.com/yakhyo/face-parsing — MIT, copyright (c) 2024 Yakhyokhuja Valikhujaev. License: https://github.com/yakhyo/face-parsing/blob/8a4729d95118d0e97c44185f9bdef3d6bfeaaf99/LICENSE . No upstream code is copied into the adapter.
+- Pinned model mirror: https://huggingface.co/yakhyo/uniface-weights/blob/13f64660d271d74aa7cc2e86c43d39da551848a5/parsing_resnet18.onnx . The UniFace registry identifies the original release `https://github.com/yakhyo/face-parsing/releases/download/weights/resnet18.onnx` with the same hash.
+- Training provenance reported upstream: CelebAMask-HQ. The mirror is marked mixed-per-model; the upstream code's MIT license does not establish separate dataset or checkpoint rights. RedLnx records these sources without extending their permissions.
+
+
+TreeNet / Ansel RAW denoising engines
+
+TreeNet Bayer and X-Trans: RawForge by Ryan Mueller (rymuelle), MIT license;
+the author confirmed that it covers the pretrained weights
+(https://github.com/rymuelle/RawForge/issues/15).
+Source snapshot 79f17700c29765b28a4cf5bd1b6d90bc7e3eb7f2:
+https://github.com/rymuelle/RawForge
+Original weights: ShadowWeightedL1.onnx and xtrans_fixed_exposure_no_conditioning_400.onnx,
+https://github.com/rymuelle/RawForge/releases/tag/onnx_v1.0.0 .
+Modified graphs use fixed batch 8 and equivalent Min/Max terminal clamps; the
+shipped graphs are rewritten by models/rewrite_nr_graphs.py (fixed 256-pixel
+tiles, folded channel scales, fused LayerNorm in FP16, SkipLayerNormalization
+in the CUDA graphs, ReduceMean channel means and a padded final convolution in
+the FP32 graphs).
+Bayer: the original weights, no retraining.
+X-Trans: RedLnx fine-tuned the original weights on unpublished photographs by
+the RedLnx author, with noise from the author's own dark frames, and ships the
+element-wise mean of the weights, 70% fine-tune and 30% original. These weights
+are released under AGPL-3.0, keeping the RawForge MIT notice. Training recipe
+and digests: models/nr-provenance.json.
+Attribution and repository license: models/TreeNet.LICENSE.txt.
+
+Ansel large single: Aurélien Pierre and contributors, GPL-3.0-or-later as
+stated by https://github.com/aurelienpierreeng/ansel-denoise .
+Source snapshot c2b4034f8df17a1af171fa5dee5ef9d17a3afccf, checkpoint
+models/denoise-large-single-v1.anselnn revision 5 (2026-08-02).
+RedLnx exports the model to ONNX and converts its internal graph to FP16,
+retaining FP32 IO. No retraining. License: models/Ansel.LICENSE.txt.
+The matching Ansel/darktable noise profiles and RawSpeed-derived camera levels
+are preserved in crates/render/assets/nr; their source is that same snapshot.
+No training photographs or training tiles are distributed.
+
+These notices reproduce the upstream repository terms and provenance; apart
+from the RawForge confirmation above, they do not assert a separate author
+confirmation of checkpoint-license coverage.
+All shipped model sizes and SHA-256 digests: models/nr-provenance.json.
+The RedLnx source includes the inference adapters and identifies every conversion.
+
+The TreeNet Bayer input in crates/render/src/cfa_denoise (tree.rs, gpu.wgsl)
+ports RawForge's input contract and the Malvar demosaicing kernels of Colour
+Demosaicing onto the decoded frame.
+Colour Demosaicing: https://github.com/colour-science/colour-demosaicing (BSD-3-Clause).
+
+RawForge MIT license:
+
+MIT License
+
+Copyright (c) 2025 rymuelle
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Colour Demosaicing BSD-3-Clause license:
+
+Copyright 2015 Colour Developers
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE

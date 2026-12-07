@@ -1,0 +1,378 @@
+{
+  "genre": "sport",
+  "status": "draft",
+  "labels": [
+    {
+      "key": "archery",
+      "prompts": [
+        "a photo of an archer shooting a bow"
+      ]
+    },
+    {
+      "key": "balance-beam",
+      "prompts": [
+        "a photo of a gymnast on the balance beam"
+      ]
+    },
+    {
+      "key": "baseball",
+      "prompts": [
+        "a photo of a baseball game"
+      ]
+    },
+    {
+      "key": "basketball",
+      "prompts": [
+        "a photo of a basketball game"
+      ]
+    },
+    {
+      "key": "baton-twirling",
+      "prompts": [
+        "a photo of a baton twirling performance"
+      ]
+    },
+    {
+      "key": "bmx",
+      "prompts": [
+        "a photo of a bmx rider jumping"
+      ]
+    },
+    {
+      "key": "bowling",
+      "prompts": [
+        "a photo of ten-pin bowling"
+      ]
+    },
+    {
+      "key": "boxing",
+      "prompts": [
+        "a photo of a boxing match"
+      ]
+    },
+    {
+      "key": "bungee-jumping",
+      "prompts": [
+        "a photo of a bungee jump"
+      ]
+    },
+    {
+      "key": "cheerleading",
+      "prompts": [
+        "a photo of cheerleaders performing"
+      ]
+    },
+    {
+      "key": "cricket",
+      "prompts": [
+        "a photo of a cricket match"
+      ]
+    },
+    {
+      "key": "fencing",
+      "prompts": [
+        "a photo of a fencing bout"
+      ]
+    },
+    {
+      "key": "figure-skating-men",
+      "prompts": [
+        "a photo of a men's figure skating performance"
+      ]
+    },
+    {
+      "key": "football",
+      "prompts": [
+        "a photo of an american football game"
+      ]
+    },
+    {
+      "key": "giant-slalom",
+      "prompts": [
+        "a photo of a giant slalom ski race"
+      ]
+    },
+    {
+      "key": "golf",
+      "prompts": [
+        "a photo of a golfer swinging on the course"
+      ]
+    },
+    {
+      "key": "hammer-throw",
+      "prompts": [
+        "a photo of a hammer throw"
+      ]
+    },
+    {
+      "key": "hockey",
+      "prompts": [
+        "a photo of an ice hockey game"
+      ]
+    },
+    {
+      "key": "horse-jumping",
+      "prompts": [
+        "a photo of a horse jumping over an obstacle"
+      ]
+    },
+    {
+      "key": "horse-racing",
+      "prompts": [
+        "a photo of a horse race"
+      ]
+    },
+    {
+      "key": "hurdles",
+      "prompts": [
+        "a photo of a hurdles race on the track"
+      ]
+    },
+    {
+      "key": "ice-yachting",
+      "prompts": [
+        "a photo of an ice yacht sailing on frozen water"
+      ]
+    },
+    {
+      "key": "javelin",
+      "prompts": [
+        "a photo of a javelin throw"
+      ]
+    },
+    {
+      "key": "judo",
+      "prompts": [
+        "a photo of a judo match"
+      ]
+    },
+    {
+      "key": "luge",
+      "prompts": [
+        "a photo of a luge run"
+      ]
+    },
+    {
+      "key": "motorcycle-racing",
+      "prompts": [
+        "a photo of a motorcycle race"
+      ]
+    },
+    {
+      "key": "olympic-wrestling",
+      "prompts": [
+        "a photo of an olympic wrestling match"
+      ]
+    },
+    {
+      "key": "parallel-bar",
+      "prompts": [
+        "a photo of a gymnast on the parallel bars"
+      ]
+    },
+    {
+      "key": "pole-dancing",
+      "prompts": [
+        "a photo of a pole dancing performance"
+      ]
+    },
+    {
+      "key": "pole-vault",
+      "prompts": [
+        "a photo of a pole vault jump"
+      ]
+    },
+    {
+      "key": "polo",
+      "prompts": [
+        "a photo of a polo match on horseback"
+      ]
+    },
+    {
+      "key": "pommel-horse",
+      "prompts": [
+        "a photo of a gymnast on the pommel horse"
+      ]
+    },
+    {
+      "key": "rings",
+      "prompts": [
+        "a photo of a gymnast on the still rings"
+      ]
+    },
+    {
+      "key": "rock-climbing",
+      "prompts": [
+        "a photo of a rock climber on a cliff"
+      ]
+    },
+    {
+      "key": "rowing",
+      "prompts": [
+        "a photo of a rowing crew race"
+      ]
+    },
+    {
+      "key": "sailboat-racing",
+      "prompts": [
+        "a photo of a sailboat race"
+      ]
+    },
+    {
+      "key": "shot-put",
+      "prompts": [
+        "a photo of a shot put throw"
+      ]
+    },
+    {
+      "key": "ski-jumping",
+      "prompts": [
+        "a photo of a ski jumper in the air"
+      ]
+    },
+    {
+      "key": "snow-boarding",
+      "prompts": [
+        "a photo of a snowboarder riding down a slope"
+      ]
+    },
+    {
+      "key": "soccer",
+      "prompts": [
+        "a photo of a soccer match"
+      ]
+    },
+    {
+      "key": "speed-skating",
+      "prompts": [
+        "a photo of speed skating on ice"
+      ]
+    },
+    {
+      "key": "surfing",
+      "prompts": [
+        "a photo of a surfer riding a wave"
+      ]
+    },
+    {
+      "key": "swimming",
+      "prompts": [
+        "a photo of a swimming race in a pool"
+      ]
+    },
+    {
+      "key": "table-tennis",
+      "prompts": [
+        "a photo of a table tennis match"
+      ]
+    },
+    {
+      "key": "tennis",
+      "prompts": [
+        "a photo of a tennis match"
+      ]
+    },
+    {
+      "key": "track-bicycle",
+      "prompts": [
+        "a photo of track cycling in a velodrome"
+      ]
+    },
+    {
+      "key": "trapeze",
+      "prompts": [
+        "a photo of a trapeze act"
+      ]
+    },
+    {
+      "key": "uneven-bars",
+      "prompts": [
+        "a photo of a gymnast on the uneven bars"
+      ]
+    },
+    {
+      "key": "volleyball",
+      "prompts": [
+        "a photo of a volleyball match"
+      ]
+    },
+    {
+      "key": "water-polo",
+      "prompts": [
+        "a photo of a water polo match"
+      ]
+    },
+    {
+      "key": "weightlifting",
+      "prompts": [
+        "a photo of a weightlifter lifting a barbell"
+      ]
+    },
+    {
+      "key": "wheelchair-basketball",
+      "prompts": [
+        "a photo of a wheelchair basketball game"
+      ]
+    },
+    {
+      "key": "warm-up",
+      "prompts": [
+        "a photo of athletes warming up before the game"
+      ]
+    },
+    {
+      "key": "team-action",
+      "prompts": [
+        "a photo of players in action during a team game"
+      ]
+    },
+    {
+      "key": "decisive-moment",
+      "prompts": [
+        "a photo of the decisive moment of a match"
+      ]
+    },
+    {
+      "key": "celebration",
+      "prompts": [
+        "a photo of athletes celebrating a victory"
+      ]
+    },
+    {
+      "key": "coach-bench",
+      "prompts": [
+        "a photo of the coach and the bench during a game"
+      ]
+    },
+    {
+      "key": "referee",
+      "prompts": [
+        "a photo of the referee on the field"
+      ]
+    },
+    {
+      "key": "spectators",
+      "prompts": [
+        "a photo of the spectators in the stands"
+      ]
+    },
+    {
+      "key": "podium-medal",
+      "prompts": [
+        "a photo of the medal ceremony on the podium"
+      ]
+    },
+    {
+      "key": "athlete-portrait",
+      "prompts": [
+        "a portrait of an athlete before the competition"
+      ]
+    },
+    {
+      "key": "venue-wide",
+      "prompts": [
+        "a wide photo of a sports stadium"
+      ]
+    }
+  ]
+}

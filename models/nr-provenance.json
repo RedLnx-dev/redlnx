@@ -1,0 +1,95 @@
+{
+  "models": [
+    {
+      "file": "treenet-bayer.onnx",
+      "bytes": 9973707,
+      "sha256": "2333d4231776fa210ab2eb860d99623e7d7b3f3e0db872ce69bd1d8c65f2341a"
+    },
+    {
+      "file": "treenet-bayer-coreml.onnx",
+      "bytes": 9996535,
+      "sha256": "fe429d2b26a8ba959988378941c634c7241b95a4853f362f6ee356cafc018cfd"
+    },
+    {
+      "file": "treenet-bayer-cuda.onnx",
+      "bytes": 9993112,
+      "sha256": "c3c0bd26733c07cf60b606ca59abecee409fad6be60867756a66d177ca72cdd7"
+    },
+    {
+      "file": "treenet-bayer-fp32.onnx",
+      "bytes": 19871466,
+      "sha256": "65b5152e7485b16c434e8069bc85b872dffbb766b481665f13cbc9240659e461"
+    },
+    {
+      "file": "treenet-xtrans.onnx",
+      "bytes": 9934456,
+      "sha256": "3d4400d694edcf92079521860f5c1ed4d9e3cbc7c99423b810e1f30d661f6e33"
+    },
+    {
+      "file": "treenet-xtrans-coreml.onnx",
+      "bytes": 9946298,
+      "sha256": "2f0b9f2432425182448fc9fca99f2a6a26a85e6453634418a68b2ad9f25a350a"
+    },
+    {
+      "file": "treenet-xtrans-cuda.onnx",
+      "bytes": 9947268,
+      "sha256": "4b9645bae68c9d3772303c83ea4acefa93821c03865bb0c1255616740e55f7d6"
+    },
+    {
+      "file": "treenet-xtrans-fp32.onnx",
+      "bytes": 19815760,
+      "sha256": "daacddb35e2aa8ff13491cd538509dcbd4b80dbfb6852da3d0b599dfb6313363"
+    },
+    {
+      "file": "ansel-large-fp16.onnx",
+      "bytes": 15212213,
+      "sha256": "8df6e9d973bd309fe06fb35b2cb4b3b107f8c33cffa5838cf14b08ec704f7b4c"
+    }
+  ],
+  "ncnn": {
+    "source_commit": "1dd0355612763ea467631ef14489a727c06c9141",
+    "source_archive": "crates/ncnn-sys/native/ncnn-1dd03556.tar.gz",
+    "source_sha256": "0fcf59732beb06cbfcc91aef9924c6363935529ced28365977316b716cbd94d6",
+    "pnnx_version": "20260526",
+    "models": [
+      {"file": "ncnn/ansel.param", "bytes": 5270, "sha256": "d9f5e9270b89ac66ecadf1bed7b3101b1980cb356094bc80218cab591b8468e4"},
+      {"file": "ncnn/ansel.bin", "bytes": 15182576, "sha256": "29222c3e5231931e732a0d54461c631e0b1470f0bdf9a35c0cd3b392875f8161"},
+      {"file": "ncnn/treenet-bayer.param", "bytes": 44934, "sha256": "82ca8bcdcf9f896484b94e02695630b69fefa5b360727188b54a3287f1a16ee3"},
+      {"file": "ncnn/treenet-bayer.bin", "bytes": 9919864, "sha256": "42f605e2b2e1f91be425cd4f4ab98de425208479397cde1440e64304739b5e57"},
+      {"file": "ncnn/treenet-xtrans.param", "bytes": 45074, "sha256": "3c4e0796b41461cc4f99255edfaadbb73ea38624b4132885c468ab3a35e32b97"},
+      {"file": "ncnn/treenet-xtrans.bin", "bytes": 9919876, "sha256": "4060745fb94e19c6c89e7195369919ad1cef6cad50880121e0b68928b3d045d4"}
+    ]
+  },
+  "rawforge": {
+    "source": "https://github.com/rymuelle/RawForge/tree/79f17700c29765b28a4cf5bd1b6d90bc7e3eb7f2",
+    "release": "https://github.com/rymuelle/RawForge/releases/tag/onnx_v1.0.0",
+    "license": "MIT, the repository license; the author confirmed it covers the pretrained weights: https://github.com/rymuelle/RawForge/issues/15",
+    "original_files": [
+      "ShadowWeightedL1.onnx",
+      "xtrans_fixed_exposure_no_conditioning_400.onnx"
+    ],
+    "changes": "Fixed batch 8, replace terminal Clip with equivalent Min/Max (the base graphs, also the ncnn source); then models/rewrite_nr_graphs.py: fixed 256-pixel tiles, folded channel scales, LayerNormalization in the FP16 graphs, SkipLayerNormalization in their CUDA variants, each LayerNormalization as arithmetic over the channel axis in their CoreML variants, FP32 lifts with ReduceMean channel means, a padded final convolution and a Clip clamp. Bayer: no retraining. X-Trans: the fine-tuned weights below in the same graphs."
+  },
+  "treenet_xtrans_finetune": {
+    "files": [
+      "treenet-xtrans.onnx",
+      "treenet-xtrans-coreml.onnx",
+      "treenet-xtrans-cuda.onnx",
+      "treenet-xtrans-fp32.onnx",
+      "ncnn/treenet-xtrans.bin"
+    ],
+    "base": "xtrans_fixed_exposure_no_conditioning_400.onnx",
+    "data": "Unpublished photographs by the RedLnx author, with noise from the author's own dark frames, prepared as the product's X-Trans model input (xtrans-input-gain-balanced-v3). No photograph or training tile is distributed.",
+    "training": "RedLnx fine-tune from the RawForge weights: 20,000 steps, AdamW lr 1e-4 cosine to 0, weight decay 0.01, batch 16 of 256-pixel tiles, EMA 0.999; L1 on sqrt(x + 1e-6) of output and truth, plus 0.5 L1 over a 3-level Laplacian pyramid (fine level weighted 2) and 0.5 L1 over the chroma (R - G, B - G) blurred with a 4 px gaussian.",
+    "weights": "Element-wise mean: 70% the fine-tune's EMA, 30% the RawForge original.",
+    "export": "The original graph with these initializer values: the base recipe in README.md, then rewrite_nr_graphs.py and convert_ncnn.py. ncnn/treenet-xtrans.param is unchanged.",
+    "license": "AGPL-3.0, the RedLnx license, keeping the RawForge MIT notice (TreeNet.LICENSE.txt)."
+  },
+  "ansel": {
+    "source": "https://github.com/aurelienpierreeng/ansel-denoise/tree/c2b4034f8df17a1af171fa5dee5ef9d17a3afccf",
+    "original_file": "models/denoise-large-single-v1.anselnn",
+    "revision": 5,
+    "sha256": "bc5ef61637a3d63902bee2d367995e8b1d1219d1062268458ea71d550a43ae35",
+    "changes": "Export large single inference to ONNX; FP16 graph with FP32 external IO. No retraining."
+  }
+}

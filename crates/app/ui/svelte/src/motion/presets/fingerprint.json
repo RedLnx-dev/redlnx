@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "effectId": "fingerprint",
+  "settings": {
+    "density": 40,
+    "size": 1.6,
+    "speed": 30,
+    "chaos": 15,
+    "glow": 30,
+    "opacity": 100,
+    "scale": 100,
+    "angle": 0,
+    "color": "#ed4355",
+    "blend": "normal",
+    "seed": 42,
+    "values": [
+      0.553,
+      0.64,
+      0.41,
+      0.65,
+      0.685,
+      0.64,
+      0.54,
+      0.485,
+      0.723
+    ],
+    "labels": [
+      "EXPO",
+      "CONT",
+      "HIGH",
+      "SHAD",
+      "CLAR",
+      "TEXT",
+      "VIBR",
+      "SATU",
+      "SHAR"
+    ]
+  }
+}

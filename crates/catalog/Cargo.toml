@@ -1,0 +1,53 @@
+[package]
+name = "redlnx-catalog"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+redlnx-common = { path = "../common" }
+redlnx-interop = { path = "../interop" }
+redlnx-xmp = { path = "../xmp" }
+# Runs the PostgreSQL 16 tree the app ships (staged by crates/app/build.rs);
+# nothing is downloaded at runtime, so no release source is enabled.
+postgresql_embedded = { version = "0.22", default-features = false, features = ["tokio"] }
+# `macros` gives the `migrate!()` embedder and the `FromRow` derive. It pulls no
+# compile-time database: the `query!` family is unused, only runtime `query_as`.
+# `migrate!()` embeds the .sql files from `migrations/` at build time.
+sqlx = { version = "0.9", default-features = false, features = [
+    "runtime-tokio",
+    "postgres",
+    "migrate",
+    "macros",
+    "uuid",
+    "chrono",
+    "json",
+] }
+uuid = { workspace = true, features = ["v7"] }
+rayon.workspace = true
+walkdir.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+blake3 = "1"
+sha2 = "0.11"
+hex = "0.4"
+sysinfo = "0.40"
+tempfile = "3"
+
+# PostgreSQL reads paths in the ANSI code page on Windows (lifecycle.rs).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Storage_FileSystem"] }
+
+[dev-dependencies]
+tempfile = "3"
+# batch_journal test: the engine's commit/rollback/resume driven against the
+# real PG journal. Dev-only edge, no cycle.
+redlnx-engine = { path = "../engine" }
+redlnx-xmp = { path = "../xmp" }
+rusqlite = { version = "0.43", features = ["bundled"] }
+redlnx-core = { path = "../core" }
+image = "0.25"

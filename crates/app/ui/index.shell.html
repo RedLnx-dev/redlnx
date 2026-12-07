@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- External file: CSP script-src 'self' forbids inline. It must run before
+       the stylesheet so the tokens apply without a flash. -->
+  <script src="./a11y-boot.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <title>RedLnx</title>
+  <!-- build.rs strips this line in a public build (data-internal-nav); the
+       AppShell footer reads its presence to gate the dev-only status chips. -->
+  <meta name="redlnx-build-internal" content="1" data-internal-nav />
+  <!-- Loaded from <head> as a deferred module so it mounts before the in-body
+       partial scripts and app.js look up footer ids by getElementById. -->
+  <link rel="stylesheet" href="./svelte/dist/shared.css" />
+  <link rel="stylesheet" href="./svelte/dist/app-shell-entry.css" />
+  <script type="module" src="./svelte/dist/app-shell-entry.js"></script>
+</head>
+<body>
+  <div class="app">
+    <div id="app-shell-topbar-root"></div>
+
+    <main class="main-content">
+      <div data-partial="section-home"></div>
+
+      <div data-partial="section-train"></div>
+
+      <div data-partial="section-packs"></div>
+
+      <div data-partial="section-post"></div>
+
+      <div data-partial="section-catalog"></div>
+
+      <div data-partial="section-manual-edit-svelte"></div>
+
+      <div data-partial="section-liberation"></div>
+
+      <div data-partial="section-settings"></div>
+    </main>
+
+    <div id="app-shell-footer-root"></div>
+  </div>
+
+  <div id="toast-container"></div>
+  <div id="shortcut-layer-root"></div>
+
+  <div data-partial="onboarding-svelte"></div>
+
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+{
+  "genre": "wedding",
+  "status": "curated",
+  "labels": [
+    {
+      "key": "getting-ready",
+      "prompts": ["a photo of the bride getting ready before the wedding"]
+    },
+    {
+      "key": "dress-details",
+      "prompts": ["a photo of the wedding dress, shoes and jewellery"]
+    },
+    {
+      "key": "ceremony",
+      "prompts": ["a photo of a wedding ceremony in a church"]
+    },
+    {
+      "key": "civil-ceremony",
+      "prompts": ["a photo of a civil wedding ceremony in a hall"]
+    },
+    {
+      "key": "rings",
+      "prompts": ["a close-up photo of the wedding rings being exchanged"]
+    },
+    {
+      "key": "vows-kiss",
+      "prompts": ["a photo of the bride and groom kissing at the altar"]
+    },
+    {
+      "key": "confetti-exit",
+      "prompts": ["a photo of guests throwing rice and confetti at the newlyweds"]
+    },
+    {
+      "key": "couple-portrait",
+      "prompts": ["a portrait of the bride and groom alone"]
+    },
+    {
+      "key": "group-portrait",
+      "prompts": ["a group photo of the wedding guests"]
+    },
+    {
+      "key": "candid-guests",
+      "prompts": ["a candid photo of wedding guests talking and laughing"]
+    },
+    {
+      "key": "reception-table",
+      "prompts": ["a photo of the wedding reception dinner tables"]
+    },
+    {
+      "key": "speech-toast",
+      "prompts": ["a photo of someone giving a speech and toasting at a wedding"]
+    },
+    {
+      "key": "cake",
+      "prompts": ["a photo of the wedding cake being cut"]
+    },
+    {
+      "key": "first-dance",
+      "prompts": ["a photo of the first dance of the newlyweds"]
+    },
+    {
+      "key": "party-dancefloor",
+      "prompts": ["a photo of guests dancing at a wedding party"]
+    },
+    {
+      "key": "venue-detail",
+      "prompts": ["a photo of the wedding venue decorations and flowers"]
+    }
+  ]
+}

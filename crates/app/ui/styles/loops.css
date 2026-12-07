@@ -1,0 +1,399 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+/* Looping motion as animated WebP images, made by tools/motion_loops/generate.py from the
+   drawings it holds. An animated image repaints only on its own frames, about 8 a second (the
+   spinner 12); a CSS or WebGL loop makes the page produce a frame at every display refresh, which
+   takes GPU time from the models. url() resolves from this stylesheet, so the images are named
+   here and the components draw the boxes.
+
+   The images carry their colours, drawn with the carbon tokens at three times their CSS size:
+   one file for the dark scheme, one for the light, and one per state where the state changes the
+   colour (pointed at, selected, Pro). Each loop starts on the frame nearest its rest pose (<name>-still.webp), which
+   is what motion off, reduced motion and heavy GPU work (data-gpu-busy, set by the app shell)
+   show. The status LED, the spinner and the denoise art keep moving through GPU work: they are
+   what says the work is running. */
+
+/* Status LED: one still per tone, animated while working. */
+
+.status-indicator::before {
+  background-image: url("../assets/motion/status-led-success-dark-still.webp");
+}
+
+:root[data-scheme='light'] .status-indicator::before {
+  background-image: url("../assets/motion/status-led-success-light-still.webp");
+}
+
+.status-indicator.status-warning::before {
+  background-image: url("../assets/motion/status-led-warning-dark-still.webp");
+}
+
+:root[data-scheme='light'] .status-indicator.status-warning::before {
+  background-image: url("../assets/motion/status-led-warning-light-still.webp");
+}
+
+.status-indicator.status-error::before {
+  background-image: url("../assets/motion/status-led-error-dark-still.webp");
+}
+
+:root[data-scheme='light'] .status-indicator.status-error::before {
+  background-image: url("../assets/motion/status-led-error-light-still.webp");
+}
+
+.status-indicator.status-working::before,
+.system-chip .led:not(.still)::before {
+  background-image: url("../assets/motion/status-led-working-dark.webp");
+}
+
+:root[data-scheme='light'] .status-indicator.status-working::before,
+:root[data-scheme='light'] .system-chip .led:not(.still)::before {
+  background-image: url("../assets/motion/status-led-working-light.webp");
+}
+
+:root[data-motion='off'] .status-indicator.status-working::before,
+:root[data-motion='off'] .system-chip .led:not(.still)::before {
+  background-image: url("../assets/motion/status-led-working-dark-still.webp");
+}
+
+:root[data-scheme='light'][data-motion='off'] .status-indicator.status-working::before,
+:root[data-scheme='light'][data-motion='off'] .system-chip .led:not(.still)::before {
+  background-image: url("../assets/motion/status-led-working-light-still.webp");
+}
+
+/* Decorative and progress loops. */
+
+.coffee-steam {
+  background-image: url("../assets/motion/coffee-dark.webp");
+}
+
+:root[data-scheme='light'] .coffee-steam {
+  background-image: url("../assets/motion/coffee-light.webp");
+}
+
+.person-wave::before {
+  background-image: url("../assets/motion/people-wave-rest-dark.webp");
+}
+
+:root[data-scheme='light'] .person-wave::before {
+  background-image: url("../assets/motion/people-wave-rest-light.webp");
+}
+
+.kit-btn.ghost:not(:disabled, .selected):hover .person-wave::before {
+  background-image: url("../assets/motion/people-wave-hover-dark.webp");
+}
+
+:root[data-scheme='light'] .kit-btn.ghost:not(:disabled, .selected):hover .person-wave::before {
+  background-image: url("../assets/motion/people-wave-hover-light.webp");
+}
+
+.kit-btn.selected .person-wave::before {
+  background-image: url("../assets/motion/people-wave-selected-dark.webp");
+}
+
+:root[data-scheme='light'] .kit-btn.selected .person-wave::before {
+  background-image: url("../assets/motion/people-wave-selected-light.webp");
+}
+
+.pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-rest-dark.webp");
+}
+
+:root[data-scheme='light'] .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-rest-light.webp");
+}
+
+.kit-btn.ghost:not(:disabled, .selected):hover .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-hover-dark.webp");
+}
+
+:root[data-scheme='light'] .kit-btn.ghost:not(:disabled, .selected):hover .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-hover-light.webp");
+}
+
+.kit-btn.selected .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-selected-dark.webp");
+}
+
+:root[data-scheme='light'] .kit-btn.selected .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-selected-light.webp");
+}
+
+.stages li.current .stage-dot {
+  background-image: url("../assets/motion/stage-pulse-dark.webp");
+}
+
+:root[data-scheme='light'] .stages li.current .stage-dot {
+  background-image: url("../assets/motion/stage-pulse-light.webp");
+}
+
+.mask-status.in-flight {
+  background-image: url("../assets/motion/mask-status-pulse-dark.webp");
+}
+
+:root[data-scheme='light'] .mask-status.in-flight {
+  background-image: url("../assets/motion/mask-status-pulse-light.webp");
+}
+
+.wb-cal.busy {
+  background-image: url("../assets/motion/wb-busy-dark.webp");
+}
+
+:root[data-scheme='light'] .wb-cal.busy {
+  background-image: url("../assets/motion/wb-busy-light.webp");
+}
+
+.wb-cal.busy.pro {
+  background-image: url("../assets/motion/wb-busy-pro-dark.webp");
+}
+
+:root[data-scheme='light'] .wb-cal.busy.pro {
+  background-image: url("../assets/motion/wb-busy-pro-light.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .coffee-steam {
+  background-image: url("../assets/motion/coffee-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .coffee-steam {
+  background-image: url("../assets/motion/coffee-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .person-wave::before {
+  background-image: url("../assets/motion/people-wave-rest-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .person-wave::before {
+  background-image: url("../assets/motion/people-wave-rest-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .kit-btn.ghost:not(:disabled, .selected):hover .person-wave::before {
+  background-image: url("../assets/motion/people-wave-hover-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .kit-btn.ghost:not(:disabled, .selected):hover .person-wave::before {
+  background-image: url("../assets/motion/people-wave-hover-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .kit-btn.selected .person-wave::before {
+  background-image: url("../assets/motion/people-wave-selected-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .kit-btn.selected .person-wave::before {
+  background-image: url("../assets/motion/people-wave-selected-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-rest-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-rest-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .kit-btn.ghost:not(:disabled, .selected):hover .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-hover-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .kit-btn.ghost:not(:disabled, .selected):hover .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-hover-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .kit-btn.selected .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-selected-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .kit-btn.selected .pin-hop::before {
+  background-image: url("../assets/motion/pin-hop-selected-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .stages li.current .stage-dot {
+  background-image: url("../assets/motion/stage-pulse-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .stages li.current .stage-dot {
+  background-image: url("../assets/motion/stage-pulse-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .mask-status.in-flight {
+  background-image: url("../assets/motion/mask-status-pulse-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .mask-status.in-flight {
+  background-image: url("../assets/motion/mask-status-pulse-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .wb-cal.busy {
+  background-image: url("../assets/motion/wb-busy-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .wb-cal.busy {
+  background-image: url("../assets/motion/wb-busy-light-still.webp");
+}
+
+:root:is([data-motion='off'], [data-gpu-busy]) .wb-cal.busy.pro {
+  background-image: url("../assets/motion/wb-busy-pro-dark-still.webp");
+}
+
+:root[data-scheme='light']:is([data-motion='off'], [data-gpu-busy]) .wb-cal.busy.pro {
+  background-image: url("../assets/motion/wb-busy-pro-light-still.webp");
+}
+
+/* Spinner recordings and the denoise art, in their own colours. */
+
+.spinner-recording.spinarc {
+  background-image: url("../assets/motion/spinner-spinarc.webp");
+}
+
+.spinner-recording.spindots {
+  background-image: url("../assets/motion/spinner-spindots.webp");
+}
+
+.denoise-scene .art {
+  background-image: url("../assets/motion/denoise-art.webp");
+}
+
+:root[data-motion='off'] .spinner-recording.spinarc {
+  background-image: url("../assets/motion/spinner-spinarc-still.webp");
+}
+
+:root[data-motion='off'] .spinner-recording.spindots {
+  background-image: url("../assets/motion/spinner-spindots-still.webp");
+}
+
+:root[data-motion='off'] .denoise-scene .art {
+  background-image: url("../assets/motion/denoise-art-still.webp");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-indicator.status-working::before,
+  .system-chip .led:not(.still)::before {
+    background-image: url("../assets/motion/status-led-working-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .status-indicator.status-working::before,
+  :root[data-scheme='light'] .system-chip .led:not(.still)::before {
+    background-image: url("../assets/motion/status-led-working-light-still.webp");
+  }
+
+  .coffee-steam {
+    background-image: url("../assets/motion/coffee-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .coffee-steam {
+    background-image: url("../assets/motion/coffee-light-still.webp");
+  }
+
+  .person-wave::before {
+    background-image: url("../assets/motion/people-wave-rest-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .person-wave::before {
+    background-image: url("../assets/motion/people-wave-rest-light-still.webp");
+  }
+
+  .kit-btn.ghost:not(:disabled, .selected):hover .person-wave::before {
+    background-image: url("../assets/motion/people-wave-hover-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .kit-btn.ghost:not(:disabled, .selected):hover .person-wave::before {
+    background-image: url("../assets/motion/people-wave-hover-light-still.webp");
+  }
+
+  .kit-btn.selected .person-wave::before {
+    background-image: url("../assets/motion/people-wave-selected-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .kit-btn.selected .person-wave::before {
+    background-image: url("../assets/motion/people-wave-selected-light-still.webp");
+  }
+
+  .pin-hop::before {
+    background-image: url("../assets/motion/pin-hop-rest-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .pin-hop::before {
+    background-image: url("../assets/motion/pin-hop-rest-light-still.webp");
+  }
+
+  .kit-btn.ghost:not(:disabled, .selected):hover .pin-hop::before {
+    background-image: url("../assets/motion/pin-hop-hover-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .kit-btn.ghost:not(:disabled, .selected):hover .pin-hop::before {
+    background-image: url("../assets/motion/pin-hop-hover-light-still.webp");
+  }
+
+  .kit-btn.selected .pin-hop::before {
+    background-image: url("../assets/motion/pin-hop-selected-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .kit-btn.selected .pin-hop::before {
+    background-image: url("../assets/motion/pin-hop-selected-light-still.webp");
+  }
+
+  .stages li.current .stage-dot {
+    background-image: url("../assets/motion/stage-pulse-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .stages li.current .stage-dot {
+    background-image: url("../assets/motion/stage-pulse-light-still.webp");
+  }
+
+  .mask-status.in-flight {
+    background-image: url("../assets/motion/mask-status-pulse-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .mask-status.in-flight {
+    background-image: url("../assets/motion/mask-status-pulse-light-still.webp");
+  }
+
+  .wb-cal.busy {
+    background-image: url("../assets/motion/wb-busy-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .wb-cal.busy {
+    background-image: url("../assets/motion/wb-busy-light-still.webp");
+  }
+
+  .wb-cal.busy.pro {
+    background-image: url("../assets/motion/wb-busy-pro-dark-still.webp");
+  }
+
+  :root[data-scheme='light'] .wb-cal.busy.pro {
+    background-image: url("../assets/motion/wb-busy-pro-light-still.webp");
+  }
+
+  .spinner-recording.spinarc {
+    background-image: url("../assets/motion/spinner-spinarc-still.webp");
+  }
+
+  .spinner-recording.spindots {
+    background-image: url("../assets/motion/spinner-spindots-still.webp");
+  }
+
+  .denoise-scene .art {
+    background-image: url("../assets/motion/denoise-art-still.webp");
+  }
+}

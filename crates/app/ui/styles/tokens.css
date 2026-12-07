@@ -1,0 +1,921 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+/* ── Theme contract ─────────────────────────────────────────────────────────
+   A theme (a :root[data-theme] block, or the user's own theme) is defined by
+   these public inputs; every other token is derived from them or is theme-
+   independent data (WB/HSL ramps, viewer backgrounds, slider swatches, z, motion,
+   spacing and type scales).
+     scheme     color-scheme: light | dark
+     surfaces   --bg, --bg-elevated, --border
+     text       --text, --text-muted
+     accent     --primary
+     states     --success, --warning, --error
+     type       --font-ui, --font-mono
+     shape      --radius (the small/large steps scale from it; pill stays round)
+   A theme may also fix a derived token by hand (carbon fixes all of them); a
+   built-in theme that leaves one out still inherits carbon's value. Text over
+   a photo uses --media-text on --shadow-ink, light on dark in every scheme. */
+
+/* Typed as lengths: the slider reads the first two in pixels to place a grab,
+   and the gap it draws around the thumb (--me-thumb-void) can transition. */
+@property --slider-thumb-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --slider-thumb-void-inline {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --me-thumb-void {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root,
+:root[data-theme="carbon"],
+[data-theme-preview="carbon-dark"],
+[data-theme-preview="carbon-light"] {
+  color-scheme: dark;
+  --bg: #0d0d0f;
+  --bg-elevated: #161619;
+  --bg-input: #08080a;
+  --bg-subtle: #121215;
+  
+  --border: #26262a;
+  --border-light: #4d4d4d;
+  --border-strong: #000000;
+  
+  --text: #d1d1d6;
+  --text-muted: #808085;
+  --text-bright: #eae6e6;
+  
+  --primary: #e63946;
+  --primary-hover: #ff4d5a;
+  --primary-contrast: #fcfcfc;
+  --primary-bg: rgba(230, 57, 70, 0.1);
+  --primary-border: rgba(230, 57, 70, 0.4);
+  --primary-glow: color-mix(in srgb, var(--primary) 28%, transparent);
+  /* The theme's accent as the root resolves it, for an element inside a
+     subtree that re-tones --primary. */
+  --brand: var(--primary);
+  --brand-bg: var(--primary-bg);
+
+  --success: #5bb8c9;
+  --success-bg: color-mix(in srgb, var(--success) 10%, transparent);
+  --success-border: color-mix(in srgb, var(--success) 45%, transparent);
+  --success-contrast: #06120a;
+  /* Orange, not red: the accent of this theme is red, and a failure must not
+     read as the brand. */
+  --error: #f0843c;
+  --error-bg: color-mix(in srgb, var(--error) 12%, transparent);
+  --error-border: color-mix(in srgb, var(--error) 48%, transparent);
+  --warning: #cdb57a;
+  --warning-bg: color-mix(in srgb, var(--warning) 14%, transparent);
+  --warning-border: color-mix(in srgb, var(--warning) 50%, transparent);
+  --warning-border-style: dashed;
+  --warning-contrast: #08080a;
+  --danger: #df6f2c;
+  --danger-bg: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-border: color-mix(in srgb, var(--danger) 50%, transparent);
+  --danger-contrast: #08080a;
+  --surface-hover: #1a1a1f;
+  --surface-glint: rgba(255, 255, 255, 0.03);
+  --surface-glint-strong: rgba(255, 255, 255, 0.08);
+  --surface-inset: rgba(0, 0, 0, 0.24);
+  --btn-fill: color-mix(in srgb, var(--bg) 55%, transparent);
+  --btn-fill-hover: color-mix(in srgb, var(--bg) 53%, transparent);
+  --panel-scrim: rgba(0, 0, 0, 0.62);
+  --media-bg: #050608;
+  --media-bg-muted: #222222;
+  --media-text: #ffffff;
+  --media-text-muted: color-mix(in srgb, var(--media-text) 62%, transparent);
+  --shadow-ink: #000000;
+  --accent-blue: #4ea8de;
+  --accent-blue-bg: color-mix(in srgb, var(--accent-blue) 14%, transparent);
+  --accent-purple: #b66cff;
+  --accent-orange: #f5a524;
+  --accent-yellow: var(--warning);
+  --accent-teal: #54c6a8;
+  --accent-neutral: #d8d8d8;
+  --muted-border: rgba(160, 160, 170, 0.35);
+  --progress-track-bg: rgba(0, 0, 0, 0.22);
+  --overlay-track-bg: rgba(0, 0, 0, 0.32);
+  --overlay-track-border: rgba(0, 0, 0, 0.55);
+  --overlay-chip-bg: rgba(0, 0, 0, 0.6);
+  --overlay-chip-bg-soft: rgba(0, 0, 0, 0.5);
+  --overlay-chip-border: rgba(255, 255, 255, 0.1);
+  --overlay-chip-text: rgba(255, 255, 255, 0.92);
+  --overlay-chip-text-muted: rgba(255, 255, 255, 0.85);
+  --overlay-fade: linear-gradient(transparent, rgba(0, 0, 0, 0.9));
+  --cover-backdrop-blur: 0.45rem;
+  --cover-backdrop-opacity: 0.45;
+  --cover-backdrop-scale: 1.04;
+  --cover-portrait-mask: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  --modal-scrim: rgba(0, 0, 0, 0.78);
+  --brut-shadow: 6px 6px 0px 0px #000;
+  --brut-shadow-hover: 8px 8px 0px 0px #000;
+  --modal-shadow: 10px 10px 0px 0px #000;
+  --tooltip-shadow: 4px 4px 0px rgba(0, 0, 0, 0.5);
+
+  --wb-temp-track: linear-gradient(to right, #1f5fa3 0%, #4cbed8 25%, #8a8a8a 50%, #f1d633 75%, #f08c2a 100%);
+  --wb-tint-track: linear-gradient(to right, #2e9e54 0%, #5fd07f 25%, #8a8a8a 50%, #d56fd0 75%, #b03fb0 100%);
+  --saturation-track: linear-gradient(
+    to right,
+    oklch(0.65 0 0) 0%,
+    oklch(0.65 0.09 30) 20%,
+    oklch(0.65 0.14 90) 40%,
+    oklch(0.65 0.17 150) 60%,
+    oklch(0.65 0.19 240) 80%,
+    oklch(0.65 0.2 330) 100%
+  );
+  --chroma-contrast-track: linear-gradient(
+    to right,
+    oklch(0.65 0.02 30) 0%,
+    oklch(0.63 0.04 150) 15%,
+    oklch(0.67 0.06 270) 30%,
+    oklch(0.59 0.09 30) 45%,
+    oklch(0.73 0.12 150) 60%,
+    oklch(0.52 0.15 270) 75%,
+    oklch(0.8 0.18 60) 90%,
+    oklch(0.46 0.2 330) 100%
+  );
+  --defringe-purple-track: linear-gradient(
+    to right,
+    oklch(0.55 0 0) 0%,
+    oklch(0.55 0.08 290) 40%,
+    oklch(0.55 0.16 305) 70%,
+    oklch(0.55 0.22 320) 100%
+  );
+  --defringe-green-track: linear-gradient(
+    to right,
+    oklch(0.6 0 0) 0%,
+    oklch(0.6 0.08 130) 40%,
+    oklch(0.6 0.15 145) 70%,
+    oklch(0.6 0.2 160) 100%
+  );
+  /* The hue arcs of the Defringe Hue controls (render defringe.rs PURPLE_ARC,
+     GREEN_ARC): the line shows the colours the band can select. */
+  --defringe-purple-hue-line: linear-gradient(
+    to right,
+    hsl(190deg 62% 50%) 0%,
+    hsl(230deg 62% 56%) 25%,
+    hsl(270deg 62% 56%) 50%,
+    hsl(310deg 62% 52%) 75%,
+    hsl(350deg 62% 52%) 100%
+  );
+  --defringe-green-hue-line: linear-gradient(
+    to right,
+    hsl(40deg 62% 50%) 0%,
+    hsl(80deg 62% 45%) 25%,
+    hsl(120deg 62% 42%) 50%,
+    hsl(160deg 62% 42%) 75%,
+    hsl(200deg 62% 50%) 100%
+  );
+  --tone-zone-track: linear-gradient(to right, var(--hsl-luminance-shadow), var(--hsl-luminance-highlight));
+  --tone-zone-shade: color-mix(in srgb, var(--text) 7%, transparent);
+  --tone-zone-envelope: color-mix(in srgb, var(--text) 14%, transparent);
+  --viewer-bg-white: #ffffff;
+  --viewer-bg-pearl: #eff0f0;
+  --viewer-bg-silver: #d3d4d3;
+  --viewer-bg-neutral: #848585;
+  --viewer-bg-graphite: #414141;
+  --viewer-bg-charcoal: #28282a;
+  --viewer-bg-carbon: #0a0a0a;
+  --viewer-bg-black: #000000;
+  --slider-track-size: 2px;
+  --slider-hit-size: var(--space-md);
+  --slider-thumb-width: var(--space-sm);
+  --slider-thumb-height: var(--space-md);
+  --slider-thumb-void-inline: 0.75rem;
+  --slider-thumb-grip: 1.3;
+  --slider-trail-fade: 2%;
+  --slider-edge-fade: var(--space-md);
+  --slider-chroma-vibrance: var(--accent-purple);
+  --slider-chroma-saturation: var(--accent-orange);
+  --slider-swatch-neutral: var(--text-muted);
+  --slider-swatch-red: #d8334a;
+  --slider-swatch-orange: #f08c2a;
+  --slider-swatch-yellow: #f1c81e;
+  --slider-swatch-green: #54a341;
+  --slider-swatch-aqua: #4ec0c8;
+  --slider-swatch-blue: #4280c9;
+  --slider-swatch-purple: #8857c9;
+  --slider-swatch-magenta: #c855a3;
+  --slider-swatch-calibration-red: #d83d3d;
+  --slider-swatch-calibration-green: #3da33d;
+  --slider-swatch-calibration-blue: #3d6ed8;
+  --hsl-luminance-shadow: #08080a;
+  --hsl-luminance-highlight: #f4f4f5;
+  --hsl-track-hue-red: linear-gradient(to right, var(--slider-swatch-magenta), var(--slider-swatch-red), var(--slider-swatch-orange));
+  --hsl-track-hue-orange: linear-gradient(to right, var(--slider-swatch-red), var(--slider-swatch-orange), var(--slider-swatch-yellow));
+  --hsl-track-hue-yellow: linear-gradient(to right, var(--slider-swatch-orange), var(--slider-swatch-yellow), var(--slider-swatch-green));
+  --hsl-track-hue-green: linear-gradient(to right, var(--slider-swatch-yellow), var(--slider-swatch-green), var(--slider-swatch-aqua));
+  --hsl-track-hue-aqua: linear-gradient(to right, var(--slider-swatch-green), var(--slider-swatch-aqua), var(--slider-swatch-blue));
+  --hsl-track-hue-blue: linear-gradient(to right, var(--slider-swatch-aqua), var(--slider-swatch-blue), var(--slider-swatch-purple));
+  --hsl-track-hue-purple: linear-gradient(to right, var(--slider-swatch-blue), var(--slider-swatch-purple), var(--slider-swatch-magenta));
+  --hsl-track-hue-magenta: linear-gradient(to right, var(--slider-swatch-purple), var(--slider-swatch-magenta), var(--slider-swatch-red));
+  --hsl-track-saturation-red: linear-gradient(to right, var(--slider-swatch-neutral), var(--slider-swatch-red));
+  --hsl-track-saturation-orange: linear-gradient(to right, var(--slider-swatch-neutral), var(--slider-swatch-orange));
+  --hsl-track-saturation-yellow: linear-gradient(to right, var(--slider-swatch-neutral), var(--slider-swatch-yellow));
+  --hsl-track-saturation-green: linear-gradient(to right, var(--slider-swatch-neutral), var(--slider-swatch-green));
+  --hsl-track-saturation-aqua: linear-gradient(to right, var(--slider-swatch-neutral), var(--slider-swatch-aqua));
+  --hsl-track-saturation-blue: linear-gradient(to right, var(--slider-swatch-neutral), var(--slider-swatch-blue));
+  --hsl-track-saturation-purple: linear-gradient(to right, var(--slider-swatch-neutral), var(--slider-swatch-purple));
+  --hsl-track-saturation-magenta: linear-gradient(to right, var(--slider-swatch-neutral), var(--slider-swatch-magenta));
+  --hsl-track-luminance-red: linear-gradient(to right, color-mix(in srgb, var(--slider-swatch-red) 35%, var(--hsl-luminance-shadow)), var(--slider-swatch-red), color-mix(in srgb, var(--slider-swatch-red) 30%, var(--hsl-luminance-highlight)));
+  --hsl-track-luminance-orange: linear-gradient(to right, color-mix(in srgb, var(--slider-swatch-orange) 35%, var(--hsl-luminance-shadow)), var(--slider-swatch-orange), color-mix(in srgb, var(--slider-swatch-orange) 30%, var(--hsl-luminance-highlight)));
+  --hsl-track-luminance-yellow: linear-gradient(to right, color-mix(in srgb, var(--slider-swatch-yellow) 35%, var(--hsl-luminance-shadow)), var(--slider-swatch-yellow), color-mix(in srgb, var(--slider-swatch-yellow) 30%, var(--hsl-luminance-highlight)));
+  --hsl-track-luminance-green: linear-gradient(to right, color-mix(in srgb, var(--slider-swatch-green) 35%, var(--hsl-luminance-shadow)), var(--slider-swatch-green), color-mix(in srgb, var(--slider-swatch-green) 30%, var(--hsl-luminance-highlight)));
+  --hsl-track-luminance-aqua: linear-gradient(to right, color-mix(in srgb, var(--slider-swatch-aqua) 35%, var(--hsl-luminance-shadow)), var(--slider-swatch-aqua), color-mix(in srgb, var(--slider-swatch-aqua) 30%, var(--hsl-luminance-highlight)));
+  --hsl-track-luminance-blue: linear-gradient(to right, color-mix(in srgb, var(--slider-swatch-blue) 35%, var(--hsl-luminance-shadow)), var(--slider-swatch-blue), color-mix(in srgb, var(--slider-swatch-blue) 30%, var(--hsl-luminance-highlight)));
+  --hsl-track-luminance-purple: linear-gradient(to right, color-mix(in srgb, var(--slider-swatch-purple) 35%, var(--hsl-luminance-shadow)), var(--slider-swatch-purple), color-mix(in srgb, var(--slider-swatch-purple) 30%, var(--hsl-luminance-highlight)));
+  --hsl-track-luminance-magenta: linear-gradient(to right, color-mix(in srgb, var(--slider-swatch-magenta) 35%, var(--hsl-luminance-shadow)), var(--slider-swatch-magenta), color-mix(in srgb, var(--slider-swatch-magenta) 30%, var(--hsl-luminance-highlight)));
+
+  /* z ladder: floating library UI (dock / search pill) sits above the shell
+     chrome (statusbar z 50) and below every modal scrim (9999); toasts are the
+     top rung, because a notification raised from inside a dialog must stay
+     readable and actionable over it. */
+  --z-float: 1000;
+  --z-modal: 9999;
+  --z-toast: 10010;
+
+  --radius: 4px;
+  --radius-sm: calc(var(--radius) / 2);
+  --radius-lg: calc(var(--radius) * 2);
+  --radius-pill: 999px;
+  --brand-logo-max-h: 2.4rem;
+  --brand-logo-max-w: 14rem;
+  /* Subtle 8% surface lift on keyboard focus across interactive controls. */
+  --focus-line: none;
+  --focus-glow: color-mix(in srgb, var(--text-bright) 8%, transparent);
+  --focus-ring: inset 0 0 0 999px var(--focus-glow);
+  /* Offline only: bundled files or local installs, never a network font. */
+  --font-mono-stack: "Commit Mono", "Recursive Mono", "IBM Plex Mono", "SF Mono", "Consolas", "Ubuntu Mono", "DejaVu Sans Mono", monospace;
+  --font-ui-stack: "Instrument Sans", "Atkinson Hyperlegible", "IBM Plex Sans", "Aptos", "Segoe UI", "Ubuntu", "DejaVu Sans", system-ui, sans-serif;
+  --font-mono: var(--font-mono-stack);
+  --font-ui: var(--font-ui-stack);
+  --mono: var(--font-mono);
+  --sans: var(--font-ui);
+  /* motion.css remaps these for the reduced setting, so every animation must
+     be built on them. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-glide: cubic-bezier(0.2, 0, 0, 1);
+  --ease-morph: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-hover: ease;
+  --ease-loop: ease-in-out;
+  --ease-spring: linear(0, 0.092, 0.301, 0.545, 0.767, 0.939, 1.052, 1.11, 1.126, 1.114, 1.088, 1.057, 1.029, 1.008, 0.993, 0.986, 0.984, 0.986, 0.989, 0.993, 0.996, 0.999, 1.001, 1.002, 1);
+  --dur-fast: 120ms;
+  --dur-press: 120ms;
+  --dur-spring: 420ms;
+  --dur-tooltip: 125ms;
+  --dur-popover: 160ms;
+  --dur-base: 200ms;
+  --dur-fade: 200ms;
+  --dur-toast: 200ms;
+  --dur-glide: 240ms;
+  --dur-curve: 200ms;
+  --dur-modal: 240ms;
+  --dur-morph-step: 100ms;
+  --dur-morph: 420ms;
+  --dur-drawer: 280ms;
+  --dur-drawer-out: 200ms;
+  --dur-out: 140ms;
+  --dur-slow: 1200ms;
+  --stagger: 30ms;
+  --motion-shift: 4px;
+  --motion-scale-in: 0.95;
+  --motion-press: 0.97;
+  --loop: infinite;
+
+  --ui-root-size: clamp(1rem, calc(0.775rem + 0.1875vw), 1.15rem);
+  --content-max: clamp(87.5rem, 73vw, 168rem);
+
+  --fs-4xs: 0.5rem;
+
+  /* The appearance settings write --lib-sidebar-scale on :root. */
+  --lib-sidebar-scale: 1;
+  --fs-3xs: 0.625rem;
+  --fs-2xs: 0.6875rem;
+  --fs-xs:  0.75rem;
+  --fs-sm:  0.8125rem;
+  --fs-base:0.875rem;
+  --fs-md:  1rem;
+  --fs-lg:  1.1875rem;
+  --fs-xl:  1.4375rem;
+  --lib-sidebar-fs-row: calc(var(--fs-2xs) * var(--lib-sidebar-scale));
+  --lib-sidebar-fs-volume: calc(var(--fs-xs) * var(--lib-sidebar-scale));
+  --lib-sidebar-fs-meta: calc(var(--fs-3xs) * var(--lib-sidebar-scale));
+  --lib-sidebar-fs-capacity: calc(var(--fs-4xs) * var(--lib-sidebar-scale));
+
+  /* Minimum hit area (WCAG 2.5.8). A text control pads itself to it and gives
+     the padding back with a negative margin, so its row keeps the line height;
+     `1lh` resolves on the element that consumes the token. */
+  --hit-min: 24px;
+  --hit-pad: calc((var(--hit-min) - 1lh) / 2);
+  --hit-inset: calc((1lh - var(--hit-min)) / 2);
+  /* Block padding of a small button. A row of them that ends a panel drops by
+     it, so the button text sits on the bottom line where text links sit. */
+  --btn-sm-pad-block: 0.5rem;
+  --btn-sm-inset: calc(var(--btn-sm-pad-block) * -1);
+
+  --space-3xs: 0.2rem;
+  --space-2xs: 0.35rem;
+  --space-xs:  0.55rem;
+  --space-sm:  0.7rem;
+  --space-md:  1rem;
+  --space-lg:  1.4rem;
+  --space-xl:  2.2rem;
+
+  /* Padding of a chrome box (surface-panel and the InfoBox/SupportTile cards that
+     sit beside one). Single source of truth: those boxes are declared in three
+     different files, and a per-file value made them stop lining up. */
+  --panel-pad: 1rem 1.1rem;
+  /* A faint light from the top-left corner of those same boxes, laid over their
+     background. Dark schemes only: on a light box the ink would darken it. Kept a
+     plain gradient: an SVG turbulence filter re-runs on the CPU at every
+     repaint of the layer it sits in. */
+  --panel-glow: radial-gradient(
+    120% 100% at 12% 0%,
+    color-mix(in oklch, light-dark(transparent, var(--text)) 8%, transparent),
+    transparent 70%
+  );
+
+  --track-dense: -0.02em;
+  --track-tight: 0.02em;
+  --track-snug:  0.04em;
+  --track-wide:  0.06em;
+  --track-caps:  0.08em;
+
+  /* Wide enough for a monospace counter line that must not wrap. */
+  --rail-run: 24rem;
+
+  --space-2xl: 3.5rem;
+  --space-3xl: 4rem;
+  --liberation-quote-size: clamp(1.6875rem, 2.7vw, 2.4375rem);
+  --liberation-figure-size: clamp(5.375rem, 8.5vw, 8.25rem);
+  --liberation-zero-size: clamp(5.375rem, 7vw, 6.5rem);
+  --liberation-decimals-size: .5em;
+  --liberation-support-size: clamp(3.0625rem, 6vw, 5.125rem);
+  --liberation-caption-size: 2.125rem;
+  --liberation-value-size: 1.8125rem;
+  --liberation-track-number: -.08em;
+  --liberation-note-color: color-mix(in srgb, var(--text) 70%, var(--text-muted));
+}
+
+/* Bundled webfonts, SIL Open Font License 1.1: the licences
+   (./fonts/InstrumentSans-OFL.txt, ./fonts/CommitMono-OFL.txt) ship with the
+   fonts. A missing file is dangerous: Tauri's asset server falls unknown paths
+   back to index.html, which fails to parse as a font ("OTS parsing error"). */
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local("Instrument Sans Regular"), local("Instrument Sans"), url("./fonts/InstrumentSans-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local("Instrument Sans SemiBold"), url("./fonts/InstrumentSans-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Commit Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local("Commit Mono Regular"), local("Commit Mono"), url("./fonts/CommitMono-Regular.woff2") format("woff2");
+}
+
+/* ── Derivation ───────────────────────────────────────────────────────────
+   Every theme but carbon dark (whose block above fixes each value by hand) and
+   the user's own theme take these from their inputs. A theme block sets the
+   inputs plus the values the theme computes once (text on a filled colour,
+   accents); the light block of a theme adds [data-scheme="light"]. */
+:root[data-theme]:not([data-theme="carbon"]) {
+  --bg-input: color-mix(in srgb, var(--bg) 62%, #000000);
+  --bg-subtle: color-mix(in srgb, var(--bg) 50%, var(--bg-elevated));
+  --surface-hover: color-mix(in srgb, var(--bg-elevated) 95.5%, var(--text));
+  --border-light: color-mix(in srgb, var(--border) 90%, var(--text));
+  --border-strong: #000000;
+  --text-bright: color-mix(in srgb, var(--text) 40%, #ffffff);
+  --primary-hover: color-mix(in srgb, var(--primary) 86%, #ffffff);
+  --primary-bg: color-mix(in srgb, var(--primary) 11%, transparent);
+  --primary-border: color-mix(in srgb, var(--primary) 40%, transparent);
+  --danger: var(--error);
+  --accent-yellow: var(--warning);
+  --accent-neutral: color-mix(in srgb, var(--text) 90%, #ffffff);
+  --surface-glint: rgba(255, 255, 255, 0.03);
+  --surface-glint-strong: rgba(255, 255, 255, 0.08);
+  --surface-inset: rgba(0, 0, 0, 0.24);
+  --panel-scrim: color-mix(in srgb, color-mix(in srgb, var(--bg) 50%, #000000) 66%, transparent);
+  --modal-scrim: color-mix(in srgb, color-mix(in srgb, var(--bg) 50%, #000000) 80%, transparent);
+  --media-bg: color-mix(in srgb, var(--bg) 45%, #000000);
+  --media-bg-muted: color-mix(in srgb, var(--bg-elevated) 94%, var(--text));
+  --muted-border: color-mix(in srgb, var(--text-muted) 35%, transparent);
+  --progress-track-bg: rgba(0, 0, 0, 0.22);
+  --overlay-track-bg: rgba(0, 0, 0, 0.32);
+  --overlay-track-border: rgba(0, 0, 0, 0.55);
+  --overlay-chip-bg: color-mix(in srgb, color-mix(in srgb, var(--bg) 70%, #000000) 72%, transparent);
+  --overlay-chip-bg-soft: color-mix(in srgb, color-mix(in srgb, var(--bg) 70%, #000000) 55%, transparent);
+  --overlay-chip-border: color-mix(in srgb, var(--text) 12%, transparent);
+  --overlay-chip-text: color-mix(in srgb, color-mix(in srgb, var(--text) 40%, #ffffff) 94%, transparent);
+  --overlay-chip-text-muted: color-mix(in srgb, var(--text) 82%, transparent);
+  --overlay-fade: linear-gradient(transparent, color-mix(in srgb, color-mix(in srgb, var(--bg) 70%, #000000) 94%, transparent));
+  --brut-shadow: 6px 6px 0px 0px #000000;
+  --brut-shadow-hover: 8px 8px 0px 0px #000000;
+  --modal-shadow: 10px 10px 0px 0px #000000;
+  --tooltip-shadow: 4px 4px 0px rgba(0, 0, 0, 0.5);
+  --shadow-ink: #000000;
+}
+
+:root[data-theme][data-scheme="light"] {
+  --bg-input: color-mix(in srgb, var(--bg) 95%, var(--text));
+  --bg-subtle: color-mix(in srgb, var(--bg) 50%, var(--bg-elevated));
+  --surface-hover: color-mix(in srgb, var(--bg-elevated) 95.5%, var(--text));
+  --border-light: color-mix(in srgb, var(--border) 90%, var(--text));
+  --border-strong: color-mix(in srgb, var(--shadow-ink) 18%, transparent);
+  --text-bright: color-mix(in srgb, var(--text) 50%, #000000);
+  --primary-hover: color-mix(in srgb, var(--primary) 88%, #000000);
+  --primary-bg: color-mix(in srgb, var(--primary) 11%, transparent);
+  --primary-border: color-mix(in srgb, var(--primary) 40%, transparent);
+  --danger: var(--error);
+  --accent-yellow: var(--warning);
+  --accent-neutral: color-mix(in srgb, var(--text) 90%, #000000);
+  --surface-glint: color-mix(in srgb, var(--shadow-ink) 3%, transparent);
+  --surface-glint-strong: color-mix(in srgb, var(--shadow-ink) 8%, transparent);
+  --surface-inset: color-mix(in srgb, var(--shadow-ink) 10%, transparent);
+  --panel-scrim: color-mix(in srgb, var(--shadow-ink) 24%, transparent);
+  --modal-scrim: color-mix(in srgb, var(--shadow-ink) 22%, transparent);
+  --media-bg: color-mix(in srgb, var(--shadow-ink) 55%, #000000);
+  --media-bg-muted: color-mix(in srgb, var(--bg) 90%, var(--text));
+  --muted-border: color-mix(in srgb, var(--text) 22%, transparent);
+  --progress-track-bg: color-mix(in srgb, var(--shadow-ink) 14%, transparent);
+  --overlay-track-bg: color-mix(in srgb, var(--shadow-ink) 16%, transparent);
+  --overlay-track-border: color-mix(in srgb, var(--shadow-ink) 26%, transparent);
+  --overlay-chip-bg: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+  --overlay-chip-bg-soft: color-mix(in srgb, var(--bg) 84%, transparent);
+  --overlay-chip-border: color-mix(in srgb, var(--shadow-ink) 12%, transparent);
+  --overlay-chip-text: color-mix(in srgb, color-mix(in srgb, var(--text) 60%, #000000) 94%, transparent);
+  --overlay-chip-text-muted: color-mix(in srgb, var(--text) 80%, transparent);
+  --overlay-fade: linear-gradient(transparent, color-mix(in srgb, var(--bg-elevated) 92%, transparent));
+  --brut-shadow: 6px 6px 0px 0px color-mix(in srgb, var(--shadow-ink) 12%, transparent);
+  --brut-shadow-hover: 8px 8px 0px 0px color-mix(in srgb, var(--shadow-ink) 16%, transparent);
+  --modal-shadow: 10px 10px 0px 0px color-mix(in srgb, var(--shadow-ink) 12%, transparent);
+  --tooltip-shadow: 4px 4px 0px color-mix(in srgb, var(--shadow-ink) 10%, transparent);
+  --shadow-ink: color-mix(in srgb, var(--text) 65%, #000000);
+}
+
+:root[data-theme="carbon"][data-scheme="light"],
+[data-theme-preview="carbon-light"] {
+  color-scheme: light;
+  --bg: #eeeef0;
+  --bg-elevated: #fafafb;
+  --border: #d2d2d8;
+  --text: #232327;
+  --text-muted: #62626b;
+  --primary: #c42634;
+  --success: #3898aa;
+  --warning: #a4863d;
+  --error: #a8490c;
+  --primary-contrast: #ffffff;
+  --success-contrast: #232327;
+  --warning-contrast: #232327;
+  --danger-contrast: #ffffff;
+  --accent-blue: #2775a5;
+  --accent-purple: #6a27a5;
+  --accent-orange: #a57727;
+  --accent-teal: #259d7d;
+}
+
+:root[data-theme="darkroom"],
+[data-theme-preview="darkroom-dark"],
+[data-theme-preview="darkroom-light"] {
+  color-scheme: dark;
+  --bg: #04070c;
+  --bg-elevated: #161d27;
+  --border: #15191e;
+  --text: #cdd8e8;
+  --text-muted: #8295b0;
+  --primary: #318add;
+  --success: #4fb89c;
+  --warning: #d2a65e;
+  --error: #e5707a;
+  --primary-contrast: #020407;
+  --success-contrast: #020407;
+  --warning-contrast: #020407;
+  --danger-contrast: #020407;
+  --accent-blue: #62a8da;
+  --accent-purple: #8062da;
+  --accent-orange: #daa262;
+  --accent-teal: #62dad2;
+  --radius: 2px;
+}
+
+:root[data-theme="darkroom"][data-scheme="light"],
+[data-theme-preview="darkroom-light"] {
+  color-scheme: light;
+  --bg: #eaedf2;
+  --bg-elevated: #fafbfc;
+  --border: #cdd2db;
+  --text: #1c293b;
+  --text-muted: #506686;
+  --primary: #2176c5;
+  --success: #3b917a;
+  --warning: #9f742d;
+  --error: #ad1f2b;
+  --primary-contrast: #ffffff;
+  --success-contrast: #1c293b;
+  --warning-contrast: #ffffff;
+  --danger-contrast: #ffffff;
+  --accent-blue: #2771a5;
+  --accent-purple: #4627a5;
+  --accent-orange: #a56a27;
+  --accent-teal: #249991;
+  --radius: 2px;
+}
+
+:root[data-theme="ember"],
+[data-theme-preview="ember-dark"],
+[data-theme-preview="ember-light"] {
+  color-scheme: dark;
+  --bg: #060505;
+  --bg-elevated: #030303;
+  --border: #27201b;
+  --text: #f0e7e0;
+  --text-muted: #ad9f94;
+  --primary: #ee7249;
+  --success: #7fb59a;
+  --warning: #e8c36a;
+  --error: #ef5f5f;
+  --primary-contrast: #040303;
+  --success-contrast: #040303;
+  --warning-contrast: #040303;
+  --danger-contrast: #040303;
+  --accent-blue: #62b2da;
+  --accent-purple: #c662da;
+  --accent-orange: #da9662;
+  --accent-teal: #62dab2;
+}
+
+:root[data-theme="ember"][data-scheme="light"],
+[data-theme-preview="ember-light"] {
+  color-scheme: light;
+  --bg: #f2ecea;
+  --bg-elevated: #fcfbfa;
+  --border: #dbd0cd;
+  --text: #3a291c;
+  --text-muted: #866850;
+  --primary: #cd4214;
+  --success: #4b8166;
+  --warning: #b1851b;
+  --error: #b91313;
+  --primary-contrast: #ffffff;
+  --success-contrast: #ffffff;
+  --warning-contrast: #3a291c;
+  --danger-contrast: #ffffff;
+  --accent-blue: #277ba5;
+  --accent-purple: #9027a5;
+  --accent-orange: #a55e27;
+  --accent-teal: #259d75;
+}
+
+:root[data-theme="sage"],
+[data-theme-preview="sage-dark"],
+[data-theme-preview="sage-light"] {
+  color-scheme: dark;
+  --bg: #0a0b0a;
+  --bg-elevated: #131614;
+  --border: #1b271e;
+  --text: #e9eee7;
+  --text-muted: #a7b2a4;
+  --primary: #7eb464;
+  --success: #5fbfa4;
+  --warning: #d6b35e;
+  --error: #e8706a;
+  --primary-contrast: #060706;
+  --success-contrast: #060706;
+  --warning-contrast: #060706;
+  --danger-contrast: #060706;
+  --accent-blue: #62acda;
+  --accent-purple: #a262da;
+  --accent-orange: #daae62;
+  --accent-teal: #62daba;
+  --radius: 6px;
+}
+
+:root[data-theme="sage"][data-scheme="light"],
+[data-theme-preview="sage-light"] {
+  color-scheme: light;
+  --bg: #edf2ea;
+  --bg-elevated: #fbfcfa;
+  --border: #d1dbcd;
+  --text: #283324;
+  --text-muted: #617a57;
+  --primary: #53803e;
+  --success: #3a9279;
+  --warning: #a37f29;
+  --error: #b1221b;
+  --primary-contrast: #ffffff;
+  --success-contrast: #ffffff;
+  --warning-contrast: #ffffff;
+  --danger-contrast: #ffffff;
+  --accent-blue: #2775a5;
+  --accent-purple: #6a27a5;
+  --accent-orange: #a57727;
+  --accent-teal: #259d7d;
+  --radius: 6px;
+}
+
+:root[data-theme="neotokyo"],
+[data-theme-preview="neotokyo-dark"],
+[data-theme-preview="neotokyo-light"] {
+  color-scheme: dark;
+  --bg: #070515;
+  --bg-elevated: #060609;
+  --border: #83547a;
+  --text: #c1c1e2;
+  --text-muted: #9f9dd7;
+  --primary: #cf0c7e;
+  --success: #3ce6a0;
+  --warning: #ffd23f;
+  --error: #ff4f70;
+  --primary-contrast: #ffffff;
+  --success-contrast: #04030d;
+  --warning-contrast: #04030d;
+  --danger-contrast: #04030d;
+  --accent-blue: #2fe0ff;
+  --accent-purple: #9847f5;
+  --accent-orange: #f5aa47;
+  --accent-teal: #47f5ca;
+  --radius: 0px;
+}
+
+:root[data-theme="neotokyo"][data-scheme="light"],
+[data-theme-preview="neotokyo-light"] {
+  color-scheme: light;
+  --bg: #ebeaf2;
+  --bg-elevated: #fafafc;
+  --border: #cecddb;
+  --text: #1c1c3b;
+  --text-muted: #505086;
+  --primary: #cf0c7e;
+  --success: #149e66;
+  --warning: #ad8500;
+  --error: #cc0026;
+  --primary-contrast: #ffffff;
+  --success-contrast: #1c1c3b;
+  --warning-contrast: #1c1c3b;
+  --danger-contrast: #ffffff;
+  --accent-blue: #0997b3;
+  --accent-purple: #600ac2;
+  --accent-orange: #c2720a;
+  --accent-teal: #089b76;
+  --radius: 0px;
+}
+
+:root[data-theme="cyberlemon"],
+[data-theme-preview="cyberlemon-dark"],
+[data-theme-preview="cyberlemon-light"] {
+  color-scheme: dark;
+  --bg: #030401;
+  --bg-elevated: #11120d;
+  --border: #393f22;
+  --text: #e2e7ca;
+  --text-muted: #8b974e;
+  --primary: #d5e24b;
+  --success: #64d6a0;
+  --warning: #ffb347;
+  --error: #ff5c5c;
+  --primary-contrast: #020201;
+  --success-contrast: #020201;
+  --warning-contrast: #020201;
+  --danger-contrast: #020201;
+  --accent-blue: #62bcda;
+  --accent-purple: #b262da;
+  --accent-orange: #da9e62;
+  --accent-teal: #62dac2;
+  --radius: 0px;
+}
+
+:root[data-theme="cyberlemon"][data-scheme="light"],
+[data-theme-preview="cyberlemon-light"] {
+  color-scheme: light;
+  --bg: #f0f2ea;
+  --bg-elevated: #fcfcfa;
+  --border: #d6dbcd;
+  --text: #353b1c;
+  --text-muted: #6e7646;
+  --primary: #6e7713;
+  --success: #2a9d66;
+  --warning: #cc7800;
+  --error: #cc0000;
+  --primary-contrast: #ffffff;
+  --success-contrast: #ffffff;
+  --warning-contrast: #353b1c;
+  --danger-contrast: #ffffff;
+  --accent-blue: #2786a5;
+  --accent-purple: #7b27a5;
+  --accent-orange: #a56627;
+  --accent-teal: #259d85;
+  --radius: 0px;
+}
+
+:root[data-theme="rosepine"],
+[data-theme-preview="rosepine-dark"],
+[data-theme-preview="rosepine-light"] {
+  color-scheme: dark;
+  --bg: #0e0c12;
+  --bg-elevated: #1f1b27;
+  --border: #1e1b23;
+  --text: #f2ebf9;
+  --text-muted: #b6adc2;
+  --primary: #f87ca1;
+  --success: #86c2c0;
+  --warning: #efc07e;
+  --error: #e8789a;
+  --primary-contrast: #08070b;
+  --success-contrast: #08070b;
+  --warning-contrast: #08070b;
+  --danger-contrast: #08070b;
+  --accent-blue: #6eb6cf;
+  --accent-purple: #9e6ecf;
+  --accent-orange: #cf8b6e;
+  --accent-teal: #6ecfcb;
+  --radius: 6px;
+}
+
+:root[data-theme="rosepine"][data-scheme="light"],
+[data-theme-preview="rosepine-light"] {
+  color-scheme: light;
+  --bg: #edeaf2;
+  --bg-elevated: #fbfafc;
+  --border: #d1cddb;
+  --text: #2b1c3b;
+  --text-muted: #6b5086;
+  --primary: #da0c49;
+  --success: #448885;
+  --warning: #b57317;
+  --error: #ae1e4a;
+  --primary-contrast: #ffffff;
+  --success-contrast: #ffffff;
+  --warning-contrast: #2b1c3b;
+  --danger-contrast: #ffffff;
+  --accent-blue: #338099;
+  --accent-purple: #663399;
+  --accent-orange: #995233;
+  --accent-teal: #339996;
+  --radius: 6px;
+}
+
+:root[data-theme="gruvbox"],
+[data-theme-preview="gruvbox-dark"],
+[data-theme-preview="gruvbox-light"] {
+  color-scheme: dark;
+  --bg: #222120;
+  --bg-elevated: #161413;
+  --border: #1c1a17;
+  --text: #e7ddc6;
+  --text-muted: #c0b6a5;
+  --primary: #c34141;
+  --success: #a9b665;
+  --warning: #e8b84a;
+  --error: #ef6050;
+  --primary-contrast: #ffffff;
+  --success-contrast: #141413;
+  --warning-contrast: #141413;
+  --danger-contrast: #141413;
+  --accent-blue: #77c5be;
+  --accent-purple: #c5779e;
+  --accent-orange: #c59c77;
+  --accent-teal: #77c577;
+  --radius: 2px;
+}
+
+:root[data-theme="gruvbox"][data-scheme="light"],
+[data-theme-preview="gruvbox-light"] {
+  color-scheme: light;
+  --bg: #f2eeea;
+  --bg-elevated: #fcfbfa;
+  --border: #dbd4cd;
+  --text: #3b311c;
+  --text-muted: #80704c;
+  --primary: #ae3737;
+  --success: #7f8a42;
+  --warning: #b58517;
+  --error: #bb2211;
+  --primary-contrast: #ffffff;
+  --success-contrast: #ffffff;
+  --warning-contrast: #3b311c;
+  --danger-contrast: #ffffff;
+  --accent-blue: #3d8f88;
+  --accent-purple: #8f3d66;
+  --accent-orange: #8f633d;
+  --accent-teal: #3d8f3d;
+  --radius: 2px;
+}
+
+:root[data-theme="mono"],
+[data-theme-preview="mono-dark"],
+[data-theme-preview="mono-light"] {
+  color-scheme: dark;
+  --bg: #1a1a1a;
+  --bg-elevated: #2b2b2b;
+  --border: #3d3d3d;
+  --text: #d4d4d4;
+  --text-muted: #939393;
+  --primary: #ffffff;
+  --success: #5bb8c9;
+  --warning: #cdb57a;
+  --error: #f85149;
+  --primary-contrast: #101010;
+  --success-contrast: #101010;
+  --warning-contrast: #101010;
+  --danger-contrast: #101010;
+  --accent-blue: #62acda;
+  --accent-purple: #a262da;
+  --accent-orange: #daae62;
+  --accent-teal: #62daba;
+}
+
+:root[data-theme="mono"][data-scheme="light"],
+[data-theme-preview="mono-light"] {
+  color-scheme: light;
+  --bg: #f0f0f0;
+  --bg-elevated: #ffffff;
+  --border: #b3b3b3;
+  --text: #2b2b2b;
+  --text-muted: #6e6e6e;
+  --primary: #2b2b2b;
+  --success: #3898aa;
+  --warning: #a4863d;
+  --error: #c2362f;
+  --primary-contrast: #ffffff;
+  --success-contrast: #2b2b2b;
+  --warning-contrast: #2b2b2b;
+  --danger-contrast: #ffffff;
+  --accent-blue: #2775a5;
+  --accent-purple: #6a27a5;
+  --accent-orange: #a57727;
+  --accent-teal: #26a181;
+}
+
+/* A11y overrides on the same tokens, stamped as html data attributes by the
+   accessibility panel and by the pre-paint boot. Last, so they win over every
+   theme block at equal specificity. */
+:root[data-a11y-contrast="high"][data-a11y-contrast] {
+  --text: var(--text-bright);
+  --text-muted: color-mix(in srgb, var(--text-bright) 74%, var(--bg));
+  --border: color-mix(in srgb, var(--text-bright) 34%, var(--bg));
+  --border-light: color-mix(in srgb, var(--text-bright) 46%, var(--bg));
+  --muted-border: color-mix(in srgb, var(--text-bright) 55%, transparent);
+  --overlay-chip-border: color-mix(in srgb, var(--text-bright) 40%, transparent);
+  --surface-glint: color-mix(in srgb, var(--text-bright) 9%, transparent);
+}
+
+:root[data-a11y-colorblind="on"][data-a11y-colorblind] {
+  --primary: #0072b2;
+  --primary-hover: #2a8fc9;
+  --primary-bg: color-mix(in srgb, var(--primary) 12%, transparent);
+  --primary-border: color-mix(in srgb, var(--primary) 45%, transparent);
+  --success: #009e73;
+  --success-bg: color-mix(in srgb, var(--success) 12%, transparent);
+  --warning: #e69f00;
+  --accent-yellow: var(--warning);
+  --error: #d55e00;
+  --error-bg: color-mix(in srgb, var(--error) 12%, transparent);
+  --danger: #d55e00;
+  --accent-blue: #56b4e9;
+  --accent-purple: #cc79a7;
+  --accent-orange: #e69f00;
+  --accent-teal: #009e73;
+}

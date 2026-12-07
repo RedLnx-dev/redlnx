@@ -1,0 +1,83 @@
+/*
+ * RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+ * Agpl3 - © Daniele Di Egidio
+ *
+ *
+ *                  ▄
+ *                  █   ▄
+ *                 █▀  ▄▀
+ *               ▄██▒▄▄█
+ *              ▄███▄▄███▄▄
+ *    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+ *      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+ *        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+ *           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+ *          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+ *          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+ *         ████▀▀▒▒▒▒▒▀██▄
+ *        ██▀▀       ▒▒▒███
+ *       ▀▀              ▀▀█
+ *
+ *    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+ *    A. Gramsci
+ *
+ */
+
+.train-step > h3 { margin-bottom: var(--space-sm); }
+
+.wizard-step-content.force-open {
+  display: block;
+}
+
+#section-train .wizard-step {
+  scroll-margin-top: 1rem;
+}
+
+.train-current-substyle {
+  align-items: baseline;
+  background: linear-gradient(90deg, var(--primary-bg), var(--surface-glint));
+  border: 1px solid var(--primary-border);
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-family: var(--mono);
+  gap: 0.45rem;
+  letter-spacing: var(--track-snug);
+  padding: 0.62rem 0.75rem;
+  text-transform: uppercase;
+}
+
+.train-current-substyle.hidden {
+  display: none;
+}
+
+.train-current-substyle strong {
+  color: var(--text-bright);
+}
+
+.train-current-substyle span {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.train-current-substyle em {
+  color: var(--text-muted);
+  font-style: normal;
+  opacity: 0.8;
+}
+
+#section-train .drop-zone.drag-over {
+  border-color: var(--primary);
+  background: var(--bg-subtle);
+  box-shadow: var(--brut-shadow-hover);
+  transform: translate(-2px, -2px);
+}
+
+#train-drop-zone {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  margin-top: var(--space-xs);
+  min-height: 240px;
+  padding: 2rem;
+}

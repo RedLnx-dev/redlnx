@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="124" viewBox="0 0 190 62">
+<rect x="0.5" y="0.5" width="189" height="61" fill="#101010" stroke="#484848"/>
+<g transform="translate(18 19)"><path fill="#f0eeea" d="M16.6 1c.1 1.3-.5 2.5-1.2 3.3-.8.9-2.1 1.6-3.3 1.5-.2-1.2.4-2.5 1.2-3.4C14.2 1.5 15.6 1 16.6 1ZM20 17c-.6 1.4-.9 2-1.7 3.2-1.1 1.5-2.6 3.4-4.4 2.5-1.5-.7-2.4-.7-3.9 0-1.7.8-3.2-.9-4.3-2.4C2.6 16 2 10 4 7.6c1.5-1.8 3.7-2.1 5.6-1.3 1 .5 1.8.7 2.5.7s1.7-.3 2.9-.8c1.6-.6 4-.4 5.3 1.4-4.4 2.4-3.7 7.8-.3 9.4Z"/></g>
+<text x="56" y="28" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="17" fill="#f0eeea">macOS</text>
+<text x="56" y="45" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="10" fill="#9a9894">Apple Silicon</text>
+</svg>

@@ -1,0 +1,47 @@
+[package]
+name = "redlnx-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+
+[dependencies]
+redlnx-common = { path = "../common" }
+
+# Image processing
+image = "0.25"
+jpeg-decoder = "0.3"
+turbojpeg = "1.5.1"
+heic-rs = "=0.1.1"
+rawler = "0.8"
+rawloader = "0.37.1"
+palette = "0.7"
+
+# Note: xmp-toolkit-rs requires additional setup
+
+# Content identity (contract D4: BLAKE3-256 full-content fingerprint)
+blake3 = "1"
+
+# Thumbnail / preview
+webp = "0.3"
+
+# Serialization
+serde.workspace = true
+
+# Utilities
+anyhow.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+walkdir.workspace = true
+rayon.workspace = true
+
+# Cache-bypassing read-back of copied files (`content_identity`).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# Differential EXIF oracle and synthetic fixture writer only.
+kamadak-exif = "0.6"
+tempfile = "3.14"

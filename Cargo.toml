@@ -1,0 +1,130 @@
+[workspace]
+members = [
+    "crates/core",
+    "crates/xmp",
+    "crates/engine",
+    "crates/interop",
+    "crates/ml",
+    "crates/app",
+    "crates/app-support",
+    "crates/app-commands-develop",
+    "crates/app-commands-catalog",
+    "crates/app-commands-workflow",
+    "crates/common",
+    "crates/render",
+    "crates/ncnn-sys",
+    "crates/catalog",
+]
+resolver = "3"
+exclude = [
+    "crates/core/vendor/rawler",
+    "crates/core/vendor/turbojpeg-sys",
+    "crates/render/vendor/jxl-encoder",
+    "crates/render/vendor/libaom-sys",
+    "crates/core/vendor/jxl",
+]
+
+[patch.crates-io]
+# 0.3.4 retains a full-image AC map for every tile; preserve codec bytes
+# while bounding those results to their own rectangles.
+jxl-encoder = { path = "crates/render/vendor/jxl-encoder" }
+# 1.2.0 builds libjpeg-turbo on the static CRT under MSVC; link it on the
+# DLL CRT that Rust and the other C dependencies use.
+turbojpeg-sys = { path = "crates/core/vendor/turbojpeg-sys" }
+# 0.8.0 trusts a lone strip's StripByteCounts; read it to EOF (DJI Mavic 3).
+rawler = { path = "crates/core/vendor/rawler" }
+# 0.18.1 builds libaom on the static CRT under MSVC; follow the target's CRT,
+# the DLL one that Rust and the other C dependencies use.
+libaom-sys = { path = "crates/render/vendor/libaom-sys" }
+# 0.8.0 trusts modular_16bit_sufficient, which DNG enhanced-image tiles set
+# while their modular streams exceed i16; decode modular data in 32 bits.
+jxl = { path = "crates/core/vendor/jxl" }
+
+[workspace.package]
+version = "0.42.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+# Async runtime
+tokio = { version = "1.40", features = ["full"] }
+
+# Error handling
+anyhow = "1.0"
+thiserror = "2"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Utilities
+uuid = { version = "1.10", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+# Parallel processing
+rayon = "1.10"
+num_cpus = "1.16"
+
+# Performance
+walkdir = "2.5"
+quick-xml = "0.41"
+
+# HTTP
+
+[profile.release]
+# Thin LTO over cargo's default 16 codegen units optimizes across crates in
+# parallel; fat LTO with a single unit serializes the final link on one core.
+# Tag releases still opt into fat LTO through the release workflow env.
+opt-level = 3
+lto = "thin"
+
+# The edit loop of the app and every harness binary. No cross-crate LTO: a
+# thin-LTO link re-optimizes the whole program on every build and in every
+# binary, while the export runs on the GPU and ONNX, which Rust LTO never
+# touches. Measured: the rebuild after an app edit takes less than half the
+# time, after a render edit about a third less, and the export stays
+# byte-identical at the same speed.
+[profile.release-fast]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+incremental = true
+strip = "debuginfo"
+
+# Render is one large crate: incremental reuse is per codegen unit. Its ~810
+# natural units merged into 256 reshuffle on an operator edit and rebuild 253
+# of them; unmerged at 4096 the same edit rebuilds 7, at half the time, while
+# each edit pays a few seconds more bookkeeping. 2048 keeps most of that gain.
+# Dependencies keep 16 and their sccache entries; the shipped `release` profile
+# stays at one unit with LTO.
+[profile.release-fast.package.redlnx-render]
+codegen-units = 2048
+
+# Dev-loop tuning. Our own crates stay at opt-level 0 so an edit recompiles
+# fast; debug info is slimmed to line tables (enough for backtraces) to cut
+# Windows link time. The `package."*"` override compiles every DEPENDENCY at
+# opt-level 3 instead: unoptimised, the RAW decode, render and image-processing
+# dependencies are far too slow at runtime, and they compile once then stay
+# cached, so dev preview and decode run fast with no hit to incremental rebuilds
+# of our code.
+[profile.dev]
+debug = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+# The `test` profile inherits `dev`, so these two crates — whose suites are
+# almost entirely our own number crunching — would run that math unoptimised.
+# The extra codegen is repaid by the suite: measured edit-and-test loop (touch
+# one file, rerun the crate suite) 23.5s -> 17.8s on render and 23.3s -> 14.2s
+# on engine. Every other member keeps the fast-to-compile dev default.
+[profile.test.package.redlnx-render]
+opt-level = 2
+
+[profile.test.package.redlnx-engine]
+opt-level = 2

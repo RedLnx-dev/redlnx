@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "effectId": "xferscene",
+  "settings": {
+    "density": 60,
+    "size": 1.1,
+    "speed": 26,
+    "chaos": 44,
+    "glow": 24,
+    "opacity": 100,
+    "scale": 95,
+    "angle": 0,
+    "color": "#ed4355",
+    "blend": "normal",
+    "seed": 42
+  }
+}

@@ -1,0 +1,23 @@
+# Maintainer: RedLnx <https://redlnx.dev>
+#
+# Repackages the files of the .deb the release builds. The release workflow
+# sets pkgver and puts the .deb beside this file as redlnx.deb.
+pkgname=redlnx
+pkgver=0.42.0
+pkgrel=1
+pkgdesc="A complete workstation for your photos: organize, develop and edit RAW files on your own computer"
+arch=('x86_64')
+url="https://redlnx.dev"
+license=('AGPL-3.0-only')
+depends=('glibc' 'gcc-libs' 'gtk3' 'webkit2gtk-4.1' 'vulkan-icd-loader' 'keyutils')
+optdepends=('vulkan-driver: rendering and models on the GPU')
+# The binaries ship as the release built them.
+options=('!strip' '!debug')
+source=('redlnx.deb')
+noextract=('redlnx.deb')
+sha256sums=('SKIP')
+
+package() {
+    bsdtar -xf "$srcdir/redlnx.deb" -C "$srcdir" 'data.tar.*'
+    bsdtar -xf "$srcdir"/data.tar.* -C "$pkgdir"
+}

@@ -1,0 +1,85 @@
+[package]
+name = "redlnx-app"
+default-run = "redlnx-app"
+autobins = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["gpu"]
+# wgpu preview acceleration (stage-2 spatial ops). DEFAULT-ON in the shipped
+# app: main() amortizes the one-time GpuContext init at startup and preview
+# stage-2 takes the GPU path. The CPU fallback stays automatic and logged —
+# headless / no-adapter hosts degrade to CPU at runtime init (the wgpu build
+# itself needs no GPU). `--no-default-features` drops the app-side GPU wiring;
+# the render crate keeps its own defaults unless built CPU-only.
+gpu = [
+    "redlnx-render/gpu",
+    "redlnx-app-support/gpu",
+    "redlnx-app-commands-develop/gpu",
+    "redlnx-app-commands-catalog/gpu",
+    "redlnx-app-commands-workflow/gpu",
+]
+# WebView inspector. Tauri wires it in automatically only for debug builds, and
+# the dev loop runs the `release-fast` profile, so without this the Linux
+# WebKitGTK build has no inspector and no way to bypass the asset cache. Opt-in
+# (`cargo tauri dev -- --features devtools`) so a shipped build never carries it.
+devtools = ["tauri/devtools"]
+# Diagnostic timing trace: one line per render event in `trace.log` beside
+# `client.log`, local only. A local build opts in with `--features diag-trace`;
+# the installer never does.
+diag-trace = ["redlnx-render/diag-trace", "redlnx-app-support/diag-trace"]
+
+[[bin]]
+name = "redlnx-app"
+path = "src/main.rs"
+
+[dependencies]
+redlnx-app-support = { path = "../app-support", default-features = false }
+redlnx-app-commands-develop = { path = "../app-commands-develop", default-features = false }
+redlnx-app-commands-catalog = { path = "../app-commands-catalog", default-features = false }
+redlnx-app-commands-workflow = { path = "../app-commands-workflow", default-features = false }
+redlnx-common = { path = "../common" }
+redlnx-catalog = { path = "../catalog" }
+redlnx-engine = { path = "../engine" }
+redlnx-ml = { path = "../ml" }
+redlnx-render = { path = "../render", features = ["ai-denoise"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tauri = { version = "2.3", features = ["protocol-asset", "macos-private-api"] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+image = "0.25"
+open = "5"
+
+# Runtime app-icon switch (src/app_icon.rs): shortcut icons on Windows, the
+# Dock image on macOS. Same versions Tauri already links.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+  "Win32_Storage_FileSystem",
+  "Win32_System_Com",
+  "Win32_UI_Shell",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSImage", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData"] }
+
+# SIGTERM, SIGINT and SIGHUP take the app's own exit (src/shutdown.rs).
+[target.'cfg(unix)'.dependencies]
+tokio = { workspace = true }
+
+[build-dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
+serde_json = { workspace = true }
+tauri-build = { version = "2", features = [] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+sha2 = "0.11"
+fs4 = "1.1"
+flate2 = "1"
+tar = "0.4"

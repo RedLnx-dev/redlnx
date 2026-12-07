@@ -1,0 +1,104 @@
+{
+  "genre": "event",
+  "status": "draft",
+  "labels": [
+    {
+      "key": "ritual-ceremony",
+      "prompts": ["a photo of a religious ritual ceremony"]
+    },
+    {
+      "key": "family-celebration",
+      "prompts": [
+        "a photo of a family celebration",
+        "a photo of a birthday celebration with the family"
+      ]
+    },
+    {
+      "key": "party",
+      "prompts": ["a photo of a party with people dancing"]
+    },
+    {
+      "key": "business",
+      "prompts": ["a photo of a business conference"]
+    },
+    {
+      "key": "photojournalism",
+      "prompts": [
+        "a press photo of a news event",
+        "a photo of a street protest"
+      ]
+    },
+    {
+      "key": "fashion-show",
+      "prompts": ["a photo of models walking a fashion show runway"]
+    },
+    {
+      "key": "cosplay",
+      "prompts": ["a photo of cosplayers in costume at a convention"]
+    },
+    {
+      "key": "reenactment",
+      "prompts": ["a photo of a historical reenactment"]
+    },
+    {
+      "key": "larp",
+      "prompts": ["a photo of a live action role playing game outdoors"]
+    },
+    {
+      "key": "concert",
+      "prompts": ["a photo of a live music concert"]
+    },
+    {
+      "key": "sport",
+      "prompts": ["a photo of a sports competition"]
+    },
+    {
+      "key": "performing-arts",
+      "prompts": ["a photo of a stage performance"]
+    },
+    {
+      "key": "guest-arrival",
+      "prompts": ["a photo of guests arriving at an event"]
+    },
+    {
+      "key": "speech",
+      "prompts": ["a photo of someone speaking to an audience at an event"]
+    },
+    {
+      "key": "dinner-table",
+      "prompts": ["a photo of a set dinner table at an event"]
+    },
+    {
+      "key": "toast",
+      "prompts": ["a photo of people toasting with glasses"]
+    },
+    {
+      "key": "cake-moment",
+      "prompts": ["a photo of a celebration cake with candles"]
+    },
+    {
+      "key": "dancing",
+      "prompts": ["a photo of people dancing at a party"]
+    },
+    {
+      "key": "group-photo",
+      "prompts": ["a group photo of people posing at an event"]
+    },
+    {
+      "key": "candid-guest",
+      "prompts": ["a candid photo of a guest at an event"]
+    },
+    {
+      "key": "decoration-detail",
+      "prompts": ["a close-up photo of event decorations"]
+    },
+    {
+      "key": "kids-playing",
+      "prompts": ["a photo of children playing at a family event"]
+    },
+    {
+      "key": "venue-wide",
+      "prompts": ["a wide photo of an event venue"]
+    }
+  ]
+}

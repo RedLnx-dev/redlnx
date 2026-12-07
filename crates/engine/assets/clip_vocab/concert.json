@@ -1,0 +1,69 @@
+{
+  "genre": "concert",
+  "status": "draft",
+  "labels": [
+    {
+      "key": "rock",
+      "prompts": [
+        "a photo of a rock band playing live on stage",
+        "a photo of a live rock concert"
+      ]
+    },
+    {
+      "key": "orchestral",
+      "prompts": ["a photo of an orchestra performing in a concert hall"]
+    },
+    {
+      "key": "choral",
+      "prompts": ["a photo of a choir singing at a concert"]
+    },
+    {
+      "key": "dj",
+      "prompts": ["a photo of a dj playing behind the decks at a club"]
+    },
+    {
+      "key": "street",
+      "prompts": ["a photo of a street musician playing outdoors"]
+    },
+    {
+      "key": "soundcheck",
+      "prompts": ["a photo of musicians during the soundcheck on an empty stage"]
+    },
+    {
+      "key": "stage-wide",
+      "prompts": ["a wide photo of a lit concert stage seen from the audience"]
+    },
+    {
+      "key": "singer-closeup",
+      "prompts": ["a close-up photo of a singer at the microphone"]
+    },
+    {
+      "key": "guitarist",
+      "prompts": ["a photo of a guitarist playing on stage"]
+    },
+    {
+      "key": "drummer",
+      "prompts": ["a photo of a drummer behind the drum kit on stage"]
+    },
+    {
+      "key": "crowd",
+      "prompts": ["a photo of the audience watching a concert"]
+    },
+    {
+      "key": "moshpit",
+      "prompts": ["a photo of crowd surfing in the mosh pit at a concert"]
+    },
+    {
+      "key": "backstage",
+      "prompts": ["a photo of musicians backstage before the show"]
+    },
+    {
+      "key": "encore",
+      "prompts": ["a photo of the band bowing at the end of the concert"]
+    },
+    {
+      "key": "stage-lighting",
+      "prompts": ["a photo of concert stage lights and smoke"]
+    }
+  ]
+}

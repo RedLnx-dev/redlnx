@@ -1,0 +1,278 @@
+// RedLnx - 2026 - Read the manifesto : https://redlnx.dev
+// Agpl3 - © Daniele Di Egidio
+//
+//
+//                  ▄
+//                  █   ▄
+//                 █▀  ▄▀
+//               ▄██▒▄▄█
+//              ▄███▄▄███▄▄
+//    ▒▒▒▒▒▒▒▒▒▄████████████      ██████╗ ███████╗██████╗ ██╗     ███╗   ██╗██╗  ██╗
+//      ▒▒▒▒▒▒▀███████████▄██▄    ██╔══██╗██╔════╝██╔══██╗██║     ████╗  ██║╚██╗██╔╝
+//        ▒▒▒▒▄████████████████   ██████╔╝█████╗  ██║  ██║██║     ██╔██╗ ██║ ╚███╔╝
+//           ▄████████████████    ██╔══██╗██╔══╝  ██║  ██║██║     ██║╚██╗██║ ██╔██╗
+//          ▄███████████▀▀▀▀▀▀    ██║  ██║███████╗██████╔╝███████╗██║ ╚████║██╔╝ ██╗
+//          ██████▀▒▒▀██▄         ╚═╝  ╚═╝╚══════╝╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝
+//         ████▀▀▒▒▒▒▒▀██▄
+//        ██▀▀       ▒▒▒███
+//       ▀▀              ▀▀█
+//
+//    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
+//    A. Gramsci
+//
+
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Edited photos reach the library. The preview store keys a file by asset id
+// and tier only, so the grid, the filmstrip and the viewer serve whatever sits
+// there; this writes the settled develop frame over the camera rendition. The
+// pixels come from the frame already on screen: its display tail reruns on the
+// resident tonescale checkpoint with the photo's own film, both sizes are
+// fitted on the device and read back once each, two WebP encodes, on a
+// background CPU quota. A photo Mood develops without opening it is published
+// the same way from its own tonescale checkpoint (`publish_asset`).
+//
+// Nothing renders while a photo is on screen: a save marks the session dirty,
+// and the previews are written once, when the session is left. Opening an
+// edited photo only checks whether its stored files already are its develop
+// (the `develop_preview` stage mark, then the file dates against the develop
+// history) and, when not, marks the session dirty too, which heals a purged
+// cache, a first run or a lost publish on the next leave.
+
+use std::sync::OnceLock;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, State};
+
+use crate::state::AppState;
+
+pub const LIBRARY_PREVIEW_UPDATED_EVENT: &str = "library-preview-updated";
+
+static APP: OnceLock<AppHandle> = OnceLock::new();
+
+pub fn install(app: AppHandle) {
+    let _ = APP.set(app);
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryPreviewUpdated {
+    pub asset_id: String,
+    pub photo_path: String,
+}
+
+/// Tell the library a photo's stored previews changed.
+pub(crate) fn notify_library_preview(asset_id: &str, photo_path: &str) {
+    if let Some(app) = APP.get() {
+        let _ = app.emit(
+            LIBRARY_PREVIEW_UPDATED_EVENT,
+            LibraryPreviewUpdated {
+                asset_id: asset_id.to_string(),
+                photo_path: photo_path.to_string(),
+            },
+        );
+    }
+}
+
+/// The open photo's library previews are stale (a save landed, or the open
+/// found them older than its develop): leaving it publishes them.
+pub(crate) fn mark_dirty(state: &AppState, photo_path: &std::path::Path) {
+    if let Ok(mut guard) = state.manual_edit.0.lock()
+        && let Some(session) = guard.as_mut()
+        && session.photo_path == photo_path
+    {
+        session.preview_dirty = true;
+    }
+}
+
+/// The open session is being left: publish its photo in the background if it
+/// is dirty. Takes only Arcs out of the session, so the caller does not wait
+/// on the render.
+pub(crate) fn publish_if_dirty(state: &AppState) {
+    #[cfg(feature = "gpu")]
+    {
+        let large_dim = super::library_previews::configured_large_target();
+        let source = {
+            let Ok(mut guard) = state.manual_edit.0.lock() else {
+                return;
+            };
+            let Some(session) = guard.as_mut().filter(|session| session.preview_dirty) else {
+                return;
+            };
+            session.preview_dirty = false;
+            super::look_thumbs::source_from_session(session, large_dim)
+        };
+        let Ok(source) = source else {
+            return;
+        };
+        let pack = source.photo_pack(&state.pack_looks());
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = publish(source, pack, large_dim).await {
+                tracing::warn!(%error, "develop preview publish on leave failed");
+            }
+        });
+    }
+    #[cfg(not(feature = "gpu"))]
+    let _ = state;
+}
+
+/// Opening an edited photo (a catalog develop, an XMP develop or saved RedLnx
+/// history): when its stored files are not that develop yet, mark the session
+/// dirty so leaving the photo publishes it. Renders nothing. `true` = marked.
+#[tauri::command]
+pub async fn publish_develop_preview(
+    state: State<'_, AppState>,
+    photo_path: String,
+) -> Result<bool, String> {
+    let path = std::path::PathBuf::from(&photo_path);
+    // An lrcat import's develop lives in the catalog, not in an XMP or in
+    // RedLnx history: all three count as an edit.
+    let loaded_develop = {
+        let guard = state
+            .manual_edit
+            .0
+            .lock()
+            .map_err(|_| "manual-edit session lock poisoned")?;
+        match guard.as_ref() {
+            Some(session) if session.photo_path == path => {
+                session.xmp_loaded || session.catalog_develop
+            }
+            _ => return Ok(false),
+        }
+    };
+    let placement = state.collateral_placement()?;
+    let store = redlnx_catalog::Store::new(super::library::library_pool().await?);
+    let ids = store
+        .asset_ids_for_paths(std::slice::from_ref(&photo_path))
+        .await
+        .map_err(|error| error.to_string())?;
+    let Some(asset_uuid) = ids.get(&photo_path).copied() else {
+        return Ok(false);
+    };
+    let developed = store
+        .develop_preview_done(asset_uuid)
+        .await
+        .map_err(|error| error.to_string())?;
+    let sidecar = redlnx_catalog::photo_sidecar_path(&path, &placement)
+        .map_err(|error| format!("failed to resolve the sidecar path: {error}"))?;
+    let root = super::library::previews_root();
+    let id = asset_uuid.to_string();
+    let stale = tauri::async_runtime::spawn_blocking(move || {
+        use redlnx_core::preview_store::{self, Tier};
+        let modified = |path: &std::path::Path| {
+            std::fs::metadata(path)
+                .and_then(|meta| meta.modified())
+                .ok()
+        };
+        let edited_at = modified(&sidecar);
+        let thumb_at =
+            preview_store::stored_path(&root, &id, Tier::Thumb).and_then(|thumb| modified(&thumb));
+        // The viewer tier is LRU-capped: an evicted developed Large would come
+        // back from the camera while the grid still shows the develop.
+        let large_kept = preview_store::has(&root, &id, Tier::Large);
+        // Dates first: developed files at least as new as the history are
+        // current, and the history is parsed only when a publish is in question.
+        if developed
+            && large_kept
+            && thumb_at.is_some_and(|written| edited_at.is_none_or(|edited| written >= edited))
+        {
+            return false;
+        }
+        loaded_develop
+            || (edited_at.is_some()
+                && redlnx_catalog::read_history_file(&sidecar).is_ok_and(|steps| !steps.is_empty()))
+    })
+    .await
+    .map_err(|error| format!("preview freshness task panicked: {error}"))?;
+    if stale {
+        mark_dirty(&state, &path);
+    }
+    Ok(stale)
+}
+
+#[cfg(feature = "gpu")]
+async fn publish(
+    source: super::look_thumbs::SettledSource,
+    pack: Option<redlnx_render::PostLut>,
+    large_dim: u32,
+) -> Result<Option<String>, String> {
+    let photo_path = source.photo_path.to_string_lossy().into_owned();
+    let store = redlnx_catalog::Store::new(super::library::library_pool().await?);
+    let ids = store
+        .asset_ids_for_paths(std::slice::from_ref(&photo_path))
+        .await
+        .map_err(|error| error.to_string())?;
+    let Some(asset_uuid) = ids.get(&photo_path).copied() else {
+        return Ok(None);
+    };
+    publish_asset(&store, asset_uuid, source, pack, large_dim)
+        .await
+        .map(Some)
+}
+
+/// Write a developed photo's viewer preview and thumbnail from its settled
+/// source, both fitted on the device from one display tail, then mark them
+/// as its develop and tell the library. Returns the asset id.
+#[cfg(feature = "gpu")]
+pub(crate) async fn publish_asset(
+    store: &redlnx_catalog::Store,
+    asset_uuid: uuid::Uuid,
+    source: super::look_thumbs::SettledSource,
+    pack: Option<redlnx_render::PostLut>,
+    large_dim: u32,
+) -> Result<String, String> {
+    use redlnx_core::preview_store::{self, Tier};
+    use redlnx_core::previews::{DEFAULT_WEBP_QUALITY, THUMB_MAX_DIM};
+
+    let photo_path = source.photo_path.to_string_lossy().into_owned();
+    let asset_id = asset_uuid.to_string();
+    let root = super::library::previews_root();
+    let quota = redlnx_app::governor::governor()
+        .acquire(redlnx_app::governor::JobKind::DevelopPreview)
+        .await;
+    let cap_bytes = super::library_previews::configured_cap_bytes();
+    let id = asset_id.clone();
+    tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        let _quota = quota;
+        let started = std::time::Instant::now();
+        let mut fitted =
+            super::look_thumbs::render_settled(source, pack, &[large_dim, THUMB_MAX_DIM])?
+                .into_iter();
+        let (Some(large), Some(thumb)) = (fitted.next(), fitted.next()) else {
+            return Err("develop preview not rendered".to_string());
+        };
+        let large = image::DynamicImage::ImageRgb8(redlnx_render::pipeline::to_output_u8_dithered(
+            &large,
+            redlnx_render::color::OutputProfile::Srgb,
+        ));
+        let written =
+            preview_store::write_webp(&root, &id, Tier::Large, &large, DEFAULT_WEBP_QUALITY)
+                .map_err(|error| format!("failed to write the viewer preview: {error}"))?;
+        let bytes = std::fs::metadata(&written)
+            .map(|meta| meta.len())
+            .unwrap_or(0);
+        preview_store::enforce_lru_amortized(&root, cap_bytes, bytes);
+        let thumb = image::DynamicImage::ImageRgb8(redlnx_render::pipeline::to_output_u8_dithered(
+            &thumb,
+            redlnx_render::color::OutputProfile::Srgb,
+        ));
+        preview_store::write_webp(&root, &id, Tier::Thumb, &thumb, DEFAULT_WEBP_QUALITY)
+            .map_err(|error| format!("failed to write the thumbnail: {error}"))?;
+        redlnx_common::trace_event!(
+            "develop_preview",
+            "total_ms={} large_dim={}",
+            started.elapsed().as_millis() as u64,
+            large_dim
+        );
+        Ok(())
+    })
+    .await
+    .map_err(|error| format!("develop preview task panicked: {error}"))??;
+    super::scene_sample::published(&photo_path);
+    // The rebuild in Settings spares what this marks.
+    if let Err(error) = store.mark_develop_preview_done(asset_uuid).await {
+        tracing::warn!(%error, "develop preview mark failed");
+    }
+    notify_library_preview(&asset_id, &photo_path);
+    Ok(asset_id)
+}

@@ -1,0 +1,50 @@
+[package]
+name = "redlnx-ml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+redlnx-common = { path = "../common" }
+
+# ML framework - ONNX Runtime bindings.
+# The binding is pinned independently of the managed runtime. api-31 refuses
+# a core older than 1.31; load-dynamic prevents upstream binary downloads.
+# rc.15 requires an explicit feature for every registered provider.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["api-31", "load-dynamic", "ndarray", "half", "cuda", "rocm", "migraphx", "webgpu", "coreml", "directml"] }
+
+# Image processing
+image = "0.25"
+
+# N-dimensional arrays for tensor preprocessing (must match ort's ndarray version)
+ndarray = "0.17"
+# ZIM's embeddings, exchanged and cached in half precision
+half = "2"
+rayon.workspace = true
+num_cpus.workspace = true
+
+# Every run-time download (`download.rs`), CLIP weights included, + mT5 tokenizer.
+# `system-proxy` reads the Windows and macOS proxy settings.
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls", "system-proxy"] }
+# Free space on the download volume
+fs4 = "1.1"
+tokenizers = { version = "0.23.1", default-features = false, features = ["onig"] }
+dirs = "7"
+
+# Utilities
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+hex = "0.4"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+# DXGI's adapter list: DirectML runs on the render's adapter (runtime.rs).
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dxgi"] }
+
+[dev-dependencies]
+# Provider logs on stderr in the development examples
+tracing-subscriber.workspace = true
