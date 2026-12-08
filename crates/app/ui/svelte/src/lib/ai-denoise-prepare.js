@@ -26,7 +26,7 @@
 // opens; which of the two happens is the photographer's call, remembered.
 
 import { denoisePrecomputeEnqueue, denoisePrecomputeProbe } from './jobs-bridge.js';
-import { manualEdit } from './store-bridge.js';
+import { core, manualEdit } from './store-bridge.js';
 import { showToast } from '../../shared/toast.js';
 
 const CHOICE_KEY = 'redlnx.paste.aiDenoisePrepare';
@@ -65,9 +65,11 @@ export function prepareAiDenoiseAfterPaste(adjustments, groups, paths) {
     window.dispatchEvent(new CustomEvent('redlnx:ai-denoise-settings-pasted'));
     return;
   }
-  // The open photo's session prepares its own plane, and a photo whose plane
-  // is already written has nothing to prepare.
-  const open = manualEdit.getState().photoPath;
+  // The photo open in Develop has a session that prepares its own plane (out
+  // of Develop the session is closed), and a photo whose plane is already
+  // written has nothing to prepare.
+  const developing = ['manual-edit-svelte', 'mood'].includes(core.getState().currentSection);
+  const open = developing ? manualEdit.getState().photoPath : null;
   const unique = [...new Set((paths || []).filter((path) => path && path !== open))];
   missingPlanes(unique).then(startAiDenoisePreparation).catch((error) => showToast(String(error), 'error'));
 }
