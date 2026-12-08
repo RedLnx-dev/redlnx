@@ -54,32 +54,6 @@ impl EncodeTimings {
     }
 }
 
-/// A non-sRGB output must be ICC-tagged or colour-managed apps read it as sRGB.
-/// Only JPEG, PNG, lossless WebP and TIFF can embed one; the rest are refused.
-/// Tiff32Float is always self-tagged scene-linear Rec.2020, so exempt.
-fn check_profile_supported(options: &RenderOptions) -> Result<()> {
-    let profile = options.output_profile;
-    if !profile.is_srgb()
-        && !matches!(
-            options.format,
-            OutputFormat::Jpeg
-                | OutputFormat::Png
-                | OutputFormat::Png16
-                | OutputFormat::WebpLossless
-                | OutputFormat::Tiff16
-                | OutputFormat::Tiff32Float
-        )
-    {
-        return Err(crate::RenderError::Encode(format!(
-            "output profile '{}' can only be exported to JPEG, PNG, PNG16, TIFF or \
-             lossless WebP (no ICC embedding for {:?} yet)",
-            profile.token(),
-            options.format
-        )));
-    }
-    Ok(())
-}
-
 pub fn encode(
     image: &LinearImage,
     output_path: &Path,
@@ -87,7 +61,6 @@ pub fn encode(
 ) -> Result<EncodeTimings> {
     let started = std::time::Instant::now();
     let profile = options.output_profile;
-    check_profile_supported(options)?;
     let mut timings = match options.format {
         OutputFormat::Jpeg => jpeg::encode(
             image,
@@ -97,9 +70,23 @@ pub fn encode(
             options.metadata.as_ref(),
             options.resolution_dpi,
         ),
-        OutputFormat::Webp => webp::encode_lossy(image, output_path, options.quality),
-        OutputFormat::WebpLossless => webp::encode_lossless(image, output_path, profile),
-        OutputFormat::Avif => avif::encode(image, output_path, options.quality),
+        OutputFormat::Webp => webp::encode_lossy(
+            image,
+            output_path,
+            options.quality,
+            profile,
+            options.metadata.as_ref(),
+        ),
+        OutputFormat::WebpLossless => {
+            webp::encode_lossless(image, output_path, profile, options.metadata.as_ref())
+        }
+        OutputFormat::Avif => avif::encode(
+            image,
+            output_path,
+            options.quality,
+            profile,
+            options.metadata.as_ref(),
+        ),
         OutputFormat::Png => png::encode_8bit(
             image,
             output_path,
@@ -141,7 +128,6 @@ pub fn encode_to_memory(
 ) -> Result<(Vec<u8>, EncodeTimings)> {
     let started = std::time::Instant::now();
     let profile = options.output_profile;
-    check_profile_supported(options)?;
     let (bytes, mut timings) = match options.format {
         OutputFormat::Jpeg => jpeg::encode_to_vec(
             image,
@@ -150,9 +136,15 @@ pub fn encode_to_memory(
             options.metadata.as_ref(),
             options.resolution_dpi,
         ),
-        OutputFormat::Webp => webp::encode_lossy_to_vec(image, options.quality),
-        OutputFormat::WebpLossless => webp::encode_lossless_to_vec(image, profile),
-        OutputFormat::Avif => avif::encode_to_vec(image, options.quality),
+        OutputFormat::Webp => {
+            webp::encode_lossy_to_vec(image, options.quality, profile, options.metadata.as_ref())
+        }
+        OutputFormat::WebpLossless => {
+            webp::encode_lossless_to_vec(image, profile, options.metadata.as_ref())
+        }
+        OutputFormat::Avif => {
+            avif::encode_to_vec(image, options.quality, profile, options.metadata.as_ref())
+        }
         OutputFormat::Png => png::encode_8bit_to_vec(
             image,
             profile,

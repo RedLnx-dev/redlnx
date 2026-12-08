@@ -227,6 +227,63 @@ fn png_chunk_end(bytes: &[u8], at: usize) -> Result<usize> {
         .ok_or_else(|| RenderError::Encode("png metadata: truncated chunk".to_string()))
 }
 
+/// The extended WebP container (`VP8X`) around the image chunk of a
+/// simple-format file, with the ICC profile, EXIF and XMP in the order the
+/// format sets. A file with none of the three is returned as it is.
+pub(crate) fn webp_container(
+    simple: Vec<u8>,
+    width: u32,
+    height: u32,
+    icc: Option<&[u8]>,
+    exif: Option<&[u8]>,
+    xmp: Option<&[u8]>,
+) -> Result<Vec<u8>> {
+    if icc.is_none() && exif.is_none() && xmp.is_none() {
+        return Ok(simple);
+    }
+    if simple.len() < 20
+        || &simple[..4] != b"RIFF"
+        || &simple[8..12] != b"WEBP"
+        || !matches!(&simple[12..16], b"VP8 " | b"VP8L")
+    {
+        return Err(RenderError::Encode("webp: not a simple-format file".into()));
+    }
+    let flags =
+        u8::from(icc.is_some()) << 5 | u8::from(exif.is_some()) << 3 | u8::from(xmp.is_some()) << 2;
+    let mut vp8x = vec![flags, 0, 0, 0];
+    vp8x.extend_from_slice(&(width - 1).to_le_bytes()[..3]);
+    vp8x.extend_from_slice(&(height - 1).to_le_bytes()[..3]);
+    let mut body = b"WEBP".to_vec();
+    body.extend(riff_chunk(*b"VP8X", &vp8x));
+    if let Some(icc) = icc {
+        body.extend(riff_chunk(*b"ICCP", icc));
+    }
+    body.extend_from_slice(&simple[12..]);
+    if let Some(exif) = exif {
+        body.extend(riff_chunk(*b"EXIF", exif));
+    }
+    if let Some(xmp) = xmp {
+        body.extend(riff_chunk(*b"XMP ", xmp));
+    }
+    let size = u32::try_from(body.len())
+        .map_err(|_| RenderError::Encode("webp: file over 4 GB".into()))?;
+    let mut file = b"RIFF".to_vec();
+    file.extend_from_slice(&size.to_le_bytes());
+    file.extend(body);
+    Ok(file)
+}
+
+/// A RIFF chunk, padded to an even length.
+fn riff_chunk(kind: [u8; 4], data: &[u8]) -> Vec<u8> {
+    let mut chunk = kind.to_vec();
+    chunk.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    chunk.extend_from_slice(data);
+    if data.len() % 2 == 1 {
+        chunk.push(0);
+    }
+    chunk
+}
+
 fn png_chunk(kind: [u8; 4], data: &[u8]) -> Vec<u8> {
     let mut chunk = Vec::with_capacity(12 + data.len());
     chunk.extend_from_slice(&(data.len() as u32).to_be_bytes());

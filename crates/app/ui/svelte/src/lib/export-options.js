@@ -76,7 +76,7 @@ export function formatWritesPhysicalResolution(format) {
 }
 
 export function formatHasSelectableOutputProfile(format) {
-  return !['webp', 'avif', 'tiff32f'].includes(format);
+  return format !== 'tiff32f';
 }
 
 /// Mirrors `OutputFormat::takes_watermark`: the backend never brands a

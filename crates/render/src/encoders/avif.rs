@@ -27,35 +27,44 @@
 // statically linked from `libavif-sys`. On by default; the feature allows
 // no-AVIF builds.
 //
-// Signalling: 4:4:4, BT.601 matrix, full range, nclx BT.709 primaries + sRGB
-// transfer, 10-bit AV1.
-//
-// sRGB only: libavif could attach an ICC (`avifImageSetProfileICC`) or another
-// nclx, but this path does not, so `encoders::encode` refuses a non-sRGB output
-// profile instead of writing it untagged.
+// Signalling: 4:4:4, BT.601 matrix, full range, 10-bit AV1. sRGB is tagged
+// with nclx BT.709 primaries and sRGB transfer; a wider profile with its ICC,
+// the nclx primaries and transfer left unspecified. EXIF and XMP ride as items.
 
 use std::path::Path;
 
+use crate::color::OutputProfile;
 use crate::encoders::EncodeTimings;
 use crate::pipeline::LinearImage;
-use crate::{RenderError, Result};
+use crate::{ExportMetadata, RenderError, Result};
 
 #[cfg(feature = "avif")]
-pub fn encode(image: &LinearImage, output_path: &Path, quality: u8) -> Result<EncodeTimings> {
+pub fn encode(
+    image: &LinearImage,
+    output_path: &Path,
+    quality: u8,
+    profile: OutputProfile,
+    export_metadata: Option<&ExportMetadata>,
+) -> Result<EncodeTimings> {
     use std::fs::File;
     use std::io::BufWriter;
 
     let file = File::create(output_path)?;
     let writer = BufWriter::new(file);
-    encode_into(image, writer, quality)
+    encode_into(image, writer, quality, profile, export_metadata)
 }
 
 /// Audit-only RAM sink, so a benchmark times the codec apart from the file
 /// write. Product exports stream to file in [`encode`].
 #[cfg(feature = "avif")]
-pub fn encode_to_vec(image: &LinearImage, quality: u8) -> Result<(Vec<u8>, EncodeTimings)> {
+pub fn encode_to_vec(
+    image: &LinearImage,
+    quality: u8,
+    profile: OutputProfile,
+    export_metadata: Option<&ExportMetadata>,
+) -> Result<(Vec<u8>, EncodeTimings)> {
     let mut sink = Vec::new();
-    let timings = encode_into(image, &mut sink, quality)?;
+    let timings = encode_into(image, &mut sink, quality, profile, export_metadata)?;
     Ok((sink, timings))
 }
 
@@ -64,19 +73,28 @@ fn encode_into<W: std::io::Write>(
     image: &LinearImage,
     mut sink: W,
     quality: u8,
+    profile: OutputProfile,
+    export_metadata: Option<&ExportMetadata>,
 ) -> Result<EncodeTimings> {
+    use crate::encoders::metadata;
     use crate::pipeline::to_output_u8_dithered;
 
     let started = std::time::Instant::now();
-    let buffer = to_output_u8_dithered(image, crate::color::OutputProfile::Srgb);
+    let buffer = to_output_u8_dithered(image, profile);
     let convert_quantize_us = started.elapsed().as_micros() as u64;
     let started = std::time::Instant::now();
+    let icc = (!profile.is_srgb()).then(|| crate::icc::icc_bytes(profile));
     let encoded = aom::encode_rgb8(
         buffer.as_raw(),
         buffer.width(),
         buffer.height(),
         aom::quality(quality),
         rayon::current_num_threads(),
+        aom::Tags {
+            icc: icc.as_deref(),
+            exif: metadata::exif_payload(export_metadata).as_deref(),
+            xmp: metadata::xmp_packet(export_metadata).as_deref(),
+        },
     )?;
     sink.write_all(encoded.as_slice())
         .and_then(|()| sink.flush())
@@ -183,6 +201,14 @@ mod aom {
         )))
     }
 
+    /// What the file says of its pixels beside them: an ICC profile in place of
+    /// the sRGB nclx, EXIF, XMP.
+    pub struct Tags<'a> {
+        pub icc: Option<&'a [u8]>,
+        pub exif: Option<&'a [u8]>,
+        pub xmp: Option<&'a [u8]>,
+    }
+
     /// Encode tightly packed RGB8 into a complete AVIF file in memory.
     pub fn encode_rgb8(
         pixels: &[u8],
@@ -190,6 +216,7 @@ mod aom {
         height: u32,
         quality: i32,
         threads: usize,
+        tags: Tags<'_>,
     ) -> Result<Output> {
         assert_eq!(pixels.len(), width as usize * height as usize * 3);
         let threads = i32::try_from(threads.max(1)).unwrap_or(i32::MAX);
@@ -204,9 +231,31 @@ mod aom {
                 return Err(RenderError::Encode("avif: image allocation failed".into()));
             }
             (*image.0).yuvRange = sys::AVIF_RANGE_FULL;
-            (*image.0).colorPrimaries = sys::AVIF_COLOR_PRIMARIES_BT709 as _;
-            (*image.0).transferCharacteristics = sys::AVIF_TRANSFER_CHARACTERISTICS_SRGB as _;
             (*image.0).matrixCoefficients = sys::AVIF_MATRIX_COEFFICIENTS_BT601 as _;
+            if let Some(icc) = tags.icc {
+                check(
+                    sys::avifImageSetProfileICC(image.0, icc.as_ptr(), icc.len()),
+                    "icc",
+                )?;
+                (*image.0).colorPrimaries = sys::AVIF_COLOR_PRIMARIES_UNSPECIFIED as _;
+                (*image.0).transferCharacteristics =
+                    sys::AVIF_TRANSFER_CHARACTERISTICS_UNSPECIFIED as _;
+            } else {
+                (*image.0).colorPrimaries = sys::AVIF_COLOR_PRIMARIES_BT709 as _;
+                (*image.0).transferCharacteristics = sys::AVIF_TRANSFER_CHARACTERISTICS_SRGB as _;
+            }
+            if let Some(exif) = tags.exif {
+                check(
+                    sys::avifImageSetMetadataExif(image.0, exif.as_ptr(), exif.len()),
+                    "exif",
+                )?;
+            }
+            if let Some(xmp) = tags.xmp {
+                check(
+                    sys::avifImageSetMetadataXMP(image.0, xmp.as_ptr(), xmp.len()),
+                    "xmp",
+                )?;
+            }
 
             let mut rgb = sys::avifRGBImage::default();
             sys::avifRGBImageSetDefaults(&mut rgb, image.0);
@@ -244,14 +293,25 @@ mod aom {
 }
 
 #[cfg(not(feature = "avif"))]
-pub fn encode(_image: &LinearImage, _output_path: &Path, _quality: u8) -> Result<EncodeTimings> {
+pub fn encode(
+    _image: &LinearImage,
+    _output_path: &Path,
+    _quality: u8,
+    _profile: OutputProfile,
+    _export_metadata: Option<&ExportMetadata>,
+) -> Result<EncodeTimings> {
     Err(RenderError::Encode(
         "AVIF support is not compiled in. Rebuild with `--features avif`.".into(),
     ))
 }
 
 #[cfg(not(feature = "avif"))]
-pub fn encode_to_vec(_image: &LinearImage, _quality: u8) -> Result<(Vec<u8>, EncodeTimings)> {
+pub fn encode_to_vec(
+    _image: &LinearImage,
+    _quality: u8,
+    _profile: OutputProfile,
+    _export_metadata: Option<&ExportMetadata>,
+) -> Result<(Vec<u8>, EncodeTimings)> {
     Err(RenderError::Encode(
         "AVIF support is not compiled in. Rebuild with `--features avif`.".into(),
     ))

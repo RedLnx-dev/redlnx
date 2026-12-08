@@ -53,7 +53,7 @@ describe('batch export payload', () => {
       embedMetadata: true,
       lrSeamV1: false,
     };
-    expect(buildBatchExportPayload({ ...base, format: 'avif', outputProfile: 'display-p3' }).outputProfile).toBe('srgb');
+    expect(buildBatchExportPayload({ ...base, format: 'avif', outputProfile: 'display-p3' }).outputProfile).toBe('display-p3');
     expect(buildBatchExportPayload({ ...base, format: 'tiff32f', outputProfile: 'adobe-rgb' }).outputProfile).toBe('rec2020');
   });
 });

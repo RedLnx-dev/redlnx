@@ -148,7 +148,7 @@ describe('multi-target build', () => {
     expect(formatWritesPhysicalResolution('webp')).toBe(false);
     expect(formatWritesPhysicalResolution('webp-lossless')).toBe(false);
     expect(formatWritesPhysicalResolution('avif')).toBe(false);
-    expect(outputProfileForFormat('avif', 'display-p3')).toBe('srgb');
+    expect(outputProfileForFormat('avif', 'display-p3')).toBe('display-p3');
     expect(outputProfileForFormat('tiff32f', 'adobe-rgb')).toBe('rec2020');
     expect(outputProfileForFormat('png16', 'display-p3')).toBe('display-p3');
   });
