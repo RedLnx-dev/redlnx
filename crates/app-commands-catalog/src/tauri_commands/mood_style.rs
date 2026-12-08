@@ -26,8 +26,9 @@
 // A style from the Mood gallery on a photo or a set: the styles drawer's
 // plan, predicted from each photo's develop without its Mood, then the Mood
 // put back on top of the style's levers. The command returns once the catalog
-// holds the style, with the develop of the photo open in the page (`open`) so
-// the big photo shows it; the thumbnails follow in the background.
+// holds the style; the thumbnails follow in the background. The photo open in
+// the page (`open`) takes it on the develop its session holds, a virtual
+// copy's own included, and the session saves it.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -42,13 +43,19 @@ use tauri::{AppHandle, Manager};
 use super::log_command_error;
 use crate::state::AppState;
 
+#[derive(serde::Deserialize)]
+pub struct OpenDevelop {
+    path: String,
+    adjustments: DevelopSettings,
+}
+
 #[tauri::command]
 pub async fn mood_apply_style(
     app: AppHandle,
     style_id: String,
     paths: Vec<String>,
     strength: Option<f32>,
-    open: Option<String>,
+    open: Option<OpenDevelop>,
 ) -> Result<Option<DevelopSettings>, String> {
     // Tauri builds a command's future on the main thread (1 MB on Windows):
     // the plan's future lives on the heap.
@@ -75,7 +82,7 @@ async fn apply(
     style_id: String,
     paths: Vec<String>,
     strength: Option<f32>,
-    open: Option<String>,
+    open: Option<OpenDevelop>,
 ) -> Result<Option<DevelopSettings>, String> {
     // Saved as of this read: a set write landing while the style plans is
     // newer and keeps its levers.
@@ -88,9 +95,14 @@ async fn apply(
     );
     let develops = develops.map_err(|error| error.to_string())?;
     let photos = photos.map_err(|error| error.to_string())?;
+    let open_path = open.as_ref().map(|open| open.path.clone());
     let targets: Vec<String> = paths
         .into_iter()
-        .filter(|path| photos.get(path).is_some_and(|photo| !photo.has_copies))
+        .filter(|path| {
+            photos
+                .get(path)
+                .is_some_and(|photo| open_path.as_ref() == Some(path) || !photo.has_copies)
+        })
         .collect();
     // The photos never developed here read their XMP and EXIF, from a NAS too:
     // on the Governor's share, not on the global pool the open photo renders on.
@@ -104,6 +116,9 @@ async fn apply(
             targets
                 .into_par_iter()
                 .filter_map(|path| {
+                    if let Some(open) = open.as_ref().filter(|open| open.path == path) {
+                        return Some((path, (open.adjustments.clone(), None)));
+                    }
                     let resolved = current_develop(Path::new(&path), develops.get(&path)).ok()?;
                     Some((path, resolved))
                 })
@@ -127,6 +142,7 @@ async fn apply(
     )
     .await?;
     let mut written = Vec::new();
+    let mut opened = None;
     for entry in &plan.plan.entries {
         if matches!(entry.verdict.decision, StyleDecision::Abstain { .. }) {
             continue;
@@ -139,6 +155,10 @@ async fn apply(
             .get(&entry.raw_path)
             .and_then(|photo| photo.facts.as_ref());
         rebase(&mut adjustments, entry.verdict.adjustments.clone(), facts);
+        if open_path.as_ref() == Some(&entry.raw_path) {
+            opened = Some(adjustments);
+            continue;
+        }
         written.push(redlnx_catalog::MoodDevelop {
             path: entry.raw_path.clone(),
             adjustments,
@@ -149,17 +169,19 @@ async fn apply(
         .save_native_develops(&written, read_at)
         .await
         .map_err(|error| error.to_string())?;
-    let saved = written
+    let mut saved: HashMap<_, _> = written
         .iter()
         .map(|develop| (develop.path.clone(), develop.adjustments.clone()))
         .collect();
+    // The journal keeps a photo's own develop, which a virtual copy's is not.
+    if let (Some(path), Some(adjustments)) = (&open_path, &opened)
+        && photos.get(path).is_some_and(|photo| !photo.has_copies)
+    {
+        saved.insert(path.clone(), adjustments.clone());
+    }
     if let Err(error) = super::import_apply::record_predictions(&plan.plan, &saved, false).await {
         tracing::warn!(%error, "style prediction not journaled");
     }
-    let opened = written
-        .iter()
-        .find(|develop| open.as_ref() == Some(&develop.path))
-        .map(|develop| develop.adjustments.clone());
     mood_jobs::enqueue(
         &env,
         written.into_iter().map(|develop| develop.path).collect(),

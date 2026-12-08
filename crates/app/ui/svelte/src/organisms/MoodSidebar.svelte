@@ -69,7 +69,6 @@
   import { HISTOGRAM_VIEWS } from '../lib/scopes-settings.js';
   import { t } from '../lib/i18n.js';
   import { switchColourMode } from '../../features/manual-edit/api.js';
-  import { flushDevelopAutosave } from '../../features/manual-edit/autosave.js';
   import { cachedFrame } from '../../features/manual-edit/preview-frame-cache.js';
   import { onFrame } from '../../features/manual-edit/renderSession.js';
 
@@ -112,7 +111,7 @@
   let moodState = $state.raw(null);
   const openPath = $derived($manualEditStore.photoPath || null);
   const photoMood = $derived(moodState?.photos.find((photo) => photo.path === openPath) ?? null);
-  // The controls a gesture moved, ahead of the write that settles them.
+  // The controls a gesture moved, ahead of the release that settles them.
   let live = $state(null);
   let liveMono = $state(null);
   const shown = $derived({ ...(photoMood?.positions ?? ZERO_POSITIONS), ...live });
@@ -170,11 +169,10 @@
     };
   };
 
-  // ── A gesture: the big photo previews, the release writes ───────────────
-  // The preview is what the catalog holds after the write, so it owes no save;
-  // an unsaved edit is saved first or the write (which reads the catalog)
-  // drops it. A gesture moves the controls it names from where they were read
-  // on its develop. Color and the grading wheels work in Colorist: a photo
+  // ── A gesture: the big photo previews, the session saves ────────────────
+  // Each preview is the open develop, saved as Manual's edits are, on the copy
+  // that is open. A gesture moves the controls it names from where they were
+  // read on its develop. Color and the grading wheels work in Colorist: a photo
   // outside it is carried there first (the HSL panel's switch), in the
   // gesture's history step, with the Mood its levers read as.
   const COLOUR_CONTROLS = ['color', 'shadows', 'midtones', 'highlights', 'global'];
@@ -191,7 +189,6 @@
       manualEdit.setAdjustments(develop, null, manualEdit.ADJUSTMENTS_FROM_USER, 'mood');
       owner.base = readOn = manualEdit.getState().adjustments;
     }
-    if (manualEdit.getState().saveState !== 'saved') await flushDevelopAutosave().catch(() => {});
   }
 
   const gestureEdit = (owner, extra) => editFor({ ...(photoMood?.positions ?? ZERO_POSITIONS), ...owner?.change }, extra);
@@ -202,7 +199,7 @@
       const edit = gestureEdit(owner, extra);
       const adjusted = await invoke('mood_preview', { path: owner.path, adjustments: owner.base, edit });
       if (manualEdit.getState().photoPath !== owner.path) return;
-      manualEdit.setAdjustments(adjusted, null, manualEdit.ADJUSTMENTS_FROM_DISK, 'mood');
+      manualEdit.setAdjustments(adjusted, null, manualEdit.ADJUSTMENTS_FROM_USER, 'mood');
       readOn = manualEdit.getState().adjustments;
     } catch (error) {
       console.warn('[mood] preview failed', error);
@@ -233,8 +230,7 @@
       () => true,
       (error) => showToast(String(error), 'error'),
     );
-    const edit = gestureEdit(owner, extra);
-    if (ready === true && (await write(edit))) settleLocal(edit);
+    if (ready === true) settleLocal(gestureEdit(owner, extra));
     live = null;
     liveMono = null;
   }
@@ -249,27 +245,13 @@
     void commit({ [id]: value }, extra);
   }
 
-  async function write(edit) {
-    try {
-      const paths = targets();
-      if (!paths.length) return true;
-      const receipt = await invoke('mood_write', { paths, edit });
-      if (receipt.skipped) showToast(t('mood.skipped', { count: receipt.skipped }), 'info');
-      return true;
-    } catch (error) {
-      showToast(String(error), 'error');
-      return false;
-    }
-  }
-
-  // A switch or a film: one step, the big photo first, then the write.
+  // A switch or a film: one step on the big photo.
   async function previewNow(edit) {
     const path = openPath;
     if (!path || !manualEdit.getState().adjustments) return;
-    if (manualEdit.getState().saveState !== 'saved') await flushDevelopAutosave().catch(() => {});
     const adjusted = await invoke('mood_preview', { path, adjustments: manualEdit.getState().adjustments, edit });
     if (manualEdit.getState().photoPath === path) {
-      manualEdit.setAdjustments(adjusted, null, manualEdit.ADJUSTMENTS_FROM_DISK, 'mood');
+      manualEdit.setAdjustments(adjusted, null, manualEdit.ADJUSTMENTS_FROM_USER, 'mood');
     }
   }
 
@@ -279,8 +261,9 @@
       await previewNow(edit);
     } catch (error) {
       console.warn('[mood] preview failed', error);
+      return;
     }
-    if (!(await write(edit)) || !moodState) return;
+    if (!moodState) return;
     moodState = {
       ...moodState,
       photos: moodState.photos.map((photo) => (photo.path === openPath ? { ...photo, [field]: on } : photo)),
@@ -288,7 +271,7 @@
   }
 
   // One film at a time, the last one asked: the amount can be asked again
-  // before a write has landed.
+  // before its preview has landed.
   let filmAsked = null;
   let filmBusy = false;
   async function setFilm(key, amount) {
@@ -304,16 +287,15 @@
         } catch (error) {
           console.warn('[mood] preview failed', error);
         }
-        await write(edit);
       }
     } finally {
       filmBusy = false;
     }
   }
 
-  // A style is in the catalog when the command returns. `appliedStyle`: the
-  // style applied since open and the develop under it (`base`, kept raw for
-  // the store); `intensity` in percent. Clicking it again removes it.
+  // A style lands on the open develop, which the session saves. `appliedStyle`:
+  // the style applied since open and the develop under it (`base`, kept raw
+  // for the store); `intensity` in percent. Clicking it again removes it.
   let styling = $state(false);
   let appliedStyle = $state.raw(null);
   async function applyStyle(style, intensity) {
@@ -323,12 +305,12 @@
     try {
       const paths = targets();
       if (!paths.length) return;
-      if (manualEdit.getState().saveState !== 'saved') await flushDevelopAutosave().catch(() => {});
       const path = openPath;
       const base = appliedStyle?.base ?? manualEdit.getState().adjustments;
-      const adjusted = await invoke('mood_apply_style', { styleId: style.id, paths, strength: intensity, open: path });
+      const open = { path, adjustments: manualEdit.getState().adjustments };
+      const adjusted = await invoke('mood_apply_style', { styleId: style.id, paths, strength: intensity, open });
       if (adjusted && manualEdit.getState().photoPath === path) {
-        manualEdit.setAdjustments(adjusted, null, manualEdit.ADJUSTMENTS_FROM_DISK, 'mood');
+        manualEdit.setAdjustments(adjusted, null, manualEdit.ADJUSTMENTS_FROM_USER, 'mood');
       }
       if (openPath === path) {
         appliedStyle = { id: style.id, name: style.name, style, intensity, base };
@@ -373,7 +355,7 @@
     }
   }
 
-  // The written positions without a second read: the photo moves its offset
+  // The saved positions without a second read: the photo moves its offset
   // from the set.
   function settleLocal(edit) {
     if (!moodState) return;
@@ -393,7 +375,7 @@
   }
 
   // Warmth and Tint are Manual's sliders on the Mood's positions: each step previews, and the
-  // write follows once the slider rests, as with a knob turned by the wheel.
+  // gesture ends once the slider rests, as with a knob turned by the wheel.
   const BALANCE_IDLE_MS = 350;
   let balanceTimer = null;
   function moveBalance(id, value) {
