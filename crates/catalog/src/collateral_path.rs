@@ -148,12 +148,13 @@ pub fn photo_folder(photo_path: &Path) -> Result<&Path> {
     })
 }
 
-/// Whether `path` lies inside a folder's `BesidePhotos` directory, whose mask
-/// rasters are PNG files and never photos.
+/// Whether `path` lies inside a `BesidePhotos` directory, whose mask rasters
+/// are PNG files and never photos. Matched by its prefix: a folder renamed or
+/// copied keeps the directory named after its old name.
 pub fn in_beside_collateral(path: &Path) -> bool {
     path.ancestors().skip(1).any(|dir| {
-        dir.parent()
-            .is_some_and(|folder| dir == folder.join(beside_dir_name(folder)))
+        dir.file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with(BESIDE_DIR_UNNAMED))
     })
 }
 
