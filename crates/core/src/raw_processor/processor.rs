@@ -377,8 +377,16 @@ impl RawProcessor {
         // no tag strings (a RAF's 35 mm focal is only in `raw_tags`); there the
         // preview APP1 sits in the container's first kilobytes, so the head
         // alone answers.
+        // A rendered photo has no camera preview to recover from: reading it
+        // whole would find its own EXIF again.
+        let raw_container = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(crate::files::is_raw_extension);
         let mut recovered_from_embedded = Vec::new();
-        let embedded = if needs_embedded_recovery(&metadata) {
+        let embedded = if !raw_container {
+            None
+        } else if needs_embedded_recovery(&metadata) {
             crate::preview_decoders::embedded_jpeg_exif(path)
         } else if source == ExifExtractionSource::RawlerFallback && metadata.raw_tags.is_empty() {
             crate::preview_decoders::embedded_jpeg_exif_in_head(path, EMBEDDED_EXIF_HEAD_BYTES)

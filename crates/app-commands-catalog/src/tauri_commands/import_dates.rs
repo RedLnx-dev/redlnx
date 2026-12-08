@@ -36,6 +36,8 @@ use uuid::Uuid;
 use super::library_import::PREFLIGHTS;
 
 const DATES_EVENT: &str = "library-import-dates";
+/// Candidates read between two checks that the scan is still open.
+const BATCH_SIZE: usize = 256;
 
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -71,18 +73,33 @@ pub async fn library_import_dates(
     let dates = tauri::async_runtime::spawn_blocking(move || {
         let pool = redlnx_app::job_runner::build_worker_pool("import-dates", quota.decode_workers)?;
         let _quota = quota;
-        Ok::<Vec<(usize, i64)>, String>(pool.install(|| {
-            candidates
-                .par_iter()
-                .filter_map(|(index, path)| {
-                    let taken = super::ingest_probe::probe_capture_ts(path)?;
-                    Some((*index, taken.timestamp_millis()))
-                })
-                .collect()
-        }))
+        let mut dates = Vec::with_capacity(candidates.len());
+        for batch in candidates.chunks(BATCH_SIZE) {
+            // A closed or replaced scan stops the reading.
+            let open = PREFLIGHTS
+                .lock()
+                .map_err(|_| "preflight cache unavailable".to_string())?
+                .contains_key(&id);
+            if !open {
+                return Ok(None);
+            }
+            dates.extend(pool.install(|| {
+                batch
+                    .par_iter()
+                    .filter_map(|(index, path)| {
+                        let taken = super::ingest_probe::probe_capture_ts(path)?;
+                        Some((*index, taken.timestamp_millis()))
+                    })
+                    .collect::<Vec<_>>()
+            }));
+        }
+        Ok::<_, String>(Some(dates))
     })
     .await
     .map_err(|error| format!("import date task failed: {error}"))??;
+    let Some(dates) = dates else {
+        return Ok(());
+    };
     {
         let mut preflights = PREFLIGHTS
             .lock()
