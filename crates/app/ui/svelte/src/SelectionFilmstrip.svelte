@@ -1321,14 +1321,21 @@
   });
 
   // A closed strip has no sentinel scrolling into view: the rows the arrows
-  // reach next are paged in as the live row nears either end.
+  // reach next are paged in as the live row nears either end, once per
+  // offsets so an empty answer cannot loop.
+  let closedPagedAt = '';
   $effect(() => {
     if (!paged || layout.open) return;
     const row = visibleRow();
-    if (row < 0) return;
+    const after = row >= 0 && row >= visibleAssets.length - 3;
+    const before = row >= 0 && row <= 2;
+    if (!after && !before) return;
+    const key = `${pageRevision}:${beforeOffset}:${afterOffset}`;
+    if (key === closedPagedAt) return;
+    closedPagedAt = key;
     untrack(() => {
-      if (row >= visibleAssets.length - 3) void loadPage('after');
-      if (row <= 2) void loadPage('before');
+      if (after) void loadPage('after');
+      if (before) void loadPage('before');
     });
   });
 
