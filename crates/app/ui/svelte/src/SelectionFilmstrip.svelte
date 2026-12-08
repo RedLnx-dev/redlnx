@@ -1320,6 +1320,18 @@
     untrack(() => void loadPage('after'));
   });
 
+  // A closed strip has no sentinel scrolling into view: the rows the arrows
+  // reach next are paged in as the live row nears either end.
+  $effect(() => {
+    if (!paged || layout.open) return;
+    const row = visibleRow();
+    if (row < 0) return;
+    untrack(() => {
+      if (row >= visibleAssets.length - 3) void loadPage('after');
+      if (row <= 2) void loadPage('before');
+    });
+  });
+
   // Keyed on the scroll container, which is created with the first photo: an
   // observer built at mount would root on the viewport.
   $effect(() => {
@@ -1333,7 +1345,7 @@
           }
           if (!entry.isIntersecting) continue;
           const direction = pageDirections.get(entry.target);
-          // Scrolling pages a strip on screen only; a closed one holds its first page.
+          // Scrolling pages a strip on screen only; a closed one pages from the arrows.
           if (direction) {
             if (layout.open) void loadPage(direction);
           } else {
