@@ -124,6 +124,7 @@ export const libraryImportPage = (preflightId, sort, offset) =>
   invoke('library_import_page', { preflightId, sort, offset });
 export const libraryImportDuplicateScan = (preflightId) =>
   invoke('library_import_duplicate_scan', { preflightId });
+export const libraryImportDates = (preflightId) => invoke('library_import_dates', { preflightId });
 export const libraryImportStart = (request) => invoke('library_import_start', { request });
 export const libraryImportPause = () => invoke('library_import_pause');
 export const libraryImportResume = (jobId = null) =>
@@ -368,6 +369,10 @@ export function onImportScanProgress(run) {
 
 export function onImportDuplicateProgress(run) {
   return listen('library-import-duplicate-progress', (event) => run(event.payload));
+}
+
+export function onImportDates(run) {
+  return listen('library-import-dates', (event) => run(event.payload));
 }
 
 export function onDedupProgress(run) {

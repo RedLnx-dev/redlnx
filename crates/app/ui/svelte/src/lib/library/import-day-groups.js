@@ -25,11 +25,13 @@ import { t } from '../i18n.js';
 
 const DAY_FORMAT = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' };
 
+// `takenAt` spells the photo's wall clock as UTC, as the library's capture
+// dates do: read in UTC, it names the day the photo was taken.
 export function dayKeyOf(item) {
-  const ms = Number(item?.modifiedAt || 0);
+  const ms = Number(item?.takenAt || 0);
   if (!ms) return '';
   const date = new Date(ms);
-  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+  return `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}-${date.getUTCDate()}`;
 }
 
 // Day selection resolves against the scan, not the pages mounted by the grid.
@@ -51,7 +53,7 @@ export async function loadDayCandidates(item, total, loadPage) {
 
 function dayLabelOf(item, key) {
   if (!key) return t('catalog.noDate');
-  return new Date(Number(item.modifiedAt)).toLocaleDateString(undefined, DAY_FORMAT);
+  return new Date(Number(item.takenAt)).toLocaleDateString(undefined, { ...DAY_FORMAT, timeZone: 'UTC' });
 }
 
 export function groupsByDay(items, sort) {

@@ -123,7 +123,7 @@ fn order_available(cache: &PreflightCache, sort: ImportSort) -> Vec<usize> {
         let left = &cache.items[*left].wire;
         let right = &cache.items[*right].wire;
         let ordered = match sort.key {
-            SortKey::Date => left.modified_at.cmp(&right.modified_at),
+            SortKey::Date => left.taken_at.cmp(&right.taken_at),
             SortKey::Size => left.bytes.cmp(&right.bytes),
             SortKey::Name => natural_cmp(&left.name, &right.name),
         };

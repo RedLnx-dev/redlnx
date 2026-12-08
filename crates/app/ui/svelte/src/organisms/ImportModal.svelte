@@ -51,6 +51,7 @@
     lastDir,
     libraryCollectionCreate,
     libraryCollectionTree,
+    libraryImportDates,
     libraryImportDuplicateScan,
     libraryImportInspect,
     libraryImportJobPhotos,
@@ -59,6 +60,7 @@
     libraryImportStart,
     libraryWorkspaceImport,
     listAvailableStyles,
+    onImportDates,
     onImportDuplicateProgress,
     onImportJobProgress,
     onImportScanProgress,
@@ -73,6 +75,7 @@
   import { openBatchApply } from '../lib/batch-apply-flow.js';
   import { registerShortcutHandler } from '../lib/shortcut-bridge.js';
   import {
+    applyCandidateDates,
     applyDuplicateProgress,
     applyScanProgress,
     cancelScan,
@@ -425,6 +428,9 @@
       if (importPreflight.id !== scan.id) return;
       duplicateScanFailed(failure);
     });
+    void libraryImportDates(scan.id).catch((failure) => {
+      if (importPreflight.id === scan.id) error = String(failure);
+    });
   }
 
   function chooseFolder(path) {
@@ -459,6 +465,7 @@
     window.addEventListener('beforeunload', exitListener);
     let unlistenJob;
     let unlistenDuplicates;
+    let unlistenDates;
     let unlistenScan;
     onImportJobProgress((progress) => {
       if (!progress?.jobId || completedJobs.has(progress.jobId)) return;
@@ -496,6 +503,9 @@
     onImportDuplicateProgress(applyDuplicateProgress).then(
       (dispose) => (unlistenDuplicates = dispose),
     );
+    onImportDates((payload) => applyCandidateDates(payload, importGridView.sort)).then(
+      (dispose) => (unlistenDates = dispose),
+    );
     onImportScanProgress(applyScanProgress).then((dispose) => (unlistenScan = dispose));
     listAvailableStyles()
       .then((rows) => {
@@ -514,6 +524,7 @@
       window.removeEventListener('beforeunload', exitListener);
       unlistenJob?.();
       unlistenDuplicates?.();
+      unlistenDates?.();
       unlistenScan?.();
     };
   });

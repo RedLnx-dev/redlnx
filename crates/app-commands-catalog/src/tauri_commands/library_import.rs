@@ -84,10 +84,11 @@ pub struct ImportCandidate {
     pub name: String,
     pub folder: String,
     pub bytes: u64,
-    /// Source mtime, epoch ms, from the stat the scan already pays. On a card it
-    /// is the shot time; the capture date read from EXIF belongs to the catalog
-    /// after ingest, and no preflight ordering waits for it.
-    pub modified_at: Option<i64>,
+    /// The day the photo was taken, as the catalog keeps it: epoch ms of its
+    /// wall clock spelled as UTC. The scan sets the file's modification time,
+    /// read on this computer's clock; [`super::import_dates`] puts the EXIF
+    /// capture time in its place.
+    pub taken_at: Option<i64>,
     pub duplicate: bool,
     pub available: bool,
     /// An online-only cloud file: importing it downloads it.
@@ -346,11 +347,12 @@ pub async fn library_import_scan(
             .unwrap_or_default();
         let bytes = stat.as_ref().map(|(bytes, _, _)| *bytes).unwrap_or(0);
         let cloud_only = stat.as_ref().is_ok_and(|(_, _, cloud)| *cloud);
-        let modified_at = stat
-            .as_ref()
-            .ok()
-            .and_then(|(_, modified, _)| modified.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|since| i64::try_from(since.as_millis()).unwrap_or(i64::MAX));
+        let taken_at = stat.as_ref().ok().map(|(_, modified, _)| {
+            chrono::DateTime::<chrono::Local>::from(*modified)
+                .naive_local()
+                .and_utc()
+                .timestamp_millis()
+        });
         let group = groups.entry(folder.clone()).or_default();
         group.0 += 1;
         group.1 += bytes;
@@ -370,7 +372,7 @@ pub async fn library_import_scan(
                 path: path_text,
                 folder,
                 bytes,
-                modified_at,
+                taken_at,
                 duplicate: false,
                 available,
                 cloud_only,

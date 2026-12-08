@@ -39,7 +39,7 @@ mock.module('../library-bridge.js', () => ({
     if (failPage) throw new Error('scan unavailable');
     const items = [...candidates].sort(sort === 'name:asc'
       ? (a, b) => a.name.localeCompare(b.name)
-      : (a, b) => b.modifiedAt - a.modifiedAt);
+      : (a, b) => b.takenAt - a.takenAt);
     return items.slice(offset, offset + 300);
   },
   libraryImportScan: async () => ({
@@ -57,7 +57,7 @@ beforeEach(async () => {
   state.clearPreflight();
   candidates = Array.from({ length: 951 }, (_, index) => ({
     path: `card/${index}.raf`, name: `${index}.raf`, folder: 'card', bytes: 10,
-    modifiedAt: new Date(2026, 8, index < 20 ? 16 : 12, 12).getTime(),
+    takenAt: Date.UTC(2026, 8, index < 20 ? 16 : 12, 12),
   }));
   await state.scanSources(['card'], 'date:desc');
 });

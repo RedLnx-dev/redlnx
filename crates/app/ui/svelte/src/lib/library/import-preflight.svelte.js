@@ -236,6 +236,23 @@ export async function reorderCandidates(sort) {
   }
 }
 
+// The capture dates replace the file dates and reorder the scan: the pages
+// already shown are asked again, in the new order.
+export async function applyCandidateDates(payload, sort) {
+  const state = importPreflight;
+  if (!state.id || payload?.preflightId !== state.id) return;
+  const token = epoch;
+  const items = [];
+  while (items.length < state.items.length) {
+    const page = await libraryImportPage(state.id, sort, items.length);
+    if (token !== epoch) return;
+    if (!page?.length) break;
+    items.push(...page);
+  }
+  state.items = items;
+  rememberCandidates(items);
+}
+
 export function applyScanProgress(progress) {
   if (!importPreflight.loading) return;
   importPreflight.found = progress?.found || 0;

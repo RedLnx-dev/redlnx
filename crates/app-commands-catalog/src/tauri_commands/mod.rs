@@ -34,6 +34,7 @@ pub mod gpx_geotag;
 pub mod hot_folder;
 pub mod import_apply;
 pub mod import_browse;
+pub mod import_dates;
 pub mod import_door;
 pub mod import_folder_ops;
 mod import_manifest;
