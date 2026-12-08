@@ -126,10 +126,11 @@ pub fn encode_16bit_to_vec(
 ) -> Result<(Vec<u8>, EncodeTimings)> {
     let started = std::time::Instant::now();
     let buffer = to_output_u16(image, profile);
+    // `write_image` takes native-endian samples and writes them big-endian.
     let bytes: Vec<u8> = buffer
         .as_raw()
         .iter()
-        .flat_map(|v| v.to_be_bytes())
+        .flat_map(|v| v.to_ne_bytes())
         .collect();
     let convert_quantize_us = started.elapsed().as_micros() as u64;
     let started = std::time::Instant::now();
