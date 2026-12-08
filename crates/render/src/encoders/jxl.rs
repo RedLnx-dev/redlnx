@@ -62,8 +62,11 @@ pub fn encode_to_vec(
     export_metadata: Option<&ExportMetadata>,
 ) -> Result<(Vec<u8>, EncodeTimings)> {
     let started = std::time::Instant::now();
-    let config =
-        LossyConfig::new(jxl_encoder::quality_to_distance(f32::from(quality))).with_threads(0);
+    // The export quality is on JPEG's scale; the encoder's calibration maps it
+    // to the JPEG XL quality of the same SSIMULACRA2.
+    let distance =
+        jxl_encoder::quality_to_distance(jxl_encoder::calibrated_jxl_quality(f32::from(quality)));
+    let config = LossyConfig::new(distance).with_threads(0);
     let codestream = config
         .encode_request(image.width, image.height, PixelLayout::RgbLinearF32)
         .with_color_encoding(header_encoding(profile))
