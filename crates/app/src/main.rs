@@ -277,10 +277,10 @@ async fn select_photo_files(app: tauri::AppHandle) -> Result<Vec<String>, String
         .add_filter(
             "Photos",
             &[
-                "cr2", "cr3", "nef", "nrw", "arw", "dng", "raf", "orf", "rw2", "pef", "x3f", "erf",
-                "mos", "iiq", "3fr", "rwl", "kdc", "srw", "jpg", "jpeg", "png", "tiff", "tif",
-                "webp", "heic", "heif",
-            ],
+                redlnx_common::media::RAW_EXTENSIONS,
+                redlnx_common::media::RENDERED_EXTENSIONS,
+            ]
+            .concat(),
         )
         .blocking_pick_files();
 

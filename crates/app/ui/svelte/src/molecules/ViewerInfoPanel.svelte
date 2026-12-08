@@ -259,7 +259,9 @@
   }
 
   function fileRows(d) {
-    const rows = [{ label: t('catalog.infoKind'), value: String(d.kind).toUpperCase() }];
+    // Every rendered format is filed as `jpeg`: its extension names it.
+    const kind = d.kind === 'jpeg' ? String(d.path ?? '').split('.').pop() : d.kind;
+    const rows = [{ label: t('catalog.infoKind'), value: String(kind).toUpperCase() }];
     if (d.width && d.height) {
       rows.push({ label: t('catalog.infoDimensions'), value: `${d.width} × ${d.height}` });
     }
