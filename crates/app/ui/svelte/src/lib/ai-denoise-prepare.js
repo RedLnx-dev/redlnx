@@ -25,10 +25,13 @@
 // network. Preparing the planes in the background moves that wait off the
 // opens; which of the two happens is the photographer's call, remembered.
 
-import { denoisePrecomputeEnqueue } from './jobs-bridge.js';
+import { denoisePrecomputeEnqueue, denoisePrecomputeProbe } from './jobs-bridge.js';
+import { manualEdit } from './store-bridge.js';
 import { showToast } from '../../shared/toast.js';
 
 const CHOICE_KEY = 'redlnx.paste.aiDenoisePrepare';
+// The most photos one probe call answers.
+const PROBE_BATCH = 60;
 // A copy's selection holds whole groups or single controls (`group/control`).
 const DENOISE_KEYS = new Set(['detail', 'ai_denoise', 'detail/ai_denoise']);
 
@@ -62,9 +65,19 @@ export function prepareAiDenoiseAfterPaste(adjustments, groups, paths) {
     window.dispatchEvent(new CustomEvent('redlnx:ai-denoise-settings-pasted'));
     return;
   }
-  const unique = [...new Set((paths || []).filter(Boolean))];
-  if (!unique.length) return;
-  startAiDenoisePreparation(unique).catch((error) => showToast(String(error), 'error'));
+  // The open photo's session prepares its own plane, and a photo whose plane
+  // is already written has nothing to prepare.
+  const open = manualEdit.getState().photoPath;
+  const unique = [...new Set((paths || []).filter((path) => path && path !== open))];
+  missingPlanes(unique).then(startAiDenoisePreparation).catch((error) => showToast(String(error), 'error'));
+}
+
+async function missingPlanes(paths) {
+  const missing = [];
+  for (let start = 0; start < paths.length; start += PROBE_BATCH) {
+    missing.push(...await denoisePrecomputeProbe(paths.slice(start, start + PROBE_BATCH)));
+  }
+  return missing;
 }
 
 export async function startAiDenoisePreparation(paths) {
