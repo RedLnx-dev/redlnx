@@ -105,9 +105,10 @@ const ACTIONS = [
   { id: 'develop.photoInfo', labelKey: 'shortcuts.actions.photoInfo', context: 'develop', defaultShortcut: 'Shift+KeyI' },
   { id: 'develop.cropTool', labelKey: 'shortcuts.actions.cropTool', context: 'develop', defaultShortcut: 'KeyR' },
   { id: 'develop.cropConfirm', labelKey: 'shortcuts.actions.cropConfirm', context: 'develop', defaultShortcut: 'Enter' },
-  { id: 'develop.cropLockRatio', labelKey: 'shortcuts.actions.cropLockRatio', context: 'develop', defaultShortcut: 'KeyA' },
+  { id: 'develop.cropLockRatio', labelKey: 'shortcuts.actions.cropLockRatio', context: 'develop', defaultShortcut: 'KeyL' },
   { id: 'develop.cropGuide', labelKey: 'shortcuts.actions.cropGuide', context: 'develop', defaultShortcut: 'KeyO' },
   { id: 'develop.autoStraighten', labelKey: 'shortcuts.actions.autoStraighten', context: 'develop', defaultShortcut: 'Shift+KeyA' },
+  { id: 'develop.autoDevelop', labelKey: 'manualEdit.actions.autoEdit', context: 'develop', defaultShortcut: 'KeyA' },
   // Hold-to-edit levers. Exposure is KeyV because KeyE is Export. Temperature
   // and the grading wheels are excluded: their mappings live in their
   // components.

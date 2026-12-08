@@ -30,6 +30,7 @@
   import { applyAutoDevelop } from '../lib/auto-develop.js';
   import { autoOptions, autoState, toggleAutoOption } from '../lib/auto-options.svelte.js';
   import { t } from '../lib/i18n.js';
+  import { registerShortcutHandler } from '../lib/shortcut-bridge.js';
   import { manualEditStore } from '../lib/store-bridge.js';
   import { coreStore, onStylesData } from '../lib/styles-bridge.js';
   import { observeMotion } from '../motion/surface-kit.js';
@@ -50,6 +51,13 @@
 
   let motionAllowed = $state(true);
   $effect(() => observeMotion((allowed) => (motionAllowed = allowed)));
+
+  let bar = $state(null);
+  $effect(() => registerShortcutHandler('develop.autoDevelop', {
+    when: () => Boolean(bar?.offsetParent),
+    enabled: () => !locked,
+    run,
+  }));
 
   let hovered = $state(null);
   let suppressedHover = $state(null);
@@ -160,6 +168,7 @@
 </script>
 
 <div
+  bind:this={bar}
   class="auto-bar"
   class:is-smart={smartOn}
   class:is-busy={autoState.busy}
