@@ -295,7 +295,8 @@ pub(crate) fn apply_gamma_contrast_preserving_negative(channel: &mut f32, streng
 // [`rgb_to_xyz_d65_from_primaries`], cross-checked in tests against the
 // published sRGB matrix. sRGB reuses [`LIN_REC2020_TO_LIN_SRGB`].
 
-/// Selectable output color space for export. All matrix-shaper, all D65.
+/// Selectable output color space for export. All matrix-shaper; ProPhoto is
+/// defined on D50 and adapted to the pipeline's D65 by Bradford.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum OutputProfile {
     /// sRGB / IEC 61966-2-1 (default).
@@ -307,6 +308,8 @@ pub enum OutputProfile {
     DisplayP3,
     /// ITU-R BT.2020 — the working primaries; BT.709/2020 OETF.
     Rec2020,
+    /// ProPhoto RGB (ROMM) — D50 primaries, pure gamma 1.8 TRC.
+    ProPhoto,
 }
 
 impl OutputProfile {
@@ -317,6 +320,7 @@ impl OutputProfile {
             Self::AdobeRgb => "adobe-rgb",
             Self::DisplayP3 => "display-p3",
             Self::Rec2020 => "rec2020",
+            Self::ProPhoto => "prophoto",
         }
     }
 
@@ -328,6 +332,7 @@ impl OutputProfile {
             "adobe-rgb" | "adobergb" | "adobe-rgb-1998" | "argb" => Some(Self::AdobeRgb),
             "display-p3" | "displayp3" | "p3" => Some(Self::DisplayP3),
             "rec2020" | "rec-2020" | "bt2020" | "bt-2020" => Some(Self::Rec2020),
+            "prophoto" | "prophoto-rgb" | "romm" => Some(Self::ProPhoto),
             _ => None,
         }
     }
@@ -344,10 +349,12 @@ impl OutputProfile {
             Self::AdobeRgb => "RedLnx Adobe RGB (1998) compatible",
             Self::DisplayP3 => "RedLnx Display P3",
             Self::Rec2020 => "RedLnx Rec.2020",
+            Self::ProPhoto => "RedLnx ProPhoto RGB",
         }
     }
 
-    /// Published CIE 1931 (x, y) primaries (R, G, B). White is D65 for all four.
+    /// Published CIE 1931 (x, y) primaries (R, G, B). White is D65, D50 for
+    /// ProPhoto.
     pub const fn primaries_xy(self) -> [[f32; 2]; 3] {
         match self {
             // Rec.709 / sRGB primaries.
@@ -358,12 +365,20 @@ impl OutputProfile {
             Self::DisplayP3 => [[0.680, 0.320], [0.265, 0.690], [0.150, 0.060]],
             // ITU-R BT.2020.
             Self::Rec2020 => [[0.708, 0.292], [0.170, 0.797], [0.131, 0.046]],
+            // ROMM RGB (ISO 22028-2).
+            Self::ProPhoto => [[0.7347, 0.2653], [0.1596, 0.8404], [0.0366, 0.0001]],
         }
     }
 
     /// linear profile-RGB -> CIE XYZ (D65), derived from the primaries.
     pub fn rgb_to_xyz(self) -> [[f32; 3]; 3] {
-        rgb_to_xyz_d65_from_primaries(self.primaries_xy())
+        match self {
+            Self::ProPhoto => mat3_mul_mat3(
+                &BRADFORD_D50_TO_D65,
+                &rgb_to_xyz_from_primaries(self.primaries_xy(), D50_WHITE_XYZ),
+            ),
+            _ => rgb_to_xyz_d65_from_primaries(self.primaries_xy()),
+        }
     }
 
     /// Working (linear Rec.2020 D65) -> this profile's linear RGB. sRGB returns
@@ -399,6 +414,7 @@ impl OutputProfile {
             Self::Srgb | Self::DisplayP3 => srgb_encode(c),
             // opRGB: pure gamma 563/256 = 2.19921875.
             Self::AdobeRgb => c.clamp(0.0, 1.0).powf(1.0 / 2.199_218_75),
+            Self::ProPhoto => c.clamp(0.0, 1.0).powf(1.0 / 1.8),
             // ITU-R BT.2020 OETF (same shape as BT.709, 12-bit constants).
             Self::Rec2020 => {
                 let c = c.clamp(0.0, 1.0);
@@ -421,6 +437,7 @@ impl OutputProfile {
         match self {
             Self::Srgb | Self::DisplayP3 => srgb_decode(c),
             Self::AdobeRgb => c.powf(2.199_218_75),
+            Self::ProPhoto => c.powf(1.8),
             Self::Rec2020 => {
                 const A: f32 = 1.099_296_8;
                 const B: f32 = 0.018_053_97;
@@ -442,7 +459,14 @@ pub const IDENTITY3: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.
 /// ([`d65_white_xyz`]). Used by every [`OutputProfile`] matrix and verified
 /// against the published sRGB matrix in `output_profile_srgb_matches_published`.
 pub fn rgb_to_xyz_d65_from_primaries(xy: [[f32; 2]; 3]) -> [[f32; 3]; 3] {
-    let w = d65_white_xyz();
+    rgb_to_xyz_from_primaries(xy, d65_white_xyz())
+}
+
+/// CIE XYZ of the D50 white, as the ICC PCS spells it.
+const D50_WHITE_XYZ: [f32; 3] = [0.9642, 1.0, 0.8249];
+
+/// [`rgb_to_xyz_d65_from_primaries`] for the white point `w`.
+fn rgb_to_xyz_from_primaries(xy: [[f32; 2]; 3], w: [f32; 3]) -> [[f32; 3]; 3] {
     let xyz_of = |p: [f32; 2]| -> [f32; 3] {
         let (x, y) = (p[0], p[1]);
         [x / y, 1.0, (1.0 - x - y) / y]

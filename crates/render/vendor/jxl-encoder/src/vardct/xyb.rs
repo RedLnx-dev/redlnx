@@ -13,7 +13,7 @@
 //! linear RGB directly would produce wrong colors.
 
 use super::encoder::VarDctEncoder;
-use crate::headers::color_encoding::Primaries;
+use crate::headers::color_encoding::{Primaries, WhitePoint};
 
 /// 3x3 matrix to convert linear Display P3 RGB to linear sRGB RGB.
 /// Derived from P3→XYZ→sRGB chromatic adaptation (both D65 white point).
@@ -35,17 +35,18 @@ pub(crate) const BT2020_TO_SRGB: [[f32; 3]; 3] = [
     [-0.0181507634, -0.1005788980,  1.1187296614],
 ];
 
-/// Compute a 3x3 matrix to convert from custom primaries (D65 white point) to sRGB.
+/// Compute a 3x3 matrix to convert from primaries and white point to sRGB (D65).
 ///
-/// Uses the standard xy-chromaticity → XYZ → sRGB pipeline.
+/// Uses the xy-chromaticity → XYZ → Bradford (when white != D65) → sRGB pipeline.
 /// Panics if any primary has y=0 or if the matrix is singular.
 pub(crate) fn compute_primaries_to_srgb(
     r: (f64, f64),
     g: (f64, f64),
     b: (f64, f64),
+    white: Option<(f64, f64)>,
 ) -> [[f32; 3]; 3] {
-    // D65 white point
-    let (wx, wy) = (0.3127, 0.3290);
+    const D65: (f64, f64) = (0.3127, 0.3290);
+    let (wx, wy) = white.unwrap_or(D65);
 
     // xy → XYZ: X=x/y, Y=1, Z=(1-x-y)/y
     let xy_to_xyz = |x: f64, y: f64| -> [f64; 3] { [x / y, 1.0, (1.0 - x - y) / y] };
@@ -84,7 +85,7 @@ pub(crate) fn compute_primaries_to_srgb(
         [0.0193308187, 0.1191947798, 0.9505321522],
     ];
 
-    // Invert srgb_to_xyz to get xyz_to_srgb
+    // Invert a 3x3 matrix
     let inv3 = |m: [[f64; 3]; 3]| -> [[f64; 3]; 3] {
         let d = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
             - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
@@ -109,42 +110,90 @@ pub(crate) fn compute_primaries_to_srgb(
         ]
     };
 
-    let xyz_to_srgb = inv3(srgb_to_xyz);
-
-    // Result = xyz_to_srgb @ primaries_to_xyz
-    let mut result = [[0.0f32; 3]; 3];
-    for i in 0..3 {
-        for j in 0..3 {
-            let mut sum = 0.0f64;
-            for k in 0..3 {
-                sum += xyz_to_srgb[i][k] * p2x[k][j];
+    let mul3 = |a: [[f64; 3]; 3], b: [[f64; 3]; 3]| -> [[f64; 3]; 3] {
+        let mut out = [[0.0f64; 3]; 3];
+        for i in 0..3 {
+            for j in 0..3 {
+                out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
             }
-            result[i][j] = sum as f32;
         }
-    }
-    result
+        out
+    };
+
+    // Bradford chromatic adaptation to D65 when the source white point differs.
+    let p2x_d65 = if (wx - D65.0).abs() > 1e-6 || (wy - D65.1).abs() > 1e-6 {
+        let bradford = [
+            [0.8951, 0.2664, -0.1614],
+            [-0.7502, 1.7135, 0.0367],
+            [0.0389, -0.0685, 1.0296],
+        ];
+        let bradford_inv = inv3(bradford);
+        let mul_v = |m: [[f64; 3]; 3], v: [f64; 3]| -> [f64; 3] {
+            [
+                m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
+                m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
+                m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
+            ]
+        };
+        let src_cone = mul_v(bradford, [xw, yw, zw]);
+        let dst_cone = mul_v(bradford, xy_to_xyz(D65.0, D65.1));
+        let diag = [
+            [dst_cone[0] / src_cone[0], 0.0, 0.0],
+            [0.0, dst_cone[1] / src_cone[1], 0.0],
+            [0.0, 0.0, dst_cone[2] / src_cone[2]],
+        ];
+        mul3(mul3(bradford_inv, mul3(diag, bradford)), p2x)
+    } else {
+        p2x
+    };
+
+    let xyz_to_srgb = inv3(srgb_to_xyz);
+    let m = mul3(xyz_to_srgb, p2x_d65);
+    [
+        [m[0][0] as f32, m[0][1] as f32, m[0][2] as f32],
+        [m[1][0] as f32, m[1][1] as f32, m[1][2] as f32],
+        [m[2][0] as f32, m[2][1] as f32, m[2][2] as f32],
+    ]
 }
 
 /// Compute the primaries-to-sRGB matrix for a given color encoding, if needed.
-/// Returns None for sRGB (no transform needed).
+/// Returns None for sRGB with D65 white point (no transform needed).
 pub(crate) fn primaries_to_srgb_matrix(
     ce: &crate::headers::color_encoding::ColorEncoding,
 ) -> Option<[[f32; 3]; 3]> {
-    match ce.primaries {
-        Primaries::P3 => Some(P3_TO_SRGB),
-        Primaries::Bt2100 => Some(BT2020_TO_SRGB),
-        Primaries::Custom => {
-            let cp = ce
-                .custom_primaries
-                .as_ref()
-                .expect("custom_primaries must be set when primaries is Custom");
-            Some(compute_primaries_to_srgb(
-                (cp.red.x, cp.red.y),
-                (cp.green.x, cp.green.y),
-                (cp.blue.x, cp.blue.y),
-            ))
+    let white = match ce.white_point {
+        WhitePoint::D65 => None,
+        WhitePoint::Custom => Some(
+            ce.custom_white_point
+                .map(|w| (w.x, w.y))
+                .expect("custom_white_point must be set when white_point is Custom"),
+        ),
+        WhitePoint::E => Some((1.0 / 3.0, 1.0 / 3.0)),
+        WhitePoint::Dci => Some((0.314, 0.351)),
+    };
+    match (ce.primaries, white) {
+        (Primaries::Srgb, None) => None,
+        (Primaries::P3, None) => Some(P3_TO_SRGB),
+        (Primaries::Bt2100, None) => Some(BT2020_TO_SRGB),
+        (primaries, white) => {
+            let (r, g, b) = match primaries {
+                Primaries::Srgb => ((0.64, 0.33), (0.30, 0.60), (0.15, 0.06)),
+                Primaries::P3 => ((0.68, 0.32), (0.265, 0.69), (0.15, 0.06)),
+                Primaries::Bt2100 => ((0.708, 0.292), (0.17, 0.797), (0.131, 0.046)),
+                Primaries::Custom => {
+                    let cp = ce
+                        .custom_primaries
+                        .as_ref()
+                        .expect("custom_primaries must be set when primaries is Custom");
+                    (
+                        (cp.red.x, cp.red.y),
+                        (cp.green.x, cp.green.y),
+                        (cp.blue.x, cp.blue.y),
+                    )
+                }
+            };
+            Some(compute_primaries_to_srgb(r, g, b, white))
         }
-        Primaries::Srgb => None,
     }
 }
 

@@ -13,6 +13,9 @@ quantization, order and the merged strategy bytes are unchanged.
 `src/api.rs` tables the u16 gamma linearization: the same `fast_powf` is
 evaluated once per code instead of once per sample, with identical output.
 
+`src/vardct/xyb.rs` honours non-D65 white points in `primaries_to_srgb_matrix`
+via Bradford adaptation to D65; D65 encodings are unchanged.
+
 At 7728 x 5152, the old collector retained 9,801 maps of 622,104 bytes,
 about 5.68 GiB solely for disjoint tile results. The compact results together
 hold 622,104 bytes. This is independent of the ONNX model and provider.

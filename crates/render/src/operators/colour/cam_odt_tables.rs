@@ -53,6 +53,8 @@ mod reach_ap1;
 mod rec2020;
 mod srgb;
 
+use std::sync::LazyLock;
+
 use crate::color::OutputProfile;
 
 /// CTL padded layout: 362 entries, baseIndex=1, real data at [1..=360], with [0]
@@ -94,6 +96,7 @@ impl OdtLimitProfile {
             OutputProfile::AdobeRgb => &ADOBE_RGB,
             OutputProfile::DisplayP3 => &DISPLAY_P3,
             OutputProfile::Rec2020 => &REC2020,
+            OutputProfile::ProPhoto => &PROPHOTO,
         }
     }
 
@@ -162,6 +165,23 @@ pub static DISPLAY_P3: OdtLimitProfile = OdtLimitProfile {
     cusp_hue_partition: &DISPLAY_P3_PARTITION,
     cam16c_to_rgb: &display_p3::CAM16C_TO_RGB,
 };
+
+/// ProPhoto closes on the Rec.2020 hull, the working space's own, so the wider
+/// container holds every colour the working space does. Its matrix is
+/// Rec.2020's carried on into ProPhoto primaries.
+pub static PROPHOTO: LazyLock<OdtLimitProfile> = LazyLock::new(|| OdtLimitProfile {
+    token: "prophoto",
+    cam16c_to_rgb: &PROPHOTO_CAM16C_TO_RGB,
+    ..REC2020
+});
+
+static PROPHOTO_CAM16C_TO_RGB: LazyLock<[[f32; 3]; 3]> = LazyLock::new(|| {
+    // Row form: `v @ M`, so the column-form working-to-ProPhoto matrix enters
+    // transposed.
+    let to = OutputProfile::ProPhoto.working_to_output();
+    let m = rec2020::CAM16C_TO_RGB;
+    std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| m[i][k] * to[j][k]).sum()))
+});
 
 pub static REC2020: OdtLimitProfile = OdtLimitProfile {
     token: "rec2020",

@@ -143,7 +143,8 @@ fn packed_tables(profile: OutputProfile) -> &'static [[f32; 4]] {
         OutputProfile::Srgb => 0,
         OutputProfile::AdobeRgb => 1,
         OutputProfile::DisplayP3 => 2,
-        OutputProfile::Rec2020 => 3,
+        // ProPhoto closes on the Rec.2020 tables.
+        OutputProfile::Rec2020 | OutputProfile::ProPhoto => 3,
     };
     PACKED[slot].get_or_init(|| {
         let limit = OdtLimitProfile::for_output(profile);

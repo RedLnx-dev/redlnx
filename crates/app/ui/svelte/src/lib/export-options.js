@@ -25,7 +25,7 @@ const STORAGE_KEY = 'redlnx.export.options.v1';
 const WATERMARK_KEY = 'redlnx.export.watermark.v1';
 
 const FORMATS = new Set(['jpg', 'webp', 'webp-lossless', 'avif', 'jxl', 'png', 'png16', 'tiff', 'tiff32f']);
-const PROFILES = new Set(['srgb', 'display-p3', 'adobe-rgb', 'rec2020']);
+const PROFILES = new Set(['srgb', 'display-p3', 'adobe-rgb', 'rec2020', 'prophoto']);
 const RESOLUTION_FORMATS = new Set(['jpg', 'png', 'png16', 'tiff', 'tiff32f']);
 
 export const DEFAULT_EXPORT_RESOLUTION_DPI = 300;

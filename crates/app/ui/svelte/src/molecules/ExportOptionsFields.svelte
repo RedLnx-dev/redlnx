@@ -106,6 +106,7 @@
         <option value="display-p3">Display P3</option>
         <option value="adobe-rgb">Adobe RGB</option>
         <option value="rec2020">Rec. 2020</option>
+        <option value="prophoto">ProPhoto RGB</option>
       </select>
     {:else}
       <select class="kit-select" aria-label={tr('post.exportProfile')} value={effectiveOutputProfile} disabled>

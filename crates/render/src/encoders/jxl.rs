@@ -128,6 +128,13 @@ fn header_encoding(profile: OutputProfile) -> ColorEncoding {
             gamma: Some(256.0 / 563.0),
             ..ColorEncoding::with_custom_primaries(custom_primaries(profile))
         },
+        OutputProfile::ProPhoto => ColorEncoding {
+            gamma: Some(1.0 / 1.8),
+            ..ColorEncoding::with_custom_white_point_and_primaries(
+                CIExy::new(0.3457, 0.3585),
+                custom_primaries(profile),
+            )
+        },
     }
 }
 
