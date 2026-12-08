@@ -29,6 +29,7 @@
 pub mod avif;
 pub mod jpeg;
 mod jpeg_bands;
+pub mod jxl;
 pub mod metadata;
 pub mod png;
 pub mod tiff;
@@ -81,6 +82,13 @@ pub fn encode(
             webp::encode_lossless(image, output_path, profile, options.metadata.as_ref())
         }
         OutputFormat::Avif => avif::encode(
+            image,
+            output_path,
+            options.quality,
+            profile,
+            options.metadata.as_ref(),
+        ),
+        OutputFormat::Jxl => jxl::encode(
             image,
             output_path,
             options.quality,
@@ -144,6 +152,9 @@ pub fn encode_to_memory(
         }
         OutputFormat::Avif => {
             avif::encode_to_vec(image, options.quality, profile, options.metadata.as_ref())
+        }
+        OutputFormat::Jxl => {
+            jxl::encode_to_vec(image, options.quality, profile, options.metadata.as_ref())
         }
         OutputFormat::Png => png::encode_8bit_to_vec(
             image,

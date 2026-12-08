@@ -173,6 +173,7 @@ pub enum OutputFormat {
     Webp,
     WebpLossless,
     Avif,
+    Jxl,
     Png,
     Png16,
     Tiff16,
@@ -185,6 +186,7 @@ impl OutputFormat {
             Self::Jpeg => "jpg",
             Self::Webp | Self::WebpLossless => "webp",
             Self::Avif => "avif",
+            Self::Jxl => "jxl",
             Self::Png | Self::Png16 => "png",
             Self::Tiff16 | Self::Tiff32Float => "tiff",
         }
@@ -198,6 +200,7 @@ impl OutputFormat {
             // file extension — lossless WebP shares ".webp" on disk.
             "webp-lossless" | "webpl" => Some(Self::WebpLossless),
             "avif" => Some(Self::Avif),
+            "jxl" => Some(Self::Jxl),
             "png" => Some(Self::Png),
             "png16" => Some(Self::Png16),
             "tif" | "tiff" => Some(Self::Tiff16),

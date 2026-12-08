@@ -93,6 +93,7 @@
       <option value="webp">WebP</option>
       <option value="webp-lossless">WebP lossless</option>
       <option value="avif">AVIF</option>
+      <option value="jxl">JPEG XL</option>
       <option value="png">PNG 8-bit</option>
       <option value="png16">PNG 16-bit</option>
       <option value="tiff">TIFF 16-bit</option>
