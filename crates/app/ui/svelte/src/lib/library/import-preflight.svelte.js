@@ -147,6 +147,7 @@ function rememberCandidates(items) {
 
 export function clearPreflight() {
   epoch += 1;
+  pendingDates = null;
   Object.assign(importPreflight, emptyState());
 }
 
@@ -202,7 +203,7 @@ export async function scanSources(paths, sort) {
 
 export async function loadMoreCandidates(sort) {
   const state = importPreflight;
-  if (!state.id || state.loading || state.loadingMore) return;
+  if (!state.id || state.loading || state.loadingMore || reordering) return;
   if (state.items.length >= state.availableCount) return;
   const token = epoch;
   state.loadingMore = true;
@@ -219,6 +220,7 @@ export async function loadMoreCandidates(sort) {
     if (token === epoch) state.error = String(failure);
   } finally {
     state.loadingMore = false;
+    void reorderWhenIdle();
   }
 }
 
@@ -237,20 +239,40 @@ export async function reorderCandidates(sort) {
 }
 
 // The capture dates replace the file dates and reorder the scan: the pages
-// already shown are asked again, in the new order.
-export async function applyCandidateDates(payload, sort) {
+// already shown are asked again, in the new order. A page load or a day
+// selection pages by offsets in the old order, so the reorder waits for it.
+let pendingDates = null;
+let reordering = false;
+
+export function applyCandidateDates(payload, sort) {
+  if (!importPreflight.id || payload?.preflightId !== importPreflight.id) return;
+  pendingDates = { id: payload.preflightId, sort };
+  void reorderWhenIdle();
+}
+
+async function reorderWhenIdle() {
   const state = importPreflight;
-  if (!state.id || payload?.preflightId !== state.id) return;
+  if (!pendingDates || state.loadingMore || state.selectingDay || reordering) return;
+  const { id, sort } = pendingDates;
+  pendingDates = null;
+  if (id !== state.id) return;
   const token = epoch;
-  const items = [];
-  while (items.length < state.items.length) {
-    const page = await libraryImportPage(state.id, sort, items.length);
-    if (token !== epoch) return;
-    if (!page?.length) break;
-    items.push(...page);
+  reordering = true;
+  try {
+    const items = [];
+    while (items.length < state.items.length) {
+      const page = await libraryImportPage(state.id, sort, items.length);
+      if (token !== epoch) return;
+      if (!page?.length) break;
+      items.push(...page);
+    }
+    state.items = items;
+    rememberCandidates(items);
+  } catch (failure) {
+    if (token === epoch) state.error = String(failure);
+  } finally {
+    reordering = false;
   }
-  state.items = items;
-  rememberCandidates(items);
 }
 
 export function applyScanProgress(progress) {
@@ -349,7 +371,7 @@ export function setCandidateFlags(paths, flag) {
 
 export async function selectCandidateDay(item, on) {
   const state = importPreflight;
-  if (!state.id || !item || state.selectingDay) return;
+  if (!state.id || !item || state.selectingDay || reordering) return;
   const token = epoch;
   state.selectingDay = true;
   state.error = '';
@@ -366,6 +388,7 @@ export async function selectCandidateDay(item, on) {
     if (token === epoch) state.error = String(failure);
   } finally {
     if (token === epoch) state.selectingDay = false;
+    void reorderWhenIdle();
   }
 }
 
