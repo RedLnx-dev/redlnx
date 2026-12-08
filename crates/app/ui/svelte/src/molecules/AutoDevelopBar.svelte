@@ -52,9 +52,7 @@
   let motionAllowed = $state(true);
   $effect(() => observeMotion((allowed) => (motionAllowed = allowed)));
 
-  let bar = $state(null);
   $effect(() => registerShortcutHandler('develop.autoDevelop', {
-    when: () => Boolean(bar?.offsetParent),
     enabled: () => !locked,
     run,
   }));
@@ -168,7 +166,6 @@
 </script>
 
 <div
-  bind:this={bar}
   class="auto-bar"
   class:is-smart={smartOn}
   class:is-busy={autoState.busy}
