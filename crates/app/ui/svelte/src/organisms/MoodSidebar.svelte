@@ -110,6 +110,12 @@
   // ── Where the open photo's controls stand ───────────────────────────────
   let moodState = $state.raw(null);
   const openPath = $derived($manualEditStore.photoPath || null);
+  const openVariant = $derived($manualEditStore.activeVariantId ?? null);
+  // A result belongs to the develop it was asked on: the photo and the copy open.
+  const stillOpen = (path, variant) => {
+    const state = manualEdit.getState();
+    return state.photoPath === path && (state.activeVariantId ?? null) === variant;
+  };
   const photoMood = $derived(moodState?.photos.find((photo) => photo.path === openPath) ?? null);
   // The controls a gesture moved, ahead of the release that settles them.
   let live = $state(null);
@@ -185,7 +191,7 @@
         ? owner.base
         : await invoke('mood_preview', { path: owner.path, adjustments: owner.base, edit: {} });
       const develop = await switchColourMode('Colorist', { ...manualEdit.getState(), adjustments: noted });
-      if (manualEdit.getState().photoPath !== owner.path) return;
+      if (!stillOpen(owner.path, owner.variant)) return;
       manualEdit.setAdjustments(develop, null, manualEdit.ADJUSTMENTS_FROM_USER, 'mood');
       owner.base = readOn = manualEdit.getState().adjustments;
     }
@@ -198,7 +204,7 @@
       await owner.ready;
       const edit = gestureEdit(owner, extra);
       const adjusted = await invoke('mood_preview', { path: owner.path, adjustments: owner.base, edit });
-      if (manualEdit.getState().photoPath !== owner.path) return;
+      if (!stillOpen(owner.path, owner.variant)) return;
       manualEdit.setAdjustments(adjusted, null, manualEdit.ADJUSTMENTS_FROM_USER, 'mood');
       readOn = manualEdit.getState().adjustments;
     } catch (error) {
@@ -209,8 +215,9 @@
   function move(change, extra = null) {
     const state = manualEdit.getState();
     if (!state.photoPath || !state.adjustments) return;
-    if (!gesture || gesture.path !== state.photoPath) {
-      gesture = { path: state.photoPath, base: state.adjustments, change: {} };
+    const variant = state.activeVariantId ?? null;
+    if (!gesture || gesture.path !== state.photoPath || gesture.variant !== variant) {
+      gesture = { path: state.photoPath, variant, base: state.adjustments, change: {} };
       gesture.ready = prepare(gesture, COLOUR_CONTROLS.some((key) => key in change));
       manualEdit.beginAdjustmentHistoryGesture('mood');
     }
@@ -248,9 +255,10 @@
   // A switch or a film: one step on the big photo.
   async function previewNow(edit) {
     const path = openPath;
+    const variant = openVariant;
     if (!path || !manualEdit.getState().adjustments) return;
     const adjusted = await invoke('mood_preview', { path, adjustments: manualEdit.getState().adjustments, edit });
-    if (manualEdit.getState().photoPath === path) {
+    if (stillOpen(path, variant)) {
       manualEdit.setAdjustments(adjusted, null, manualEdit.ADJUSTMENTS_FROM_USER, 'mood');
     }
   }
@@ -306,13 +314,14 @@
       const paths = targets();
       if (!paths.length) return;
       const path = openPath;
+      const variant = openVariant;
       const base = appliedStyle?.base ?? manualEdit.getState().adjustments;
       const open = { path, adjustments: manualEdit.getState().adjustments };
       const adjusted = await invoke('mood_apply_style', { styleId: style.id, paths, strength: intensity, open });
-      if (adjusted && manualEdit.getState().photoPath === path) {
+      if (adjusted && stillOpen(path, variant)) {
         manualEdit.setAdjustments(adjusted, null, manualEdit.ADJUSTMENTS_FROM_USER, 'mood');
       }
-      if (openPath === path) {
+      if (stillOpen(path, variant)) {
         appliedStyle = { id: style.id, name: style.name, style, intensity, base };
       }
     } catch (error) {
@@ -401,6 +410,7 @@
 
   $effect(() => {
     void openPath;
+    void openVariant;
     clearTimeout(balanceTimer);
     gesture = null;
     live = null;
