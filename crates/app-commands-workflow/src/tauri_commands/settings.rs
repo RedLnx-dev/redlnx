@@ -1092,7 +1092,14 @@ fn install_selected_feature_models(
             package_index: index + 1,
             package_count: files.len(),
         };
-        fetch_pinned_archive(&spec, &models_dir, progress, Feature::Models)?;
+        // The setup counts and names the models, not their files.
+        let model_progress = |event: InstallProgress| {
+            progress(InstallProgress {
+                artifact: asset.id.to_string(),
+                ..event
+            })
+        };
+        fetch_pinned_archive(&spec, &models_dir, &model_progress, Feature::Models)?;
         if !installed.insert(asset.id) {
             continue;
         }
