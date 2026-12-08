@@ -106,7 +106,7 @@ export async function executeExport({
 
   onstart?.();
   onprogress?.({ total: count, completed: 0, failed: 0, current_file: paths[0], status: 'encoding' });
-  showToast(t('manualEdit.toast.exporting'), 'info');
+  showToast(t('manualEdit.toolbar.exporting'), 'info');
   try {
     if (count === 1) {
       const single = live || { adjustments: await readPhotoSettings(paths[0], variantId) };

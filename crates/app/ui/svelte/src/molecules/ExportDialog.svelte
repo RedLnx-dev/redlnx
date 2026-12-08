@@ -352,7 +352,7 @@
     });
     rememberDir('export.single', destination);
     return async (onprogress) => {
-      showToast(t('manualEdit.toast.exporting'), 'info');
+      showToast(t('manualEdit.toolbar.exporting'), 'info');
       const report = await exportMultiTarget({ ...args, onprogress });
       showToast(
         t('post.exportDialogDone', {

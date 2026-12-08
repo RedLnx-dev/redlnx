@@ -2702,7 +2702,6 @@ export const messages = {
       "nikonHighEfficiency": "Nikon High Efficiency RAW (HE/HE*) wordt nog niet ondersteund. Fotografeer in verliesvrij gecomprimeerde RAW.",
       "rawTwin": "Het bijbehorende RAW is leidend voor deze XMP. Ontwikkel het RAW.",
       "renderOnCpu": "De GPU reageert niet meer: ontwikkelen loopt op de CPU tot RedLnx herstart.",
-      "exporting": "JPG op volledige oorspronkelijke resolutie exporteren…",
       "exported": "Geëxporteerd naar {path}"
     },
     "zoom": {

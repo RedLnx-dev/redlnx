@@ -2702,7 +2702,6 @@ export const messages = {
       "nikonHighEfficiency": "Los RAW Nikon High Efficiency (HE/HE*) aún no son compatibles. Dispara en RAW comprimido sin pérdida.",
       "rawTwin": "Este XMP pertenece al RAW correspondiente. Revela el RAW.",
       "renderOnCpu": "La GPU dejó de responder: el revelado usa la CPU hasta que RedLnx se reinicie.",
-      "exporting": "Exportando JPG a resolución nativa completa…",
       "exported": "Exportado a {path}"
     },
     "zoom": {

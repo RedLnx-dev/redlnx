@@ -2702,7 +2702,6 @@ export const messages = {
       "nikonHighEfficiency": "Nikon High Efficiency RAW (HE/HE*) henüz desteklenmiyor. Kayıpsız sıkıştırılmış RAW ile çekin.",
       "rawTwin": "Bu XMP eşleşen RAW dosyasına aittir. RAW dosyasını geliştirin.",
       "renderOnCpu": "GPU yanıt vermeyi bıraktı: RedLnx yeniden başlayana kadar düzenleme CPU'da çalışır.",
-      "exporting": "Tam özgün çözünürlükte JPG dışa aktarılıyor…",
       "exported": "{path} konumuna aktarıldı"
     },
     "zoom": {

@@ -2702,7 +2702,6 @@ export const messages = {
       "nikonHighEfficiency": "ملفات RAW من Nikon بتنسيق High Efficiency (HE/HE*) غير مدعومة بعد. صوّر بصيغة RAW المضغوطة دون فقدان.",
       "rawTwin": "ملف XMP هذا تابع لـ RAW المطابق. عالج RAW.",
       "renderOnCpu": "توقفت وحدة GPU عن الاستجابة: تعمل المعالجة على CPU حتى إعادة تشغيل RedLnx.",
-      "exporting": "جارٍ تصدير JPG بالدقة الأصلية الكاملة…",
       "exported": "صُدّر إلى {path}"
     },
     "zoom": {

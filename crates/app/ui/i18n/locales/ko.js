@@ -2702,7 +2702,6 @@ export const messages = {
       "nikonHighEfficiency": "Nikon High Efficiency RAW(HE/HE*)는 아직 지원되지 않습니다. 무손실 압축 RAW로 촬영하세요.",
       "rawTwin": "이 XMP는 대응하는 RAW의 파일입니다. RAW를 현상하세요.",
       "renderOnCpu": "GPU가 응답하지 않습니다: RedLnx를 다시 시작할 때까지 현상은 CPU에서 실행됩니다.",
-      "exporting": "원본 해상도 JPG 내보내는 중…",
       "exported": "{path}에 내보냈습니다"
     },
     "zoom": {

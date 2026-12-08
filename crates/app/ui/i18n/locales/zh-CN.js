@@ -2702,7 +2702,6 @@ export const messages = {
       "nikonHighEfficiency": "暂不支持尼康 High Efficiency RAW（HE/HE*）。请使用无损压缩 RAW 拍摄。",
       "rawTwin": "此 XMP 属于对应的 RAW。请显影 RAW。",
       "renderOnCpu": "GPU 已停止响应：在 RedLnx 重启之前，显影将在 CPU 上运行。",
-      "exporting": "正在以原始分辨率导出 JPG…",
       "exported": "已导出到 {path}"
     },
     "zoom": {

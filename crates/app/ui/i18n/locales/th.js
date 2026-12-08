@@ -2702,7 +2702,6 @@ export const messages = {
       "nikonHighEfficiency": "ยังไม่รองรับ RAW แบบ Nikon High Efficiency (HE/HE*) โปรดถ่ายเป็น RAW แบบบีบอัดไม่สูญเสียข้อมูล",
       "rawTwin": "XMP นี้เป็นของ RAW ที่ตรงกัน ปรับแต่งไฟล์ RAW",
       "renderOnCpu": "GPU หยุดตอบสนอง: การปรับแต่งจะทำงานบน CPU จนกว่า RedLnx จะเริ่มใหม่",
-      "exporting": "กำลังส่งออก JPG ความละเอียดต้นฉบับเต็ม…",
       "exported": "ส่งออกไป {path} แล้ว"
     },
     "zoom": {

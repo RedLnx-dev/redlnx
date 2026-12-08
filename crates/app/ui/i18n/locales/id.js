@@ -2702,7 +2702,6 @@ export const messages = {
       "nikonHighEfficiency": "RAW Nikon High Efficiency (HE/HE*) belum didukung. Potret dalam RAW terkompresi lossless.",
       "rawTwin": "XMP ini milik RAW yang cocok. Olah RAW tersebut.",
       "renderOnCpu": "GPU berhenti merespons: pengolahan berjalan di CPU sampai RedLnx dimulai ulang.",
-      "exporting": "Mengekspor JPG resolusi asli penuh…",
       "exported": "Diekspor ke {path}"
     },
     "zoom": {

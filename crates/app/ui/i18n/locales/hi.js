@@ -2702,7 +2702,6 @@ export const messages = {
       "nikonHighEfficiency": "Nikon High Efficiency RAW (HE/HE*) अभी समर्थित नहीं है। लॉसलेस कंप्रेस्ड RAW में शूट करें।",
       "rawTwin": "यह XMP संबंधित RAW का है। RAW डेवलप करें।",
       "renderOnCpu": "GPU ने जवाब देना बंद कर दिया: RedLnx के फिर शुरू होने तक डेवलप CPU पर चलता है।",
-      "exporting": "पूरे मूल आकार का JPG निर्यात हो रहा है…",
       "exported": "{path} पर निर्यात हुआ"
     },
     "zoom": {
