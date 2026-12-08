@@ -221,10 +221,60 @@ pub fn read_container<R: std::io::BufRead + std::io::Seek>(reader: &mut R) -> Re
         isobmff::get_exif_attr(reader)?
     } else if jpeg::is_webp(&head) {
         jpeg::read_webp(&mut head.as_slice().chain(reader))?
+    } else if head.starts_with(JXL_CONTAINER) {
+        reader.seek(SeekFrom::Start(0))?;
+        read_jxl_exif(reader)?
     } else {
         return Err(Error::InvalidFormat("Unknown image format"));
     };
     parse_tiff(&payload)
+}
+
+/// The signature box that opens a JPEG XL container; a bare codestream has no
+/// box to hold EXIF.
+const JXL_CONTAINER: &[u8] = &[
+    0, 0, 0, 0x0C, b'J', b'X', b'L', b' ', 0x0D, 0x0A, 0x87, 0x0A,
+];
+
+/// The payload of a JPEG XL container's `Exif` box: a 4-byte offset to the TIFF
+/// header, then the TIFF data.
+fn read_jxl_exif<R: std::io::Read + std::io::Seek>(reader: &mut R) -> Result<Vec<u8>, Error> {
+    use std::io::SeekFrom;
+    loop {
+        let mut header = [0_u8; 8];
+        reader.read_exact(&mut header)?;
+        let (size, header_len) =
+            match u32::from_be_bytes([header[0], header[1], header[2], header[3]]) {
+                1 => {
+                    let mut large = [0_u8; 8];
+                    reader.read_exact(&mut large)?;
+                    (u64::from_be_bytes(large), 16)
+                }
+                0 => return Err(Error::NotFound("Exif")),
+                size => (u64::from(size), 8),
+            };
+        let body = size
+            .checked_sub(header_len)
+            .ok_or(Error::InvalidFormat("Truncated JPEG XL box"))?;
+        if &header[4..] != b"Exif" {
+            let skip =
+                i64::try_from(body).map_err(|_| Error::InvalidFormat("Oversized JPEG XL box"))?;
+            reader.seek(SeekFrom::Current(skip))?;
+            continue;
+        }
+        let length = usize::try_from(body)
+            .ok()
+            .filter(|length| (4..=4 + isobmff::MAX_EXIF_SIZE).contains(length))
+            .ok_or(Error::InvalidFormat("Invalid JPEG XL Exif box"))?;
+        let mut payload = vec![0_u8; length];
+        reader.read_exact(&mut payload)?;
+        let offset =
+            4 + u32::from_be_bytes([payload[0], payload[1], payload[2], payload[3]]) as usize;
+        if offset >= payload.len() {
+            return Err(Error::InvalidFormat("Invalid JPEG XL Exif offset"));
+        }
+        return Ok(payload.split_off(offset));
+    }
 }
 
 pub fn is_tiff(data: &[u8]) -> bool {

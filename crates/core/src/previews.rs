@@ -239,7 +239,10 @@ fn decode_source(path: &Path, purpose: PreviewPurpose) -> Result<DynamicImage, P
         return Ok(orient_and_fit(image, path, cap, None));
     }
 
-    if matches!(extension.as_str(), "tif" | "tiff" | "heic" | "heif") {
+    if matches!(
+        extension.as_str(),
+        "tif" | "tiff" | "heic" | "heif" | "avif" | "jxl"
+    ) {
         match crate::raw_processor::nonraw::decode_file(path) {
             Ok(decoded) => {
                 let orientation = decoded.orientation_baked.then_some(1);
@@ -247,7 +250,7 @@ fn decode_source(path: &Path, purpose: PreviewPurpose) -> Result<DynamicImage, P
             }
             Err(error) => {
                 tracing::warn!(path = %path.display(), error, "rendered preview decode failed");
-                if matches!(extension.as_str(), "heic" | "heif") {
+                if matches!(extension.as_str(), "heic" | "heif" | "avif" | "jxl") {
                     return Err(PreviewError::Decode(path.to_path_buf()));
                 }
                 // Sensor TIFFs keep the existing embedded/RAW recovery chain.

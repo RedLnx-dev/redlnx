@@ -218,7 +218,8 @@ async fn select_photo_sources(
             .collect());
     }
     // The Import takes catalogs and exported workspaces through the same pick.
-    let mut extensions: Vec<&str> = vec!["jpg", "jpeg", "lrcat", "redlnxworkspace"];
+    let mut extensions: Vec<&str> = vec!["lrcat", "redlnxworkspace"];
+    extensions.extend_from_slice(redlnx_common::media::RENDERED_EXTENSIONS);
     extensions.extend_from_slice(redlnx_common::media::RAW_EXTENSIONS);
     let selected = file_dialog(&app, start_dir)
         .add_filter("Photos and catalogs", &extensions)

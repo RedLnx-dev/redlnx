@@ -21,13 +21,8 @@
 //    A. Gramsci
 //
 
-// The catalog files PNG/TIFF/PSD as `other`; only the first two decode in Develop.
-const DEVELOPABLE_OTHER = new Set(['png', 'tif', 'tiff']);
-
 export function isEditablePhoto(asset) {
-  if (['raw', 'dng', 'jpeg'].includes(asset?.kind)) return true;
-  const extension = String(asset?.path ?? '').split('.').pop().toLowerCase();
-  return asset?.kind === 'other' && DEVELOPABLE_OTHER.has(extension);
+  return ['raw', 'dng', 'jpeg'].includes(asset?.kind);
 }
 
 // The menu acts on the selection only when the clicked row belongs to it; any

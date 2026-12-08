@@ -32,10 +32,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
-use redlnx_common::media::RAW_EXTENSIONS;
+use redlnx_common::media::{RAW_EXTENSIONS, RENDERED_EXTENSIONS};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use crate::collateral_path::in_beside_collateral;
 use crate::error::Result;
 use crate::import::file_kind_from_path;
 use crate::path_text::canonical_path_of;
@@ -101,16 +102,18 @@ pub struct IngressReport {
 
 const DEDUP_CHUNK: usize = 500;
 
-/// The single definition of "a photo this app imports": JPEG, HEIC plus the RAW
-/// extension table. Every surface that counts or previews candidates uses it,
-/// so a browser count and the following scan agree.
+/// The single definition of "a photo this app imports": the rendered formats
+/// the develop chain decodes and the RAW extension table, outside the folders
+/// RedLnx writes beside the photos. Every surface that counts or previews
+/// candidates uses it, so a browser count and the following scan agree.
 pub fn is_ingress_photo(path: &Path) -> bool {
     let Some(extension) = path.extension().and_then(|ext| ext.to_str()) else {
         return false;
     };
     let extension = extension.to_ascii_lowercase();
-    matches!(extension.as_str(), "jpg" | "jpeg" | "heic" | "heif")
-        || RAW_EXTENSIONS.contains(&extension.as_str())
+    (RENDERED_EXTENSIONS.contains(&extension.as_str())
+        || RAW_EXTENSIONS.contains(&extension.as_str()))
+        && !in_beside_collateral(path)
 }
 
 /// Walk `inputs` (files and/or directories), filter to photo kinds, dedup

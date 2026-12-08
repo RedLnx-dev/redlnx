@@ -47,7 +47,7 @@ import * as renderSession from './renderSession.js';
 const RAW_EXTENSIONS = [
   'cr2', 'cr3', 'nef', 'nrw', 'arw', 'dng', 'raf', 'orf',
   'rw2', 'pef', 'x3f', 'erf', 'mos', 'iiq', '3fr', 'rwl', 'kdc', 'srw',
-  'jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp', 'heic', 'heif'
+  'jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp', 'heic', 'heif', 'avif', 'jxl'
 ];
 
 let openRequest = 0;

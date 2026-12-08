@@ -235,7 +235,7 @@ impl RawProcessor {
             .unwrap_or("")
             .to_ascii_lowercase();
 
-        if matches!(ext.as_str(), "heic" | "heif") {
+        if matches!(ext.as_str(), "heic" | "heif" | "avif" | "jxl") {
             let decoded = super::nonraw::decode_file(path).map_err(std::io::Error::other)?;
             return Ok((decoded.image, decoded.orientation_baked));
         }

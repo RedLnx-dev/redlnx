@@ -104,7 +104,8 @@ fn path_has_extension(path: &Path, accepts_extension: impl Fn(&str) -> bool) -> 
 
 fn is_batch_photo_extension(ext: &str) -> bool {
     let ext_lower = ext.to_lowercase();
-    is_raw_extension(&ext_lower) || matches!(ext_lower.as_str(), "jpg" | "jpeg")
+    is_raw_extension(&ext_lower)
+        || redlnx_common::media::RENDERED_EXTENSIONS.contains(&ext_lower.as_str())
 }
 
 /// `IMG.xmp` belongs to the RAW `IMG.ARW` beside it (the sidecar convention),

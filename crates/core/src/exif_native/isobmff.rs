@@ -60,7 +60,7 @@ use super::value::{load_u16, load_u32};
 // Same for "msf1" [ISO23008-12 B.4.2] [ISO23008-12 B.4.4].
 static HEIF_BRANDS: &[[u8; 4]] = &[*b"mif1", *b"msf1"];
 
-const MAX_EXIF_SIZE: usize = 65535;
+pub(super) const MAX_EXIF_SIZE: usize = 65535;
 
 // Most errors in this file are Error::InvalidFormat.
 impl From<&'static str> for Error {

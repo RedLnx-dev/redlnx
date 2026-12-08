@@ -176,7 +176,9 @@ export const RAW_EXTENSIONS = new Set([
   'fff', 'rwl', 'kdc', 'dcr', 'srw', 'mrw', 'mef'
 ]);
 
-export const BATCH_PHOTO_EXTENSIONS = new Set([...RAW_EXTENSIONS, 'jpg', 'jpeg']);
+export const BATCH_PHOTO_EXTENSIONS = new Set([
+  ...RAW_EXTENSIONS, 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'webp', 'heic', 'heif', 'avif', 'jxl',
+]);
 
 export const TRAINING_SETUP_STEP_IDS = ['train-step-1', 'train-step-1b', 'train-step-1c'];
 export const TRAINING_PREVIEW_ENABLED = readTrainingPreviewFlag();

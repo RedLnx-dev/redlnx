@@ -148,6 +148,15 @@ pub fn photo_folder(photo_path: &Path) -> Result<&Path> {
     })
 }
 
+/// Whether `path` lies inside a folder's `BesidePhotos` directory, whose mask
+/// rasters are PNG files and never photos.
+pub fn in_beside_collateral(path: &Path) -> bool {
+    path.ancestors().skip(1).any(|dir| {
+        dir.parent()
+            .is_some_and(|folder| dir == folder.join(beside_dir_name(folder)))
+    })
+}
+
 fn beside_dir_name(folder: &Path) -> String {
     folder.file_name().map_or_else(
         || BESIDE_DIR_UNNAMED.to_string(),

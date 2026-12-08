@@ -26,7 +26,7 @@ render-audit = []
 # built from the sources vendored in the crates with CMake, like turbojpeg; the
 # x86 SIMD needs nasm on PATH. Keep the feature switch for custom no-AVIF
 # builds, but enable it by default.
-avif = ["dep:libavif-sys"]
+avif = ["dep:libavif-sys", "redlnx-core/avif"]
 # GPU spatial operators + chain residency on top of wgpu (preview and export).
 # Falls back to the CPU path automatically when the GpuContext init fails
 # (no DX12/Vulkan/Metal available); building it needs no GPU.

@@ -31,6 +31,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use rayon::prelude::*;
+use redlnx_common::media::RENDERED_EXTENSIONS;
 use redlnx_interop::lrcat::{
     LrcatCollectionTree, LrcatDevelopRecord, LrcatImageRecord, LrcatKeywordTree, LrcatStack,
     orientation_exif_from_lr_code,
@@ -917,11 +918,11 @@ pub(crate) fn file_kind_from_path(path: &str) -> &'static str {
         .unwrap_or_default();
     match extension.as_str() {
         "dng" => "dng",
-        // A camera's HEIC is display-referred like its JPEG; a RAW it is not.
-        "jpg" | "jpeg" | "heic" | "heif" => "jpeg",
+        // A rendered photo is display-referred like a JPEG; a RAW it is not.
+        rendered if RENDERED_EXTENSIONS.contains(&rendered) => "jpeg",
         "mp4" | "mov" | "avi" | "m4v" | "mts" | "m2t" | "m2ts" | "mpg" | "mpeg" | "3gp"
         | "3gpp" | "wmv" | "mkv" => "video",
-        "png" | "tif" | "tiff" | "psd" | "psb" => "other",
+        "psd" | "psb" => "other",
         _ => "raw",
     }
 }

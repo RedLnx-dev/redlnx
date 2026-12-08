@@ -45,3 +45,8 @@ pub const RAW_EXTENSIONS: &[&str] = &[
     "mrw", // Minolta / Konica-Minolta
     "mef", // Mamiya
 ];
+
+/// Rendered photo extensions the develop chain decodes (lowercase).
+pub const RENDERED_EXTENSIONS: &[&str] = &[
+    "jpg", "jpeg", "png", "tif", "tiff", "webp", "heic", "heif", "avif", "jxl",
+];

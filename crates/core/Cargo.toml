@@ -6,6 +6,8 @@ license.workspace = true
 
 [features]
 default = []
+# AVIF decode through libavif and the libaom the AVIF export builds.
+avif = ["dep:libavif-sys"]
 
 [dependencies]
 redlnx-common = { path = "../common" }
@@ -15,6 +17,9 @@ image = "0.25"
 jpeg-decoder = "0.3"
 turbojpeg = "1.5.1"
 heic-rs = "=0.1.1"
+jxl = "0.8"
+libavif-sys = { version = "0.18", default-features = false, features = ["codec-aom"], optional = true }
+zerocopy = "0.8.26"
 rawler = "0.8"
 rawloader = "0.37.1"
 palette = "0.7"
