@@ -62,19 +62,38 @@ export const COLORIZE_DEFAULT = { hue: 35, saturation: 25, strength: 100 };
 // Values an effect carried while off in photos saved under older defaults;
 // switching it on starts from the current defaults instead.
 const LEGACY_PARKED = {
-  soften: { size: 50, saturation: 100, brightness: 0.33, mix: 50 },
-  bloom: { size: 3, threshold: 70, strength: 25 },
-  halation: { size: 18, threshold: 75, strength: 14, warmth: 100 },
-  pro_mist: { strength: 25, size: 30, veil: 25, blacks: 75, softness: 25, color: 100 },
-  dark_orton: { strength: 35, size: 40, density: 50, highlights: 80, saturation: 85 },
-  light_wrap: { strength: 30, size: 20 },
+  soften: [
+    { size: 50, saturation: 100, brightness: 0.33, mix: 50 },
+    { size: 50, saturation: 88, brightness: 0.25, mix: 50 },
+  ],
+  bloom: [
+    { size: 3, threshold: 70, strength: 25 },
+    { size: 12, threshold: 75, strength: 25 },
+  ],
+  halation: [
+    { size: 18, threshold: 75, strength: 14, warmth: 100 },
+    { size: 18, threshold: 88, strength: 25, warmth: 100 },
+  ],
+  pro_mist: [
+    { strength: 25, size: 30, veil: 25, blacks: 75, softness: 25, color: 100 },
+    { strength: 40, size: 64, threshold: 62, veil: 50, blacks: 40, softness: 50, color: 100 },
+  ],
+  dark_orton: [
+    { strength: 35, size: 40, density: 50, highlights: 80, saturation: 85 },
+    { strength: 40, size: 40, density: 0, highlights: 80, saturation: 100 },
+  ],
+  light_wrap: [
+    { strength: 30, size: 20 },
+  ],
 };
 
 export function parkedOnLegacy(adjustments, key) {
-  const legacy = LEGACY_PARKED[key];
+  const legacies = LEGACY_PARKED[key];
   const settings = adjustments?.[key];
-  if (!legacy || !settings) return false;
-  return Object.entries(legacy).every(([field, value]) => Math.abs(num(settings[field]) - value) < 1e-3);
+  if (!legacies || !settings) return false;
+  return legacies.some((legacy) =>
+    Object.entries(legacy).every(([field, value]) => Math.abs(num(settings[field]) - value) < 1e-3),
+  );
 }
 
 function num(value) {

@@ -276,7 +276,7 @@ fn contrast(c: &mut Contribution, v: f32, photo: &Photo) {
         };
         c.add("contrast", base_c * g * v);
         c.add("clarity", 12.0 * g * skin * v);
-        c.add("dehaze", 6.0 * g * v);
+        c.add("dehaze", (3.0 * v.min(1.0) + 1.0 * past) * g);
         c.add("blacks", base_blacks * g * v);
         c.add("ceq_coarse", 14.0 * g * v);
         c.add("ceq_edge", 8.0 * g * v);
@@ -365,7 +365,6 @@ fn presence(c: &mut Contribution, v: f32, photo: &Photo) {
             ("sharpen_amount", 22.0),
             ("ceq_fine", 32.0 * skin),
             ("ceq_edge", 14.0),
-            ("bloom_strength", 0.0),
         ],
         &[
             ("texture", -35.0),
@@ -373,9 +372,15 @@ fn presence(c: &mut Contribution, v: f32, photo: &Photo) {
             ("sharpen_amount", -18.0),
             ("ceq_fine", -32.0),
             ("ceq_edge", -16.0),
-            ("bloom_strength", 14.0),
         ],
     );
+    if v < 0.0 {
+        let d = -v;
+        c.add(
+            "bloom_strength",
+            8.0 * ramp(d, 0.25, 1.0) + 6.0 * ramp(d, 1.0, 2.0),
+        );
+    }
 }
 
 /// How far along one side of a rose axis the point is: `amount` scales the
@@ -399,6 +404,13 @@ impl Reach {
     fn between(&self, from: f32, to: f32) -> f32 {
         ramp(self.distance, from, to)
     }
+
+    /// Thresholded travel for optical diffusion and halation effects: stays
+    /// off near the centre so gentle moves never trigger glow, ramps cleanly
+    /// toward the stop.
+    fn optics(&self) -> f32 {
+        self.between(0.25, 1.0)
+    }
 }
 
 /// The rose, Cartesian and orthogonal: Dreamy (−) ↔ Crispy (+) across,
@@ -418,10 +430,10 @@ fn rose(c: &mut Contribution, x: f32, y: f32, photo: &Photo) {
     let corner = across.amount * up.amount;
     if corner > 0.0 {
         match (x < 0.0, y > 0.0) {
-            (true, true) => dreamy_moody(c, corner, photo),
-            (true, false) => dreamy_airy(c, corner),
+            (true, true) => dreamy_moody(c, corner, &across, &up, photo),
+            (true, false) => dreamy_airy(c, corner, &across, &up, photo),
             (false, true) => crispy_moody(c, corner, photo),
-            (false, false) => crispy_airy(c, corner, photo),
+            (false, false) => crispy_airy(c, corner, &across, &up, photo),
         }
     }
 }
@@ -435,9 +447,10 @@ fn dreamy(c: &mut Contribution, reach: &Reach, photo: &Photo) {
     let warm = ramp(photo.warmth, 0.0, 0.2);
     let lights = ramp(photo.highlights, 0.0, 0.04);
     let a = reach.amount;
-    c.add("pro_mist_strength", a * (42.0 + 16.0 * lights));
-    c.add("halation_strength", a * (14.0 + 18.0 * warm));
-    c.add("soften_mix", a * 18.0);
+    let o = reach.optics();
+    c.add("pro_mist_strength", o * (12.0 + 4.0 * lights));
+    c.add("halation_strength", o * (12.0 + 10.0 * warm));
+    c.add("soften_mix", o * 16.0);
     c.add("clarity", a * -16.0);
     c.add("texture", a * -12.0);
     c.add("contrast", a * -8.0);
@@ -492,7 +505,7 @@ fn moody(c: &mut Contribution, reach: &Reach, photo: &Photo) {
     c.add("contrast", a * 10.0);
     c.add("blacks", a * -10.0 * key);
     c.add("curve_black", a * 0.015);
-    c.add("dark_orton_strength", a * 32.0 * key);
+    c.add("dark_orton_strength", reach.optics() * 26.0 * key);
     c.add("colorist_purity", a * -6.0);
     c.add("vibrance", a * -10.0);
     c.add("chroma_contrast", a * 10.0 * skin_chroma(photo));
@@ -518,7 +531,7 @@ fn airy(c: &mut Contribution, reach: &Reach, photo: &Photo) {
     c.add("highlights", a * -32.0 * recovery);
     c.add("contrast", a * -14.0);
     c.add("clarity", a * -8.0);
-    c.add("pro_mist_strength", a * 18.0 * lights);
+    c.add("pro_mist_strength", reach.optics() * 6.0 * lights);
     c.add("chroma_contrast", a * -16.0);
     c.add("vibrance", a * 14.0);
     c.add("colorist_purity", a * -8.0);
@@ -526,17 +539,21 @@ fn airy(c: &mut Contribution, reach: &Reach, photo: &Photo) {
 
 /// Dreamy + Moody: warm halation glow over deeper low-key density, easing back
 /// Pro-Mist slightly so the three diffusion layers stay sculpted, not hazy.
-fn dreamy_moody(c: &mut Contribution, corner: f32, photo: &Photo) {
-    c.add("pro_mist_strength", corner * -14.0);
-    c.add("halation_strength", corner * 18.0);
-    c.add("dark_orton_strength", corner * 14.0 * low_key(photo));
+fn dreamy_moody(c: &mut Contribution, corner: f32, across: &Reach, up: &Reach, photo: &Photo) {
+    let oc = across.optics() * up.optics();
+    c.add("pro_mist_strength", oc * -4.0);
+    c.add("halation_strength", oc * 6.0);
+    c.add("dark_orton_strength", oc * 6.0 * low_key(photo));
     c.add("chroma_contrast", corner * -6.0);
 }
 
 /// Dreamy + Airy: ethereal chromatic bloom and highlight softness without
 /// double-stacking Pro-Mist or washing chroma past pastel.
-fn dreamy_airy(c: &mut Contribution, corner: f32) {
-    c.add("bloom_strength", corner * 16.0);
+fn dreamy_airy(c: &mut Contribution, corner: f32, across: &Reach, up: &Reach, photo: &Photo) {
+    let lights = ramp(photo.highlights, 0.0, 0.04);
+    let oc = across.optics() * up.optics();
+    c.add("pro_mist_strength", oc * -6.0 * lights);
+    c.add("bloom_strength", oc * 12.0);
     c.add("highlights", corner * -10.0);
     c.add("vibrance", corner * 6.0);
 }
@@ -551,9 +568,12 @@ fn crispy_moody(c: &mut Contribution, corner: f32, photo: &Photo) {
 
 /// Crispy + Airy: clean, bright editorial pop, clearing Airy's Pro-Mist veil
 /// so fine detail stays crystal-sharp.
-fn crispy_airy(c: &mut Contribution, corner: f32, photo: &Photo) {
+fn crispy_airy(c: &mut Contribution, corner: f32, across: &Reach, up: &Reach, photo: &Photo) {
     let lights = ramp(photo.highlights, 0.0, 0.04);
-    c.add("pro_mist_strength", corner * -18.0 * lights);
+    c.add(
+        "pro_mist_strength",
+        across.amount * up.optics() * -6.0 * lights,
+    );
     c.add("colorist_purity", corner * 8.0);
     c.add("vibrance", corner * 6.0);
     c.add("chroma_contrast", corner * 12.0 * skin_chroma(photo));

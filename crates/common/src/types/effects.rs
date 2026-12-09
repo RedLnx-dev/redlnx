@@ -227,7 +227,7 @@ impl Default for SoftenSettings {
             size: 50.0,
             saturation: 88.0,
             brightness: 0.25,
-            mix: 50.0,
+            mix: 25.0,
         }
     }
 }
@@ -255,7 +255,7 @@ impl Default for BloomSettings {
             enabled: false,
             size: 12.0,
             threshold: 75.0,
-            strength: 25.0,
+            strength: 15.0,
         }
     }
 }
@@ -282,13 +282,13 @@ pub struct HalationSettings {
 impl Default for HalationSettings {
     fn default() -> Self {
         // Only the brightest highlights (encoded 88 is scene-linear 0.75), a
-        // compact halo, the screened layer at a quarter opacity, full warmth
-        // for a film-red halo.
+        // compact halo, restrained screened opacity, full warmth for a
+        // film-red halo.
         Self {
             enabled: false,
             size: 18.0,
             threshold: 88.0,
-            strength: 25.0,
+            strength: 15.0,
             warmth: 100.0,
         }
     }
@@ -349,13 +349,13 @@ pub struct ProMistSettings {
 }
 impl Default for ProMistSettings {
     fn default() -> Self {
-        // The recipes' blur of 0.8% of the long edge (size 64) at 40% opacity;
+        // The recipes' blur of 0.8% of the long edge (size 64) at 20% opacity;
         // a quarter of it is the plain diffused copy, so skin keeps its texture.
         // The blacks are protected by less than half: a halo is read on the
         // dark around a light, where full protection would remove it.
         Self {
             enabled: false,
-            strength: 40.0,
+            strength: 20.0,
             size: 64.0,
             threshold: 62.0,
             veil: 50.0,
@@ -382,10 +382,10 @@ pub struct DarkOrtonSettings {
 impl Default for DarkOrtonSettings {
     fn default() -> Self {
         // The recipes' 20 px blur on a 20 MP frame (size 40), Multiply with no
-        // Levels or saturation step, at 20%: the low end of their 10-70% opacity.
+        // Levels or saturation step, at 12.5% layer opacity: subtle depth on first enable.
         Self {
             enabled: false,
-            strength: 40.0,
+            strength: 25.0,
             size: 40.0,
             density: 0.0,
             highlights: 80.0,

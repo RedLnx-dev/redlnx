@@ -80,20 +80,20 @@
     ],
   };
 
-  const SOFTEN_MAIN = { path: 'soften.mix', labelKey: 'manualEdit.effects.softenMix', min: 0, max: 100, step: 1, defaultValue: 50, float: true, enablePath: 'soften.enabled' };
+  const SOFTEN_MAIN = { path: 'soften.mix', labelKey: 'manualEdit.effects.softenMix', min: 0, max: 100, step: 1, defaultValue: 25, float: true, enablePath: 'soften.enabled' };
   const SOFTEN_ADVANCED = [
     { path: 'soften.size', labelKey: 'manualEdit.effects.softenSize', min: 0, max: 100, step: 1, defaultValue: 50, float: true, enablePath: 'soften.enabled' },
     { path: 'soften.saturation', labelKey: 'manualEdit.effects.softenSaturation', min: 0, max: 100, step: 1, defaultValue: 88, float: true, enablePath: 'soften.enabled' },
     { path: 'soften.brightness', labelKey: 'manualEdit.effects.softenBrightness', min: -2, max: 2, step: 0.01, defaultValue: 0.25, float: true, suffix: ' EV', enablePath: 'soften.enabled' },
   ];
 
-  const BLOOM_MAIN = { path: 'bloom.strength', labelKey: 'manualEdit.effects.bloomStrength', min: 0, max: 100, step: 1, defaultValue: 25, float: true, enablePath: 'bloom.enabled' };
+  const BLOOM_MAIN = { path: 'bloom.strength', labelKey: 'manualEdit.effects.bloomStrength', min: 0, max: 100, step: 1, defaultValue: 15, float: true, enablePath: 'bloom.enabled' };
   const BLOOM_ADVANCED = [
     { path: 'bloom.threshold', labelKey: 'manualEdit.effects.bloomThreshold', min: 0, max: 100, step: 1, defaultValue: 75, float: true, enablePath: 'bloom.enabled' },
     { path: 'bloom.size', labelKey: 'manualEdit.effects.bloomSize', min: 0, max: 100, step: 1, defaultValue: 12, float: true, enablePath: 'bloom.enabled' },
   ];
 
-  const HALATION_MAIN = { path: 'halation.strength', labelKey: 'manualEdit.effects.halationStrength', min: 0, max: 100, step: 1, defaultValue: 25, float: true, enablePath: 'halation.enabled' };
+  const HALATION_MAIN = { path: 'halation.strength', labelKey: 'manualEdit.effects.halationStrength', min: 0, max: 100, step: 1, defaultValue: 15, float: true, enablePath: 'halation.enabled' };
   const HALATION_ADVANCED = [
     { path: 'halation.threshold', labelKey: 'manualEdit.effects.halationThreshold', min: 0, max: 100, step: 1, defaultValue: 88, float: true, enablePath: 'halation.enabled' },
     { path: 'halation.size', labelKey: 'manualEdit.effects.halationSize', min: 0, max: 100, step: 1, defaultValue: 18, float: true, enablePath: 'halation.enabled' },
@@ -108,7 +108,7 @@
     { path: 'anamorphic.size', labelKey: 'manualEdit.effects.bloomSize', min: 0, max: 100, step: 1, defaultValue: 20, float: true },
   ];
 
-  const PRO_MIST_MAIN = { path: 'pro_mist.strength', labelKey: 'manualEdit.effects.bloomStrength', min: 0, max: 100, step: 1, defaultValue: 40, float: true, enablePath: 'pro_mist.enabled' };
+  const PRO_MIST_MAIN = { path: 'pro_mist.strength', labelKey: 'manualEdit.effects.bloomStrength', min: 0, max: 100, step: 1, defaultValue: 20, float: true, enablePath: 'pro_mist.enabled' };
   const PRO_MIST_ADVANCED = [
     { path: 'pro_mist.threshold', labelKey: 'manualEdit.effects.bloomThreshold', min: 0, max: 100, step: 1, defaultValue: 62, float: true },
     { path: 'pro_mist.size', labelKey: 'manualEdit.effects.diffusionSize', min: 0, max: 100, step: 1, defaultValue: 64, float: true },
@@ -117,7 +117,7 @@
     { path: 'pro_mist.softness', labelKey: 'manualEdit.effects.mistSoftness', min: 0, max: 100, step: 1, defaultValue: 50, float: true },
     { path: 'pro_mist.color', labelKey: 'manualEdit.effects.mistColor', min: 0, max: 100, step: 1, defaultValue: 100, float: true },
   ];
-  const DARK_ORTON_MAIN = { path: 'dark_orton.strength', labelKey: 'manualEdit.effects.bloomStrength', min: 0, max: 100, step: 1, defaultValue: 40, float: true, enablePath: 'dark_orton.enabled' };
+  const DARK_ORTON_MAIN = { path: 'dark_orton.strength', labelKey: 'manualEdit.effects.bloomStrength', min: 0, max: 100, step: 1, defaultValue: 25, float: true, enablePath: 'dark_orton.enabled' };
   const DARK_ORTON_ADVANCED = [
     { path: 'dark_orton.size', labelKey: 'manualEdit.effects.diffusionSize', min: 0, max: 100, step: 1, defaultValue: 40, float: true },
     { path: 'dark_orton.density', labelKey: 'manualEdit.effects.ortonDensity', min: 0, max: 100, step: 1, defaultValue: 0, float: true },
