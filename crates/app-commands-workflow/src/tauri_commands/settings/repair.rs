@@ -592,6 +592,15 @@ fn camera_looks_match(archive: &Path) -> Result<bool, String> {
     Ok(matched >= expected.len())
 }
 
+/// Whether `path` exists on disk outside the install's bundled `models/` dir.
+pub(super) fn is_managed_path(path: &Path) -> bool {
+    let Ok(canonical) = fs::canonicalize(path) else {
+        return false;
+    };
+    bundled_models_dir()
+        .is_none_or(|bundled| !bundled.starts_with(&canonical) && !canonical.starts_with(&bundled))
+}
+
 /// The only folders the cleanup lists and removes in: the models RedLnx
 /// downloads, the search models' cache, and bench exports beside the app's
 /// data. A folder that holds or sits in the install's
@@ -604,16 +613,9 @@ fn cleanup_roots() -> Vec<PathBuf> {
     if let Some(root) = clip_cache_dir(DEFAULT_CLIP_MODEL).parent() {
         roots.push(root.to_path_buf());
     }
-    let bundled = bundled_models_dir();
     roots
         .into_iter()
-        .filter(|root| {
-            fs::canonicalize(root).is_ok_and(|root| {
-                bundled
-                    .as_ref()
-                    .is_none_or(|bundled| !bundled.starts_with(&root) && !root.starts_with(bundled))
-            })
-        })
+        .filter(|root| is_managed_path(root))
         .collect()
 }
 
@@ -709,7 +711,7 @@ fn unused_files() -> Vec<UnusedFile> {
 }
 
 /// Bytes under `path`, links not followed.
-fn disk_size(path: &Path) -> u64 {
+pub(super) fn disk_size(path: &Path) -> u64 {
     let Ok(metadata) = fs::symlink_metadata(path) else {
         return 0;
     };

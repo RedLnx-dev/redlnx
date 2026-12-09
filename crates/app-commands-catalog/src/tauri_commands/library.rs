@@ -50,15 +50,27 @@ pub use redlnx_app::command_support::library::{
 /// reclaim it while idle and the next search loads it again. One cache per
 /// search model: switching the model in Settings never answers a query with
 /// the other model's tower.
-fn clip_text_cache(model: &str) -> &'static ModelLoadCache<ClipTextual> {
+fn clip_text_slot(model: &str) -> &'static std::sync::OnceLock<ModelLoadCache<ClipTextual>> {
     static SIGLIP: std::sync::OnceLock<ModelLoadCache<ClipTextual>> = std::sync::OnceLock::new();
     static GEMMA: std::sync::OnceLock<ModelLoadCache<ClipTextual>> = std::sync::OnceLock::new();
-    let cache = if model == EMBEDDING_GEMMA_MODEL {
+    if model == EMBEDDING_GEMMA_MODEL {
         &GEMMA
     } else {
         &SIGLIP
-    };
-    cache.get_or_init(|| ModelLoadCache::in_family(redlnx_ml::SEARCH_MODEL_FAMILY, None))
+    }
+}
+
+fn clip_text_cache(model: &str) -> &'static ModelLoadCache<ClipTextual> {
+    clip_text_slot(model)
+        .get_or_init(|| ModelLoadCache::in_family(redlnx_ml::SEARCH_MODEL_FAMILY, None))
+}
+
+/// Residency of a search text tower without loading or initializing its slot.
+pub fn clip_text_status(model: &str) -> redlnx_ml::ModelLoadStatus {
+    clip_text_slot(model).get().map_or(
+        redlnx_ml::ModelLoadStatus::NotStarted,
+        ModelLoadCache::status,
+    )
 }
 /// One text-tower load at a time: concurrent first searches share one weight
 /// check (or download) and one session build.

@@ -64,6 +64,7 @@ pub fn owns_command(command: &str) -> bool {
             | "check_for_update"
             | "download_feature_models"
             | "download_search_model"
+            | "remove_feature_model"
             | "repair_models"
             | "remove_unused_models"
             | "get_hardware_offer"
@@ -122,6 +123,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::settings::check_for_update,
         tauri_commands::settings::download_feature_models,
         tauri_commands::settings::download_search_model,
+        tauri_commands::settings::remove_feature_model,
         tauri_commands::settings::repair::repair_models,
         tauri_commands::settings::repair::remove_unused_models,
         tauri_commands::settings::get_hardware_offer,

@@ -837,6 +837,10 @@ pub struct FeatureModelInfo {
     /// here or does not fit, and is not downloaded.
     offered: bool,
     pub ready: bool,
+    /// Managed bytes on disk, or expected download size when none are on disk.
+    bytes: u64,
+    /// Whether at least one managed file exists on disk and can be deleted.
+    removable: bool,
     loaded: bool,
     in_use: bool,
     loading: bool,
@@ -845,6 +849,40 @@ pub struct FeatureModelInfo {
     /// empty before its first session.
     providers: Vec<String>,
     /// One of its graphs compiles now, or waits its turn.
+    compiling: bool,
+}
+
+struct SearchModelAsset {
+    id: &'static str,
+    hub_id: &'static str,
+    license: &'static str,
+}
+
+const SEARCH_MODEL_ASSETS: [SearchModelAsset; 2] = [
+    SearchModelAsset {
+        id: "search-siglip",
+        hub_id: redlnx_ml::clip::DEFAULT_CLIP_MODEL,
+        license: "Apache-2.0",
+    },
+    SearchModelAsset {
+        id: "search-gemma",
+        hub_id: redlnx_ml::clip::EMBEDDING_GEMMA_MODEL,
+        license: "Apache-2.0",
+    },
+];
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchModelInfo {
+    pub id: &'static str,
+    license: &'static str,
+    active: bool,
+    ready: bool,
+    bytes: u64,
+    removable: bool,
+    loaded: bool,
+    in_use: bool,
+    loading: bool,
     compiling: bool,
 }
 
@@ -857,8 +895,17 @@ pub struct FeatureModelStatus {
     pub models: Vec<FeatureModelInfo>,
     /// The search model is installed: the setup downloads it only when not.
     search_model_ready: bool,
+    /// Downloadable search models (SigLIP 2, EmbeddingGemma 2) and their footprint.
+    search_models: Vec<SearchModelInfo>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     reload_recommended: Vec<&'static str>,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelRemovalResult {
+    freed_bytes: u64,
+    status: FeatureModelStatus,
 }
 
 #[tauri::command(async)]
@@ -900,6 +947,180 @@ pub async fn download_search_model(app: tauri::AppHandle) -> Result<(), String> 
     .map_err(|error| format!("search model download task panicked: {error}"))?
 }
 
+/// Remove one downloaded feature or search model from RedLnx's managed model
+/// folders, releasing idle cached sessions and pruning compiled caches whose
+/// source graph was removed. Bundled models beside the executable are untouched.
+#[tauri::command]
+pub async fn remove_feature_model(model_id: String) -> Result<ModelRemovalResult, String> {
+    let (freed_bytes, removed_search_hub) =
+        tauri::async_runtime::spawn_blocking(move || remove_managed_model(&model_id))
+            .await
+            .map_err(|error| format!("model removal task panicked: {error}"))??;
+    // Pause the removed search model's background ingest stage so the idle
+    // scheduler does not silently download it again.
+    if let Some(hub_id) = removed_search_hub
+        && let Ok(pool) = super::library::library_pool().await
+    {
+        let stage = redlnx_catalog::embedding_stage(hub_id);
+        let _ = redlnx_catalog::Store::new(pool)
+            .job_policy_set_user_paused(&stage, true)
+            .await;
+    }
+    Ok(ModelRemovalResult {
+        freed_bytes,
+        status: feature_model_status(),
+    })
+}
+
+fn managed_feature_models_dir() -> Option<PathBuf> {
+    let dir = default_runtime_assets_dir().join("models");
+    repair::is_managed_path(&dir).then_some(dir)
+}
+
+/// Cache directory for a downloaded search model (`<data>/models/clip/<id>`).
+/// On Windows user installs `<data>` and the executable folder are the same
+/// directory (case-insensitively), so `models/clip/<id>` sits under
+/// `bundled_models_dir()`; bundled installers never ship `models/clip/`.
+fn managed_search_model_dir(hub_id: &str) -> Option<PathBuf> {
+    let dir = redlnx_ml::clip::clip_cache_dir(hub_id);
+    let meta = fs::symlink_metadata(&dir).ok()?;
+    (!meta.file_type().is_symlink() && meta.is_dir()).then_some(dir)
+}
+
+fn asset_disk_bytes(asset: &FeatureModelAsset, managed_dir: Option<&Path>) -> u64 {
+    let Some(dir) = managed_dir else {
+        return 0;
+    };
+    asset
+        .files
+        .iter()
+        .flat_map(|file| [dir.join(file.name), dir.join(format!("{}.part", file.name))])
+        .filter_map(|path| fs::symlink_metadata(path).ok())
+        .filter(|meta| !meta.file_type().is_symlink() && meta.is_file())
+        .map(|meta| meta.len())
+        .sum()
+}
+
+fn asset_download_bytes(asset: &FeatureModelAsset) -> u64 {
+    asset
+        .files
+        .iter()
+        .filter(|file| file.serves(None))
+        .map(|file| file.size)
+        .sum()
+}
+
+fn search_model_status(asset: &SearchModelAsset, compiling: &[String]) -> SearchModelInfo {
+    let active = redlnx_ml::clip::search_model() == asset.hub_id;
+    let bytes =
+        managed_search_model_dir(asset.hub_id).map_or(0, |cache_dir| repair::disk_size(&cache_dir));
+    let text = super::library::clip_text_status(asset.hub_id);
+    let visual = if asset.hub_id == redlnx_ml::clip::DEFAULT_CLIP_MODEL {
+        redlnx_ml::clip::ClipVisual::cached_status()
+    } else {
+        redlnx_ml::ModelLoadStatus::NotStarted
+    };
+    let ingest_running = active && super::library_ingest::is_running();
+    let is_compiling = asset.hub_id == redlnx_ml::clip::DEFAULT_CLIP_MODEL
+        && redlnx_ml::clip::SIGLIP2_TENSORRT_RTX_GRAPHS
+            .iter()
+            .any(|&(_, name, _)| compiling.iter().any(|graph| graph == name));
+    SearchModelInfo {
+        id: asset.id,
+        license: asset.license,
+        active,
+        ready: redlnx_ml::clip::model_installed(asset.hub_id),
+        bytes,
+        removable: bytes > 0,
+        loaded: matches!(text, redlnx_ml::ModelLoadStatus::Loaded { .. })
+            || matches!(visual, redlnx_ml::ModelLoadStatus::Loaded { .. }),
+        in_use: ingest_running
+            || matches!(text, redlnx_ml::ModelLoadStatus::Loaded { in_use: true })
+            || matches!(visual, redlnx_ml::ModelLoadStatus::Loaded { in_use: true }),
+        loading: text == redlnx_ml::ModelLoadStatus::Loading
+            || visual == redlnx_ml::ModelLoadStatus::Loading,
+        compiling: is_compiling,
+    }
+}
+
+fn remove_managed_model(model_id: &str) -> Result<(u64, Option<&'static str>), String> {
+    let _install = FEATURE_MODEL_INSTALL
+        .lock()
+        .map_err(|_| "Model installer lock poisoned")?;
+    let compiling = redlnx_app::engine_compile::compiling_graphs();
+
+    if let Some(asset) = FEATURE_MODEL_ASSETS
+        .iter()
+        .find(|asset| asset.id == model_id)
+    {
+        if matches!(
+            feature_model_load_status(asset.id),
+            redlnx_ml::ModelLoadStatus::Loaded { in_use: true }
+                | redlnx_ml::ModelLoadStatus::Loading
+        ) {
+            return Err("Model is currently in use; try again when it finishes.".to_string());
+        }
+        if asset
+            .files
+            .iter()
+            .any(|file| compiling.iter().any(|graph| graph == file.name))
+        {
+            return Err("Model is currently compiling; try again when it finishes.".to_string());
+        }
+        redlnx_ml::release_idle_models(&[]);
+        let Some(dir) = managed_feature_models_dir() else {
+            return Ok((0, None));
+        };
+        let mut freed = 0u64;
+        for file in asset.files {
+            for candidate in [dir.join(file.name), dir.join(format!("{}.part", file.name))] {
+                let Ok(meta) = fs::symlink_metadata(&candidate) else {
+                    continue;
+                };
+                if meta.file_type().is_symlink() || !meta.is_file() {
+                    continue;
+                }
+                fs::remove_file(&candidate)
+                    .map_err(|error| format!("Failed to remove {}: {error}", file.name))?;
+                freed += meta.len();
+            }
+        }
+        if freed > 0 {
+            redlnx_ml::runtime::prune_compiled_caches(|_| true);
+        }
+        return Ok((freed, None));
+    }
+
+    if let Some(asset) = SEARCH_MODEL_ASSETS
+        .iter()
+        .find(|asset| asset.id == model_id)
+    {
+        let info = search_model_status(asset, &compiling);
+        if info.in_use || info.loading {
+            return Err(
+                "Search model is currently in use; pause indexing or wait for search to finish."
+                    .to_string(),
+            );
+        }
+        if info.compiling {
+            return Err("Model is currently compiling; try again when it finishes.".to_string());
+        }
+        redlnx_ml::release_idle_models(&[]);
+        let Some(cache_dir) = managed_search_model_dir(asset.hub_id) else {
+            return Ok((0, Some(asset.hub_id)));
+        };
+        let freed = repair::disk_size(&cache_dir);
+        fs::remove_dir_all(&cache_dir)
+            .map_err(|error| format!("Failed to remove search model: {error}"))?;
+        if freed > 0 {
+            redlnx_ml::runtime::prune_compiled_caches(|_| true);
+        }
+        return Ok((freed, Some(asset.hub_id)));
+    }
+
+    Err(format!("Unknown model: {model_id}"))
+}
+
 pub fn feature_model_status() -> FeatureModelStatus {
     let birefnet_path = resolve_birefnet_model_path();
     let model_ready = |asset: &FeatureModelAsset| match asset.id {
@@ -938,17 +1159,26 @@ pub fn feature_model_status() -> FeatureModelStatus {
     let offered = offered_model_ids(None);
     let sessions = redlnx_ml::runtime::graph_sessions();
     let compiling = redlnx_app::engine_compile::compiling_graphs();
+    let managed_dir = managed_feature_models_dir();
     let models: Vec<FeatureModelInfo> = FEATURE_MODEL_ASSETS
         .iter()
         .map(|asset| {
             let status = feature_model_load_status(asset.id);
             let graphs = || asset.files.iter().map(|file| file.name);
+            let ready = model_ready(asset) && tensorrt_rtx_ready(asset);
+            let disk_bytes = asset_disk_bytes(asset, managed_dir.as_deref());
             FeatureModelInfo {
                 id: asset.id,
                 file_name: asset.files[0].name,
                 license: asset.license,
                 offered: offered.contains(&asset.id),
-                ready: model_ready(asset) && tensorrt_rtx_ready(asset),
+                ready,
+                bytes: if disk_bytes > 0 {
+                    disk_bytes
+                } else {
+                    asset_download_bytes(asset)
+                },
+                removable: disk_bytes > 0,
                 loaded: matches!(status, redlnx_ml::ModelLoadStatus::Loaded { .. }),
                 in_use: matches!(status, redlnx_ml::ModelLoadStatus::Loaded { in_use: true }),
                 loading: status == redlnx_ml::ModelLoadStatus::Loading,
@@ -956,10 +1186,18 @@ pub fn feature_model_status() -> FeatureModelStatus {
                     redlnx_ml::ModelLoadStatus::Failed(error) => Some(error),
                     _ => None,
                 },
-                providers: model_providers(graphs(), &sessions),
+                providers: if ready || disk_bytes > 0 {
+                    model_providers(graphs(), &sessions)
+                } else {
+                    Vec::new()
+                },
                 compiling: graphs().any(|graph| compiling.iter().any(|name| name == graph)),
             }
         })
+        .collect();
+    let search_models: Vec<SearchModelInfo> = SEARCH_MODEL_ASSETS
+        .iter()
+        .map(|asset| search_model_status(asset, &compiling))
         .collect();
     let required = |model: &&FeatureModelInfo| model.offered;
     FeatureModelStatus {
@@ -976,7 +1214,11 @@ pub fn feature_model_status() -> FeatureModelStatus {
             )
         }),
         models,
-        search_model_ready: redlnx_ml::clip::model_installed(redlnx_ml::clip::search_model()),
+        search_model_ready: search_models
+            .iter()
+            .find(|model| model.active)
+            .is_some_and(|model| model.ready),
+        search_models,
         reload_recommended: Vec::new(),
     }
 }

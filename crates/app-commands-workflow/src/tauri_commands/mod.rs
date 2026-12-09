@@ -32,6 +32,7 @@ pub mod wizard;
 pub mod workspace_transfer;
 
 pub(crate) use redlnx_app_commands_catalog::tauri_commands::library;
+pub(crate) use redlnx_app_commands_catalog::tauri_commands::library_ingest;
 pub(crate) use redlnx_app_commands_catalog::tauri_commands::profiling;
 pub(crate) use redlnx_app_commands_develop::tauri_commands::imported_styles;
 pub(crate) use redlnx_app_commands_develop::tauri_commands::mask_producer;

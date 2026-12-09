@@ -41,6 +41,7 @@
   import { SETTINGS_SECTIONS, SETTINGS_ANCHORS } from '../lib/settings-sections.js';
   import Checkbox from '../atoms/Checkbox.svelte';
   import CloseButton from '../atoms/CloseButton.svelte';
+  import HoldButton from '../atoms/HoldButton.svelte';
   import Pill from '../atoms/Pill.svelte';
   import ModelTaskIcon from '../atoms/ModelTaskIcon.svelte';
   import ModelCard from '../molecules/ModelCard.svelte';
@@ -464,6 +465,61 @@
     }
   }
 
+  async function downloadSearchModel() {
+    featureModelsBusy = true;
+    announceDownload('settings.searchModel');
+    let unlisten = null;
+    try {
+      unlisten = await listen('runtime-install-progress', (event) => {
+        const next = formatInstallProgress(event.payload);
+        setFooterStatus(
+          next.text ? `${t('settings.searchModel')} - ${next.text}` : t('settings.searchModel'),
+          'working',
+          { progress: next.pct, indeterminate: next.indeterminate },
+        );
+      }).catch(() => null);
+      await invoke('download_search_model');
+      featureModels = await invoke('get_feature_model_status');
+      showToast(t('settings.featureModelsInstalled'), 'success');
+      setFooterStatus(t('settings.installed'), 'success', { autoResetMs: 4000 });
+    } catch (error) {
+      showToast(String(error), 'error', { persistent: true });
+      setFooterStatus(t('settings.runtimeSetupFailed'), 'error', { autoResetMs: 4000 });
+    } finally {
+      if (unlisten) unlisten();
+      announceDownload(null);
+      featureModelsBusy = false;
+    }
+  }
+
+  let removeTarget = $state(null);
+
+  async function confirmRemoveModel() {
+    const target = removeTarget;
+    if (!target || featureModelsBusy) return;
+    featureModelsBusy = true;
+    try {
+      const result = await invoke('remove_feature_model', { modelId: target.id });
+      if (result?.status) featureModels = result.status;
+      const freed = result?.freedBytes ?? target.bytes ?? 0;
+      showToast(
+        t('settings.featureModelRemoved', { name: target.name, size: formatBytes(freed) }),
+        'success',
+      );
+      removeTarget = null;
+    } catch (error) {
+      showToast(String(error), 'error', { persistent: true });
+    } finally {
+      featureModelsBusy = false;
+    }
+  }
+
+  function searchModelLabel(id) {
+    return id === 'search-gemma'
+      ? tr('settings.searchModelGemma')
+      : tr('settings.searchModelSiglip');
+  }
+
   function featureModelLabel(id) {
     const keys = {
       'depth-anything-v2-small': 'featureModelDepth',
@@ -497,7 +553,12 @@
 
   const shownModels = $derived(
     (featureModels?.models ?? []).filter(
-      (model) => model.offered || model.ready,
+      (model) => model.offered || model.ready || model.removable,
+    ),
+  );
+  const shownSearchModels = $derived(
+    (featureModels?.searchModels ?? []).filter(
+      (model) => model.active || model.ready || model.removable,
     ),
   );
   const shownReady = $derived(shownModels.filter((model) => model.ready).length);
@@ -555,6 +616,7 @@
     return {
       installed: tr('settings.featureModelsInstalled'),
       verify: tr('settings.featureModelVerify'),
+      remove: tr('settings.featureModelRemove'),
       download: tr('settings.download'),
     };
   });
@@ -665,6 +727,11 @@
   async function applyPatch(patch) {
     if (!settings) return;
     settings = await writeSettings(patch);
+    if ('embeddingModel' in patch || 'faceModel' in patch || 'subjectModel' in patch) {
+      invoke('get_feature_model_status')
+        .then((fm) => { if (fm) featureModels = fm; })
+        .catch(() => {});
+    }
   }
   // The address the download client takes: http(s), the scheme optional.
   let proxyError = $state('');
@@ -1242,9 +1309,37 @@
                   bytes={model.bytes ?? null}
                   busy={featureModelsBusy}
                   disabled={!model.offered}
+                  removable={Boolean(model.removable)}
+                  removeDisabled={Boolean(model.inUse || model.loading || model.compiling)}
                   labels={modelCardLabels}
                   license={model.license || ''}
                   onaction={() => downloadFeatureModels([model.id])}
+                  onremove={() => (removeTarget = {
+                    id: model.id,
+                    name: featureModelLabel(model.id),
+                    bytes: model.bytes ?? 0,
+                  })}
+                />
+              {/each}
+              {#each shownSearchModels as model (model.id)}
+                <ModelCard
+                  task="search"
+                  name={searchModelLabel(model.id)}
+                  status={modelCardState(model)}
+                  ready={model.ready}
+                  bytes={model.bytes || null}
+                  busy={featureModelsBusy}
+                  disabled={!model.active}
+                  removable={Boolean(model.removable)}
+                  removeDisabled={Boolean(model.inUse || model.loading || model.compiling)}
+                  labels={modelCardLabels}
+                  license={model.license || ''}
+                  onaction={model.active ? downloadSearchModel : null}
+                  onremove={() => (removeTarget = {
+                    id: model.id,
+                    name: searchModelLabel(model.id),
+                    bytes: model.bytes ?? 0,
+                  })}
                 />
               {/each}
             </div>
@@ -1664,6 +1759,25 @@
   onclose={() => (repairOpen = false)}
   onrepaired={refreshStatus}
 />
+
+<EditDialog
+  open={Boolean(removeTarget)}
+  compact
+  title={tr('settings.featureModelRemoveTitle', { name: removeTarget?.name ?? '' })}
+  onclose={() => { if (!featureModelsBusy) removeTarget = null; }}
+>
+  {#if removeTarget?.bytes}
+    <p class="setting-desc">{formatBytes(removeTarget.bytes)}</p>
+  {/if}
+  {#snippet footer()}
+    <Button variant="ghost" size="sm" disabled={featureModelsBusy} onclick={() => (removeTarget = null)}>
+      {tr('common.cancel')}
+    </Button>
+    <HoldButton disabled={featureModelsBusy} onconfirm={confirmRemoveModel}>
+      {tr('settings.featureModelRemoveHold')}
+    </HoldButton>
+  {/snippet}
+</EditDialog>
 
 <Modal
   open={confirmPurge}

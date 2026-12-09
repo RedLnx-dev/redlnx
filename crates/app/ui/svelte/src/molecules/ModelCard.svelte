@@ -25,9 +25,10 @@
 
 <script>
   // One model, the same card whether it is on disk or not: what it does (icon,
-  // name), then either its weight and a Download, or "Installed" and a
-  // verify button that re-checks the files and says when they passed.
+  // name), then either its weight and a Download, or "Installed" with its
+  // footprint, verify and remove actions.
   import Button from '../atoms/Button.svelte';
+  import MenuIcon from '../atoms/MenuIcon.svelte';
   import ModelTaskIcon from '../atoms/ModelTaskIcon.svelte';
   import Spinner from '../atoms/Spinner.svelte';
   import { formatBytes } from '../lib/format-bytes.js';
@@ -41,9 +42,12 @@
     bytes = null,
     busy = false,
     disabled = false,
+    removable = false,
+    removeDisabled = false,
     labels,
     license = '',
-    onaction,
+    onaction = null,
+    onremove = null,
   } = $props();
 
   let verifying = $state(false);
@@ -77,30 +81,63 @@
   {#if error}<small class="model-error">{error}</small>{/if}
   <div class="model-foot">
     {#if ready}
-      <small>{labels.installed}</small>
-      <button
-        type="button"
-        class="model-verify"
-        class:done={verified}
-        disabled={busy || disabled}
-        aria-label={labels.verify}
-        title={labels.verify}
-        onclick={verify}
-      >
-        {#if verifying}
-          <Spinner size="12px" label={labels.verify} />
-        {:else if verified}
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
-        {:else}
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 1.8l5 1.9v3.8c0 3.1-2.1 5.7-5 6.7-2.9-1-5-3.6-5-6.7V3.7z" />
-            <path d="M5.8 8l1.6 1.6 3-3.2" />
-          </svg>
+      {@const installedText = bytes ? `${labels.installed} · ${formatBytes(bytes)}` : labels.installed}
+      <small class="model-meta" title={installedText}>{installedText}</small>
+      <div class="model-foot-actions">
+        {#if onaction}
+          <button
+            type="button"
+            class="model-icon-btn model-verify"
+            class:done={verified}
+            disabled={busy || disabled}
+            aria-label={labels.verify}
+            title={labels.verify}
+            onclick={verify}
+          >
+            {#if verifying}
+              <Spinner size="12px" label={labels.verify} />
+            {:else if verified}
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" /></svg>
+            {:else}
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 1.8l5 1.9v3.8c0 3.1-2.1 5.7-5 6.7-2.9-1-5-3.6-5-6.7V3.7z" />
+                <path d="M5.8 8l1.6 1.6 3-3.2" />
+              </svg>
+            {/if}
+          </button>
         {/if}
-      </button>
+        {#if removable && onremove}
+          <button
+            type="button"
+            class="model-icon-btn model-remove"
+            disabled={busy || removeDisabled}
+            aria-label={labels.remove}
+            title={labels.remove}
+            onclick={() => onremove?.()}
+          >
+            <MenuIcon name="remove" size={14} />
+          </button>
+        {/if}
+      </div>
     {:else}
-      {#if bytes}<small>{formatBytes(bytes)}</small>{:else}<span></span>{/if}
-      <Button variant="primary" size="sm" disabled={busy || disabled} onclick={() => onaction?.()}>{labels.download}</Button>
+      {#if bytes}<small class="model-meta">{formatBytes(bytes)}</small>{:else}<span></span>{/if}
+      <div class="model-foot-actions">
+        {#if removable && onremove}
+          <button
+            type="button"
+            class="model-icon-btn model-remove"
+            disabled={busy || removeDisabled}
+            aria-label={labels.remove}
+            title={labels.remove}
+            onclick={() => onremove?.()}
+          >
+            <MenuIcon name="remove" size={14} />
+          </button>
+        {/if}
+        {#if onaction}
+          <Button variant="primary" size="sm" disabled={busy || disabled} onclick={() => onaction?.()}>{labels.download}</Button>
+        {/if}
+      </div>
     {/if}
   </div>
 </div>
@@ -158,10 +195,23 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-xs);
+    min-width: 0;
     min-height: 24px;
     margin-top: var(--space-xs);
   }
-  .model-verify {
+  .model-meta {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .model-foot-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2xs);
+  }
+  .model-icon-btn {
     display: grid;
     place-items: center;
     width: 24px;
@@ -173,18 +223,30 @@
     color: var(--text-muted);
     cursor: pointer;
     transition:
+      background var(--dur-fast) var(--ease-hover),
       color var(--dur-fast) var(--ease-hover),
       border-color var(--dur-fast) var(--ease-hover);
   }
-  .model-verify:hover:not(:disabled) {
-    border-color: var(--border-light);
-    color: var(--text-bright);
+  .model-verify {
+    border-color: var(--success-border);
+    background: var(--success-bg);
+    color: var(--success);
   }
+  .model-verify:hover:not(:disabled),
   .model-verify.done {
-    color: var(--primary);
-    border-color: var(--primary-border);
+    border-color: var(--success);
+    color: var(--success);
   }
-  .model-verify:disabled {
+  .model-remove {
+    border-color: var(--error-border);
+    background: var(--error-bg);
+    color: var(--error);
+  }
+  .model-remove:hover:not(:disabled) {
+    border-color: var(--error);
+    color: var(--error);
+  }
+  .model-icon-btn:disabled {
     cursor: not-allowed;
     opacity: 0.5;
   }

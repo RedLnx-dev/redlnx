@@ -52,7 +52,7 @@ fn last_error() -> &'static std::sync::Mutex<Option<String>> {
 }
 
 /// Whether the embedding pass is currently running (jobs panel / scheduler).
-pub(crate) fn is_running() -> bool {
+pub fn is_running() -> bool {
     control().is_running()
 }
 

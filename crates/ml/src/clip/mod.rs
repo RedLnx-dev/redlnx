@@ -59,7 +59,7 @@ fn tower_graph(model_dir: &Path, tower: &str) -> PathBuf {
 /// EmbeddingGemma 2 output width (its Matryoshka head is not truncated).
 const GEMMA_EMBED_DIM: usize = 768;
 
-use crate::model_cache::{CachedModel, ModelLoadCache};
+use crate::model_cache::{CachedModel, ModelLoadCache, ModelLoadStatus};
 use crate::runtime::{InferenceSession, load_session_with_preference};
 use image::DynamicImage;
 use ndarray::{Array2, Array4};
@@ -415,6 +415,8 @@ enum VisualBackend {
     Gemma(Box<gemma::GemmaVisual>),
 }
 
+static CLIP_VISUAL_CACHE: OnceLock<ModelLoadCache<ClipVisual>> = OnceLock::new();
+
 impl ClipVisual {
     /// Load the visual tower from a cache directory produced by
     /// [`ensure_model_cached`], via the provider fallback chain. The ORT
@@ -440,11 +442,19 @@ impl ClipVisual {
     /// interactive one-image callers: the load takes seconds, a pass
     /// milliseconds.
     pub fn load_accelerated_cached() -> std::result::Result<CachedModel<Self>, String> {
-        static CACHE: OnceLock<ModelLoadCache<ClipVisual>> = OnceLock::new();
-        CACHE.get_or_init(ModelLoadCache::new).get_or_load(|| {
-            Self::load_accelerated(&hub::clip_cache_dir(hub::DEFAULT_CLIP_MODEL))
-                .map_err(|error| error.to_string())
-        })
+        CLIP_VISUAL_CACHE
+            .get_or_init(ModelLoadCache::new)
+            .get_or_load(|| {
+                Self::load_accelerated(&hub::clip_cache_dir(hub::DEFAULT_CLIP_MODEL))
+                    .map_err(|error| error.to_string())
+            })
+    }
+
+    /// Residency of the cached visual tower without loading it.
+    pub fn cached_status() -> ModelLoadStatus {
+        CLIP_VISUAL_CACHE
+            .get()
+            .map_or(ModelLoadStatus::NotStarted, ModelLoadCache::status)
     }
 
     /// The execution provider serving this tower ("CUDA", "CPU", …).
