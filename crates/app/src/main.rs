@@ -428,6 +428,32 @@ fn startup_error_box(text: &str, ask: bool) -> bool {
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), kind) == IDYES }
 }
 
+/// The GTK form of the box above. Without a display GTK does not initialise,
+/// and the failure is left to the log alone.
+#[cfg(target_os = "linux")]
+fn startup_error_box(text: &str, ask: bool) -> bool {
+    use gtk::prelude::*;
+    if gtk::init().is_err() {
+        return false;
+    }
+    let buttons = if ask {
+        gtk::ButtonsType::YesNo
+    } else {
+        gtk::ButtonsType::Close
+    };
+    let dialog = gtk::MessageDialog::new(
+        None::<&gtk::Window>,
+        gtk::DialogFlags::MODAL,
+        gtk::MessageType::Error,
+        buttons,
+        text,
+    );
+    dialog.set_title("RedLnx");
+    let answer = dialog.run();
+    dialog.close();
+    answer == gtk::ResponseType::Yes
+}
+
 /// WebKitGTK's DMA-BUF renderer leaves the transparent main window blank or
 /// failing on Wayland with NVIDIA's driver; its other renderer does not. Set
 /// for that pairing alone, and never over the user's own value.
@@ -802,6 +828,16 @@ fn main() -> std::process::ExitCode {
                     "RedLnx could not open its window: {error}\n\n\
                      A damaged Microsoft Edge WebView2 Runtime is repaired by installing it \
                      again from {WEBVIEW2_DOWNLOAD_URL}\n\nLog: {}",
+                    current_log_path()
+                        .map(|path| path.display().to_string())
+                        .unwrap_or_default()
+                ),
+                false,
+            );
+            #[cfg(target_os = "linux")]
+            startup_error_box(
+                &format!(
+                    "RedLnx could not open its window: {error}\n\nLog: {}",
                     current_log_path()
                         .map(|path| path.display().to_string())
                         .unwrap_or_default()
