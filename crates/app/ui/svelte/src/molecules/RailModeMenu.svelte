@@ -39,6 +39,7 @@
       size="sm"
       variant={active === mode ? 'primary' : 'ghost'}
       aria-pressed={active === mode}
+      title={labels[mode]}
       onclick={() => onselect?.(mode)}
     >
       <span class="mode-content">
@@ -46,7 +47,7 @@
           <RailModeIcon {mode} />
           {#if marked[mode]}<span class="mode-mark" aria-hidden="true"></span>{/if}
         </span>
-        <span>{labels[mode]}</span>
+        <span class="mode-label">{labels[mode]}</span>
       </span>
     </Button>
   {/each}
@@ -61,13 +62,19 @@
     gap: 0;
     padding: var(--space-2xs);
   }
-  .rail-mode-menu :global(.kit-btn) {
+  /* Match `.kit-btn.sm` specificity so compact horizontal padding overrides Button's `0.85rem`. */
+  .rail-mode-menu :global(.kit-btn.sm) {
     --kit-corners: none;
     position: relative;
+    min-width: 0;
+    padding: var(--space-2xs) var(--space-3xs);
     border: 0;
     border-radius: 0;
     background: transparent;
     color: var(--text-muted);
+    font-size: var(--fs-3xs);
+    letter-spacing: var(--track-tight);
+    overflow: hidden;
   }
   .rail-mode-menu :global(.kit-btn.primary) {
     color: var(--primary);
@@ -99,6 +106,14 @@
     align-items: center;
     gap: var(--space-3xs);
     min-width: 0;
+    max-width: 100%;
+  }
+  .mode-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .mode-icon {
     position: relative;

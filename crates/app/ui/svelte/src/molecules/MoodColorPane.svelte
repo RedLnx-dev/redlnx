@@ -226,7 +226,7 @@
     min-height: 0;
   }
   .mood-color-pane :global(.me-slider) {
-    --me-label-w: 8ch;
+    --me-label-w: 11ch;
     --me-value-w: auto;
   }
   .mood-color-pane :global(:is(.me-slider-value, .me-slider-value-input)) {
@@ -334,20 +334,29 @@
   }
   .mood-color-global {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: var(--space-md);
+    gap: var(--space-3xs);
     padding: var(--space-2xs) var(--space-xs);
   }
   .mood-color-global :global(.me-slider) {
-    --me-label-w: auto;
-  }
-  .mood-color-global :global(.me-slider:nth-child(2)) {
-    padding-left: var(--space-sm);
-    border-left: 1px solid var(--border);
+    --me-label-w: clamp(11ch, 36%, 16ch);
   }
   .mood-color-global :global(:is(.me-slider-value, .me-slider-value-input)) {
     width: 5.5ch;
+  }
+  @container mood-color (min-width: 560px) {
+    .mood-color-global {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+    .mood-color-global :global(.me-slider) {
+      --me-label-w: auto;
+    }
+    .mood-color-global :global(.me-slider:nth-child(2)) {
+      padding-left: var(--space-sm);
+      border-left: 1px solid var(--border);
+    }
   }
   .mood-color-bands {
     flex: 1 1 0;

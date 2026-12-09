@@ -380,6 +380,7 @@
     letter-spacing: var(--track-tight);
     text-transform: uppercase;
     white-space: nowrap;
+    overflow: hidden;
     cursor: pointer;
     transition:
       background var(--dur-fast) var(--ease-hover),
@@ -401,15 +402,21 @@
   .mood-wheel-zone:disabled {
     cursor: default;
   }
+  .mood-wheel-zone-full,
+  .mood-wheel-zone-short {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .mood-wheel-zone-full {
     display: none;
   }
   .mood-wheel-zone-short {
-    display: inline;
+    display: block;
   }
-  @container mood-wheel (min-width: 260px) {
+  @container mood-wheel (min-width: 380px) {
     .mood-wheel-zone-full {
-      display: inline;
+      display: block;
     }
     .mood-wheel-zone-short {
       display: none;

@@ -307,7 +307,12 @@
   </div>
   <div class="mood-knobs-labels">
     {#each KNOBS as knob, i (knob.id)}
-      <span class="mood-knob-label" class:is-set={current[i] !== 0} class:is-mono={isMono(knob, current[i])}>
+      <span
+        class="mood-knob-label"
+        class:is-set={current[i] !== 0}
+        class:is-mono={isMono(knob, current[i])}
+        title={t(`mood.knobs.${knob.id}`)}
+      >
         <span class="mood-knob-name" aria-hidden="true">{t(`mood.knobs.${knob.id}`)}</span>
         <span class="mood-knob-value" aria-hidden="true">{format(knob, current[i])}</span>
       </span>
@@ -361,6 +366,7 @@
   .mood-knobs-labels {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+    column-gap: var(--space-3xs);
   }
   .mood-knob-label {
     display: grid;

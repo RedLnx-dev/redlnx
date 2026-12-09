@@ -388,7 +388,7 @@
           <span class="me-slider-label-text has-tip">{t(spec.labelKey)}</span>
         </Tooltip>
       {:else}
-        <span class="me-slider-label-text">{t(spec.labelKey)}</span>
+        <span class="me-slider-label-text" title={t(spec.labelKey)}>{t(spec.labelKey)}</span>
       {/if}
     </span>
   {/if}

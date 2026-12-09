@@ -883,6 +883,7 @@
     color: var(--text-muted);
     font-size: var(--fs-3xs);
     letter-spacing: var(--track-tight);
+    overflow: hidden;
   }
   .mood-mode-bar :global(.kit-btn.primary) {
     color: var(--primary);
@@ -915,7 +916,7 @@
     min-width: 0;
     max-width: 100%;
   }
-  @container mood-rail (min-width: 560px) {
+  @container mood-rail (min-width: 680px) {
     .mood-mode-content {
       flex-direction: row;
       gap: var(--space-2xs);
@@ -932,6 +933,8 @@
     height: var(--space-sm);
   }
   .mood-mode-label {
+    display: block;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
