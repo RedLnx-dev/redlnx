@@ -3,7 +3,7 @@
 # Repackages the files of the .deb the release builds. The release workflow
 # sets pkgver and puts the .deb beside this file as redlnx.deb.
 pkgname=redlnx
-pkgver=0.42.0
+pkgver=0.42.1
 pkgrel=1
 pkgdesc="A complete workstation for your photos: organize, develop and edit RAW files on your own computer"
 arch=('x86_64')
