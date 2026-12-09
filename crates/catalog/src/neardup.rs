@@ -430,23 +430,6 @@ impl Store {
         }
         Ok(report)
     }
-
-    /// Detected near-dup partners of one asset (either pair side) — the
-    /// server-side validation set for the explicit per-group merge.
-    pub async fn neardup_partners(&self, model_id: &str, asset_id: Uuid) -> Result<Vec<Uuid>> {
-        let rows: Vec<(Uuid, Uuid)> = sqlx::query_as(
-            "SELECT asset_a, asset_b FROM near_dup_pair \
-             WHERE model_id = $1 AND (asset_a = $2 OR asset_b = $2)",
-        )
-        .bind(model_id)
-        .bind(asset_id)
-        .fetch_all(&self.pool)
-        .await?;
-        Ok(rows
-            .into_iter()
-            .map(|(a, b)| if a == asset_id { b } else { a })
-            .collect())
-    }
 }
 
 fn snapshot(

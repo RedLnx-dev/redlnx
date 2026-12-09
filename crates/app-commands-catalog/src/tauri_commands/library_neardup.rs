@@ -154,9 +154,10 @@ pub async fn library_neardup_groups() -> Result<NearDupReport, String> {
         .map_err(|error| error.to_string())
 }
 
-/// Explicit per-group merge: every requested duplicate must be a persisted
-/// near-dup partner of the keeper, so a stale or forged payload cannot trash an
-/// unrelated photo. Runs the exact-dedup merge flow.
+/// Explicit per-group merge: every requested duplicate must belong to the
+/// keeper's current review group (connected through persisted pairs, not
+/// necessarily paired with the keeper itself), so a stale or forged payload
+/// cannot trash an unrelated photo. Runs the exact-dedup merge flow.
 #[tauri::command]
 pub async fn library_neardup_merge(
     keeper_asset_id: String,
@@ -188,14 +189,6 @@ pub async fn library_neardup_merge(
         let store = Store::new(pool.clone())
             .with_collateral_placement(redlnx_app::collateral::saved_placement());
 
-        let partners = runtime
-            .block_on(store.neardup_partners(DEFAULT_CLIP_MODEL, keeper))
-            .map_err(|error| error.to_string())?;
-        for duplicate in &duplicates {
-            if !partners.contains(duplicate) {
-                return Err("selection is not a detected near-duplicate of the keeper".to_string());
-            }
-        }
         let report = runtime
             .block_on(store.neardup_groups(DEFAULT_CLIP_MODEL))
             .map_err(|error| error.to_string())?;
@@ -204,6 +197,11 @@ pub async fn library_neardup_merge(
             .into_iter()
             .find(|group| group.copies.iter().any(|copy| copy.asset_id == keeper))
             .ok_or_else(|| "near-duplicate group no longer exists".to_string())?;
+        for duplicate in &duplicates {
+            if !group.copies.iter().any(|copy| copy.asset_id == *duplicate) {
+                return Err("selection is not in the keeper's near-duplicate group".to_string());
+            }
+        }
         let copies: Vec<_> = group
             .copies
             .into_iter()
