@@ -477,8 +477,23 @@ pub fn initialize_onnxruntime(dylib_path: Option<&Path>) -> Result<()> {
             ))
         })?
     } else {
-        tracing::info!("initializing ONNX Runtime environment from system loader path");
-        ort::init()
+        // The name the binding itself would load, through `init_from`:
+        // `ort::init()` panics at `build()` when that dlopen fails, which kills
+        // a first start that has no runtime installed yet.
+        let system = std::env::var_os("ORT_DYLIB_PATH")
+            .filter(|value| !value.is_empty())
+            .map_or_else(|| PathBuf::from(ORT_DYLIB_FILE), PathBuf::from);
+        tracing::info!(
+            dylib = %system.display(),
+            "initializing ONNX Runtime environment from system loader path"
+        );
+        ort::init_from(&system).map_err(|error| {
+            PhotoStyleError::Inference(format!(
+                "Failed to load ONNX Runtime dylib {}: {}",
+                system.display(),
+                error
+            ))
+        })?
     };
     let environment = builder
         .with_name("redlnx")
@@ -1007,6 +1022,9 @@ pub fn mask_probe_capability_key(
     height: usize,
     width: usize,
 ) -> Result<crate::provider_capability::ProviderCapabilityKey> {
+    // `ort::info()` panics when no ONNX Runtime library loads; the environment
+    // returns that failure as an error.
+    ort_environment()?;
     let key = crate::provider_capability::ProviderCapabilityKey {
         // The Auto plan keys every probe by the graph's hash, and the matting
         // graph is 638 MB: read once per version of its file.
