@@ -23,8 +23,8 @@
 <p align="center">
   <br />
   <a href="https://github.com/RedLnx-dev/redlnx/releases/latest"><img src=".github/readme/buttons/linux.svg" width="190" height="62" alt="Linux: download" /></a>
-  <a href="https://github.com/RedLnx-dev/redlnx/releases/latest"><img src=".github/readme/buttons/windows.svg" width="190" height="62" alt="Windows: download" /></a>
-  <a href="https://github.com/RedLnx-dev/redlnx/releases/latest"><img src=".github/readme/buttons/macos.svg" width="190" height="62" alt="macOS: download" /></a>
+  <a href="https://github.com/RedLnx-dev/redlnx/releases/download/v0.42.1/RedLnx_0.42.1_x64-setup.exe"><img src=".github/readme/buttons/windows.svg" width="190" height="62" alt="Windows: download" /></a>
+  <a href="https://github.com/RedLnx-dev/redlnx/releases/download/v0.42.1/RedLnx_0.42.1_aarch64.dmg"><img src=".github/readme/buttons/macos.svg" width="190" height="62" alt="macOS: download" /></a>
   <a href="#build-from-source"><img src=".github/readme/buttons/source.svg" width="190" height="62" alt="Source: build it yourself" /></a>
 </p>
 
@@ -34,7 +34,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-e63946?style=for-the-badge&labelColor=101010" alt="License: AGPL-3.0" /></a>
-  <img src="https://img.shields.io/badge/version-0.42%20beta-e63946?style=for-the-badge&labelColor=101010" alt="Version: 0.42 beta" />
+  <img src="https://img.shields.io/badge/version-0.42.1%20beta-e63946?style=for-the-badge&labelColor=101010" alt="Version: 0.42.1 beta" />
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-f0eeea?style=for-the-badge&labelColor=101010" alt="Platforms: Windows, macOS, Linux" />
   <br /><br />
 </p>
@@ -297,8 +297,10 @@ You get the same tools. Your photographs matter just as much.
 
 ## Status
 
-RedLnx is in **public beta** (`0.42.0`). For now you build it from source: the steps are in
-[Build From Source](#build-from-source). Signed installers for Windows, macOS and Linux come next.
+RedLnx is in **public beta** (`0.42.1`). Installers for Windows, macOS and Linux are on the
+[latest release](https://github.com/RedLnx-dev/redlnx/releases/latest), or you can
+[build from source](#build-from-source). The macOS app is signed and notarized; the Windows
+installer is not signed yet (choose **More info** and **Run anyway** if Windows prompts).
 Windows is the most tested platform.
 
 Something breaks, or your camera is missing? [Open an issue](https://github.com/RedLnx-dev/redlnx/issues).
