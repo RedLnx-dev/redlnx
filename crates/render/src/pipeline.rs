@@ -307,11 +307,11 @@ pub struct RenderContext {
     /// EXIF Orientation tag (1..=8) read from the RAW. `None` skips the
     /// rotate/flip pass and the frame stays in sensor coordinates.
     pub exif_orientation: Option<u16>,
-    /// EXIF ISO, which seeds `NoiseReduction.auto_iso` from the Poisson-Gauss
-    /// model (`crate::noise_model`). `None` leaves NR slider-only.
+    /// EXIF ISO for the Poisson-Gauss sensor noise model (`crate::noise_model`).
+    /// `None` uses the fallback ISO in `SensorNoise::for_frame`.
     pub iso: Option<u32>,
     /// EXIF maker/model (rawler `clean_make` / `clean_model`), so the NR
-    /// auto-seed resolves the measured per-camera noise profile
+    /// operator resolves the measured per-camera noise profile
     /// (`crate::noise_profiles_db`). `None` ⇒ analytic fallback.
     pub camera_make: Option<String>,
     pub camera_model: Option<String>,
@@ -339,9 +339,9 @@ pub struct RenderContext {
 }
 
 impl RenderContext {
-    /// Capture identity: orientation plus the ISO + body the NR auto-seed
-    /// (`seed_from_iso`) resolves its amounts from. Export and develop share this
-    /// one constructor — a `None` ISO is a silent loss of chroma NR, not an error.
+    /// Capture identity: orientation plus the ISO + body `SensorNoise::for_frame`
+    /// resolves the noise model from. Export and develop share this one
+    /// constructor.
     pub fn from_exif(exif: &ExifMetadata) -> Self {
         Self {
             exif_orientation: exif.orientation,

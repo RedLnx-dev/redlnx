@@ -28,7 +28,6 @@
   import AdvancedDisclosure from './AdvancedDisclosure.svelte';
   import Dropdown from './Dropdown.svelte';
   import Subsection from './Subsection.svelte';
-  import Toggle from './Toggle.svelte';
   import Spinner from './atoms/Spinner.svelte';
   import { coreStore, manualEditStore } from './lib/store-bridge.js';
   import { t } from './lib/i18n.js';
@@ -55,7 +54,6 @@
     },
     {
       sectionKey: 'manualEdit.detail.nrSection',
-      autoIso: true,
       lead: [{ path: 'noise_reduction.luminance', labelKey: 'manualEdit.detail.classicDenoise', min: 0, max: 100, step: 1, defaultValue: 0 }],
       main: { path: 'color_noise_reduction.amount', labelKey: 'manualEdit.detail.classicColorDenoise', min: 0, max: 100, step: 1, defaultValue: 25 },
       advanced: [
@@ -137,22 +135,8 @@
     },
   ];
 
-  const AUTO_ISO = { path: 'noise_reduction.auto_iso', labelKey: 'manualEdit.detail.nrAutoIso' };
-
   const aiDenoiseOn = $derived(!!$manualEditStore?.adjustments?.ai_denoise?.enabled);
   const denoising = $derived(aiDenoiseOn && !!$manualEditStore?.denoisePending);
-  const autoIsoOn = $derived(!!$manualEditStore?.adjustments?.noise_reduction?.auto_iso);
-  const seed = $derived($manualEditStore?.nrAutoSeed ?? null);
-  // Only the sliders left at 0 take their seed, so the readout names the ones
-  // the render is actually driving from the ISO.
-  const seededAmounts = $derived.by(() => {
-    if (!autoIsoOn || !seed) return [];
-    const adj = $manualEditStore?.adjustments;
-    const out = [];
-    if (!adj?.noise_reduction?.luminance) out.push(`${t('manualEdit.detail.classicDenoise')} ${seed.luminance}`);
-    if (!adj?.color_noise_reduction?.amount) out.push(`${t('manualEdit.detail.classicColorDenoise')} ${seed.color}`);
-    return out;
-  });
 </script>
 
 {#snippet control(spec)}
@@ -176,18 +160,6 @@
     {:else if section.mosaicOnly && $manualEditStore?.sensorMosaic === false}
       <div class="me-nr-seed">{t('manualEdit.detail.aiDenoiseNeedsMosaic')}</div>
     {:else}
-    {#if section.autoIso && !$manualEditStore?.renderedSource}
-      <Toggle spec={AUTO_ISO} />
-      {#if autoIsoOn}
-        <div class="me-nr-seed">
-          {seed
-            ? seededAmounts.length
-              ? `${t('manualEdit.detail.nrAutoIsoApplied')} ISO ${seed.iso}: ${seededAmounts.join(', ')}`
-              : t('manualEdit.detail.nrAutoIsoOverridden')
-            : t('manualEdit.detail.nrAutoIsoNoIso')}
-        </div>
-      {/if}
-    {/if}
     {#each section.lead ?? [] as spec (spec.path)}
       {@render control(spec)}
     {/each}

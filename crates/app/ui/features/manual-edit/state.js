@@ -38,9 +38,6 @@ const EMPTY_STATE = Object.freeze({
   sensorMosaic: true,
   unsupportedIncrementalWb: false,
   captureMetadata: null,
-  /// `{ iso, luminance, color }` the ISO-aware NR seed resolves to for this
-  /// shot, or null when the EXIF carries no ISO. Read-only provenance.
-  nrAutoSeed: null,
   /// The film simulation the RAF was shot in, read from the file at open.
   /// Read-only provenance; `adjustments.film_simulation` stays the edit state.
   shotFilmSimulation: null,
@@ -603,8 +600,6 @@ export function adoptPhoto(payload) {
     // own data, the lens database or both; null when nothing resolved.
     lensProfileName: payload.lens_profile_name ?? null,
     lensProfileSource: payload.lens_profile_source ?? null,
-    // ISO-aware NR seed for this shot; null when EXIF has no ISO.
-    nrAutoSeed: payload.nr_auto_seed ?? null,
     shotFilmSimulation: payload.shot_film_simulation ?? null,
     xmpLoaded: !!payload.xmp_loaded,
     xmpLoadError: payload.xmp_load_error ?? null,

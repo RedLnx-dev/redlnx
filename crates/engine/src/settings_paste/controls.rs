@@ -75,19 +75,6 @@ pub fn paste_controls() -> Vec<PasteControl> {
                     "film_simulation",
                     vec!["film_simulation", "film_simulation_strength"],
                 )],
-                // The ISO-driven seed is its own switch in the develop panel.
-                "noise_reduction" => vec![
-                    (
-                        "noise_reduction",
-                        vec![
-                            "noise_reduction.luminance",
-                            "noise_reduction.luminance_detail",
-                            "noise_reduction.luminance_contrast",
-                            "noise_reduction.smoothness",
-                        ],
-                    ),
-                    ("nr_auto_iso", vec!["noise_reduction.auto_iso"]),
-                ],
                 "tone_curve" => vec![
                     ("parametricCurve", vec!["tone_curve_settings.parametric"]),
                     (

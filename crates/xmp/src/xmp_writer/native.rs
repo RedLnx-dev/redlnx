@@ -400,11 +400,8 @@ pub(crate) fn native_attr_pairs(adj: &DevelopSettings) -> Vec<(&'static str, Opt
         cs.map(|c| bool_to_xmp_word(c.early_pipeline)),
     ));
 
-    pairs.push((
-        "redlnx:NRAutoIso",
-        (adj.noise_reduction.auto_iso != d.noise_reduction.auto_iso)
-            .then(|| bool_to_xmp_word(adj.noise_reduction.auto_iso)),
-    ));
+    // Retired control: always stripped when re-saving an older sidecar.
+    pairs.push(("redlnx:NRAutoIso", None));
 
     let nr_ai = (adj.ai_denoise != d.ai_denoise).then_some(adj.ai_denoise);
     pairs.push((

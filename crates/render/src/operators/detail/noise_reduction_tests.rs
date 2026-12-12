@@ -88,27 +88,44 @@ fn chroma_var(im: &LinearImage) -> f32 {
     c.iter().map(|&v| (v - m) * (v - m)).sum::<f32>() / c.len() as f32
 }
 
-// ── ISO-aware auto-seed (noise_model wiring) ─────────────────────────
-fn nr_auto(luminance: i32) -> NoiseReduction {
+// ── ISO-aware noise-model wiring (explicit sliders only) ─────────────
+fn nr_explicit(luminance: i32) -> NoiseReduction {
     NoiseReduction {
         luminance,
         luminance_detail: 50,
         luminance_contrast: 0,
         smoothness: 0,
-        auto_iso: true,
     }
 }
 
 #[test]
 fn high_iso_auto_seed_reduces_noise() {
-    // auto on, untouched sliders, high ISO ⇒ NR engages and removes noise.
+    // Untouched sliders stay identity even at high ISO; explicit sliders engage
+    // using the ISO noise model and reduce both luma and chroma variance.
+    let mut untouched = noisy(48, 48);
+    let before = untouched.pixels.clone();
+    apply_scaled_iso(
+        &mut untouched,
+        &nr_explicit(0),
+        &cnr(0, 50, 0),
+        DetailScale::NATIVE,
+        None,
+        None,
+        Some(12800),
+        None,
+    );
+    assert_eq!(
+        untouched.pixels, before,
+        "zero NR sliders must stay identity at high ISO"
+    );
+
     let mut image = noisy(48, 48);
     let v0 = luma_var(&image);
     let cv0 = chroma_var(&image);
     apply_scaled_iso(
         &mut image,
-        &nr_auto(0),
-        &cnr(0, 50, 0),
+        &nr_explicit(40),
+        &cnr(25, 50, 0),
         DetailScale::NATIVE,
         None,
         None,
@@ -117,11 +134,11 @@ fn high_iso_auto_seed_reduces_noise() {
     );
     assert!(
         luma_var(&image) < v0 * 0.97,
-        "high-ISO auto-seed must reduce luma variance"
+        "high-ISO explicit NR must reduce luma variance"
     );
     assert!(
         chroma_var(&image) < cv0,
-        "high-ISO auto-seed must reduce chroma variance"
+        "high-ISO explicit NR must reduce chroma variance"
     );
 }
 

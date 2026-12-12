@@ -423,8 +423,8 @@ pub type Result<T> = std::result::Result<T, RenderError>;
 /// resolves to Standard Compatible, the same character on the measured tone
 /// curve; the flat rendering is Neutral.
 pub fn neutral_baseline_adjustments() -> DevelopSettings {
-    // `user_defaults` carries the cold-start NR (colour-NR 25/50/50 + auto_iso
-    // + early_pipeline), shared with the develop-open entry point (`fresh_develop_base`).
+    // `user_defaults` carries the cold-start NR (colour-NR 25/50/50 +
+    // early_pipeline), shared with the develop-open entry point (`fresh_develop_base`).
     // The sharpening values above are the `SharpeningSettings` defaults.
     DevelopSettings::user_defaults()
 }

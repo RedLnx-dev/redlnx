@@ -299,7 +299,6 @@ pub fn bind_source_adjustments(
         bound.hl_recon_mode = redlnx_common::HlReconMode::Clip;
         bound.ai_denoise = Default::default();
         bound.capture_sharpen.amount = 0;
-        bound.noise_reduction.auto_iso = false;
         bound.camera_profile = redlnx_common::CameraProfile::AdobeNeutral;
         bound.dcp_look = None;
         bound.chroma_contrast = 0;
@@ -313,7 +312,6 @@ pub fn fresh_rendered_adjustments() -> DevelopSettings {
     let mut adj = crate::neutral_baseline_adjustments();
     adj.sharpening.amount = 0;
     adj.color_noise_reduction.amount = 0;
-    adj.noise_reduction.auto_iso = false;
     adj.lens_corrections
         .chromatic_aberration
         .remove_chromatic_aberration = false;

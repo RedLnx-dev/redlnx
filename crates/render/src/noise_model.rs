@@ -21,7 +21,7 @@
 //    "The old world is dying, and the new world struggles to be born: now is the time of monsters."
 //    A. Gramsci
 //
-// The NR auto-seed reads the EXIF ISO through a Poisson-Gauss noise model:
+// The NR noise model reads the EXIF ISO through a Poisson-Gauss variance curve:
 //
 //     var(signal) = a + b * signal          (signal scene-linear, [0,1])
 //
@@ -56,94 +56,25 @@ impl NoiseCoeffs {
     pub fn sigma(&self, signal: f32) -> f32 {
         (self.a + self.b * signal.max(0.0)).max(0.0).sqrt()
     }
-
-    /// Sigma at mid-grey (`signal = 0.18`): the scalar the auto-seed maps onto the
-    /// NR sliders.
-    pub fn sigma_midgray(&self) -> f32 {
-        self.sigma(MIDGRAY)
-    }
 }
 
-/// Scene-linear mid-grey — the metering anchor noise is sampled at.
-const MIDGRAY: f32 = 0.18;
-
-/// Reference base ISO (clean frame). The analytic model seeds ~0 NR here.
+/// Reference base ISO (clean frame).
 const ISO_BASE: f32 = 100.0;
 
-// Analytic fallback, tuned by eye. Both `a` and `b` grow linearly with the gain
-// `g = iso/ISO_BASE` so sigma stays smooth and monotone (a `g^2` read term
-// explodes at the top of the range). `sigma_midgray` sits just under the seed
-// floor at base ISO.
+// Analytic fallback, measured on reference renders. Both `a` and `b` grow
+// linearly with the gain `g = iso/ISO_BASE` so sigma stays smooth and monotone
+// (a `g^2` read term explodes at the top of the range).
 const ANALYTIC_A0: f32 = 2.0e-6;
 const ANALYTIC_B0: f32 = 1.0e-5;
 
 /// Analytic `(a, b)` for a body with no measured profile: monotone in ISO, ~0
 /// noise at base ISO, never panics.
 pub fn analytic_coeffs(iso: u32) -> NoiseCoeffs {
-    // Sub-base ISO seeds as clean as base.
     let g = (iso.max(1) as f32 / ISO_BASE).max(1.0);
     NoiseCoeffs {
         a: ANALYTIC_A0 * g,
         b: ANALYTIC_B0 * g,
     }
-}
-
-// ── seed mapping: sigma -> 0..100 NR slider ──────────────────────────────
-//
-// Below `SIGMA_FLOOR` the frame reads clean and seeds 0 (base ISO gets no auto
-// NR); above it the noise level rises linearly and saturates at `SIGMA_REF`.
-// Calibrated to a target curve (some NR from ISO 400): the floor sits between
-// the analytic sigma at ISO 200 (0.00276, must stay clean) and ISO 400
-// (0.00390, must seed), ~17% margin each side; saturation at ISO 51200.
-// Retune together with `noise_profiles_db::DT_SIGMA_GAIN`, or the measured and
-// analytic families diverge.
-const SIGMA_FLOOR: f32 = 0.0032;
-const SIGMA_REF: f32 = 0.044;
-
-// Seed response `100·t(1+K)/(t+K)` on the public 0..100 slider axis (the luma
-// operator applies its headroom gain after seeding): 0 at the floor, 100 at
-// `SIGMA_REF`, `K` the knee. Fitted to the measured delivered denoise (r=2
-// high-pass residual, 6 crop x body pairs on two bodies) from ISO 3200 up;
-// gentler below on purpose, where the reference curve has a cliff worth 20
-// points per ISO click. Analytic luma ramp: 200 → 0, 400 → 10, 800 → 28,
-// 1600 → 45, 3200 → 61, 8000 → 78, 12800 → 85, 25600 → 93, 51200 → 100;
-// chroma 25/32/36/38/39/39/40/40/40.
-//
-// Chroma's hotter knee is measured: its blur removes fine chroma noise at every
-// engaged sigma, so delivered chroma denoise is near its ceiling most of the
-// range.
-const LUMA_SEED_KNEE: f32 = 0.18;
-const CHROMA_SEED_KNEE: f32 = 0.021;
-
-/// Range of the Color-NR seed. Chroma noise is there at every ISO, so a clean
-/// frame still gets the low end. Measured against Amount 92 (A7 II ISO 4000,
-/// D5100 ISO 6400, X-H2 ISO 1250): fine chroma 91-96% removed at 25, 96-99% at
-/// 35; blotches 85-99% at 25, 92-100% at 35. The cap of 40 is where small lights
-/// start losing colour (`noise_reduction::light_colour`).
-const CHROMA_SEED_MIN: f32 = 25.0;
-const CHROMA_SEED_MAX: f32 = 40.0;
-
-/// Normalised noise level in `0..1`: 0 at `SIGMA_FLOOR` (visually clean),
-/// saturating at `SIGMA_REF`.
-fn noise_level(sigma: f32) -> f32 {
-    ((sigma - SIGMA_FLOOR) / (SIGMA_REF - SIGMA_FLOOR)).clamp(0.0, 1.0)
-}
-
-fn seed_from_level(t: f32, knee: f32) -> i32 {
-    (100.0 * t * (1.0 + knee) / (t + knee)).round() as i32
-}
-
-/// Map a representative noise sigma to a 0..100 Luminance-NR seed.
-pub fn luma_seed_from_sigma(sigma: f32) -> i32 {
-    seed_from_level(noise_level(sigma), LUMA_SEED_KNEE)
-}
-
-/// Map a noise sigma to a Color-NR seed in `CHROMA_SEED_MIN..=CHROMA_SEED_MAX`.
-/// Chroma climbs faster than luma: blotches are more objectionable and safer
-/// to smooth than grain.
-pub fn chroma_seed_from_sigma(sigma: f32) -> i32 {
-    let response = seed_from_level(noise_level(sigma), CHROMA_SEED_KNEE) as f32 / 100.0;
-    (CHROMA_SEED_MIN + (CHROMA_SEED_MAX - CHROMA_SEED_MIN) * response).round() as i32
 }
 
 // ── measured data-layer (bundled darktable pack + user bodies) ────────────
@@ -160,20 +91,6 @@ pub struct CameraNoiseProfile {
 }
 
 impl CameraNoiseProfile {
-    /// The mid-grey sigma the Auto seed reads at `iso`: the interpolated one,
-    /// or a lower bucket's when that is higher. Past the analog range a bucket
-    /// can hold less noise than the one under it (in-camera NR, a RAW not
-    /// scaled), and the seed must not read "more ISO, less NR".
-    fn seed_sigma(&self, iso: u32) -> Option<f32> {
-        let below = self
-            .buckets
-            .iter()
-            .take_while(|bucket| bucket.0 <= iso)
-            .map(|&(_, a, b)| NoiseCoeffs { a, b }.sigma_midgray())
-            .fold(0.0_f32, f32::max);
-        Some(self.interpolate(iso)?.sigma_midgray().max(below))
-    }
-
     /// Interpolate `(a, b)` for `iso`. `None` only when there are no buckets.
     pub fn interpolate(&self, iso: u32) -> Option<NoiseCoeffs> {
         let first = self.buckets.first()?;
@@ -291,22 +208,6 @@ pub fn resolve_coeffs(
     measured
         .coeffs(make, model, iso)
         .unwrap_or_else(|| analytic_coeffs(iso))
-}
-
-/// Auto-seed for the NR operators: `(luma_seed, chroma_seed)` in `0..100` from
-/// ISO, camera id and measured layer. The shipped path passes
-/// `Some(bundled_profiles())`; `None` or an uncovered body uses the analytic model.
-pub fn iso_seed(
-    measured: Option<&MeasuredProfiles>,
-    make: Option<&str>,
-    model: Option<&str>,
-    iso: u32,
-) -> (i32, i32) {
-    let s = measured
-        .and_then(|m| m.find(make, model))
-        .and_then(|profile| profile.seed_sigma(iso))
-        .unwrap_or_else(|| analytic_coeffs(iso).sigma_midgray());
-    (luma_seed_from_sigma(s), chroma_seed_from_sigma(s))
 }
 
 #[cfg(test)]

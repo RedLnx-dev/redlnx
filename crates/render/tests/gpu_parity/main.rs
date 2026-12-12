@@ -531,7 +531,6 @@ fn nr(luminance: i32, detail: i32, contrast: i32) -> NoiseReduction {
         luminance_detail: detail,
         luminance_contrast: contrast,
         smoothness: 0,
-        auto_iso: false,
     }
 }
 

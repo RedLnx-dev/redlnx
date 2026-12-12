@@ -48,17 +48,15 @@
 //
 //  3. Scale. darktable fits on the raw signal (white = 1); RedLnx reads variance
 //     on the scene-linear buffer after WB, camera matrix and exposure
-//     normalisation. Measured over the pack, raw-referred `sigma_midgray` is
+//     normalisation. Measured over the pack, raw-referred mid-grey sigma is
 //     ~3.2x lower than the analytic family (median of 432 bodies x ISO
-//     400..12800; p25 2.6, p75 4.1); unscaled, a covered body would seed less NR
-//     than an unknown one. `DT_SIGMA_GAIN` is that fitted gauge, tying both
-//     families to the `noise_model::SIGMA_FLOOR`/`SIGMA_REF` calibration.
+//     400..12800; p25 2.6, p75 4.1). `DT_SIGMA_GAIN` is that fitted gauge,
+//     aligning both families on the same variance scale.
 //
 //  4. Buckets stay as measured. Extended-ISO buckets are not monotone (190 of
-//     432 bodies have a bucket whose `sigma_midgray` drops below the one under
+//     432 bodies have a bucket whose mid-grey sigma drops below the one under
 //     it: in-camera NR, a RAW not scaled past the analog range), and the NR
-//     thresholds read the noise the RAW holds; only the Auto seed reads them
-//     through a running maximum (`noise_model::iso_seed`).
+//     thresholds read the noise the RAW holds.
 //
 //  5. Measured sensors. For the bodies in assets/noiseprofiles/sensors.json
 //     the buckets come from the sensor's read noise and full-well capacity per
@@ -232,8 +230,7 @@ impl MeasuredSensor {
 }
 
 /// The bundled profiles, measured sensors first, then the darktable pack,
-/// parsed once; the measured layer of the NR noise model and of
-/// `detail::noise_reduction::seed_from_iso`.
+/// parsed once; the measured layer of the NR noise model.
 pub fn bundled_profiles() -> &'static MeasuredProfiles {
     static DB: LazyLock<MeasuredProfiles> = LazyLock::new(parse_bundled);
     &DB

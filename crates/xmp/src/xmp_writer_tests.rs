@@ -139,7 +139,6 @@ fn native_fields_fixture() -> DevelopSettings {
     adj.capture_sharpen.sigma = 4.0;
     adj.capture_sharpen.iterations = 50;
     adj.capture_sharpen.early_pipeline = true;
-    adj.noise_reduction.auto_iso = true;
     adj.grain.film_type = redlnx_common::FilmGrainType::IlfordDelta;
     adj.spots = vec![
         redlnx_common::RetouchSpot {
@@ -224,10 +223,6 @@ fn assert_native_fields_preserved(parsed: &DevelopSettings, expected: &DevelopSe
     assert_eq!(
         parsed.capture_sharpen, expected.capture_sharpen,
         "capture_sharpen round-trip"
-    );
-    assert_eq!(
-        parsed.noise_reduction.auto_iso, expected.noise_reduction.auto_iso,
-        "nr.auto_iso round-trip"
     );
     assert_eq!(
         parsed.grain.film_type, expected.grain.film_type,

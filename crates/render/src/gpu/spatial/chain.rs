@@ -52,7 +52,7 @@ use crate::operators::curve::DisplayCurveTables;
 use crate::operators::detail::DetailScale;
 use crate::operators::detail::capture_sharpen::CaptureSharpenParams;
 use crate::operators::detail::defringe::hue_bands;
-use crate::operators::detail::noise_reduction::{self, SensorNoise, seed_from_iso};
+use crate::operators::detail::noise_reduction::{self, SensorNoise};
 use crate::operators::detail::sharpening::SharpeningParams;
 use crate::operators::detail::sharpening_native::NativeDetailRoute;
 use crate::operators::detail::starved_chroma::Admission as StarvedChromaAdmission;
@@ -1422,19 +1422,14 @@ fn economic_row(
             }
         }
         // noise_reduction — mirrors nr_gpu::try_apply_preview_stage2 (same
-        // ISO auto-seed, same plans).
+        // sensor noise model, same plans).
         "noise_reduction" => {
-            let (luma, chroma) = seed_from_iso(
-                &adj.noise_reduction,
-                &adj.color_noise_reduction,
-                ctx.camera_make,
-                ctx.camera_model,
-                ctx.iso,
-            );
-            if noise_reduction::plan(&luma, &chroma, scale).is_some() {
+            if noise_reduction::plan(&adj.noise_reduction, &adj.color_noise_reduction, scale)
+                .is_some()
+            {
                 return Some(RowPlan::Op(OpPayload::Nr {
-                    luma,
-                    chroma,
+                    luma: adj.noise_reduction.clone(),
+                    chroma: adj.color_noise_reduction.clone(),
                     scale,
                     noise: SensorNoise::for_frame(
                         ctx.camera_make,

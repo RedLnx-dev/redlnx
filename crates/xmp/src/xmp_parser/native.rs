@@ -428,12 +428,9 @@ pub(crate) fn apply_redlnx_native(content: &XmpDoc<'_>, adj: &mut DevelopSetting
     if let Some(v) = extract_bool_value(content, "redlnx:CaptureSharpenEarly") {
         adj.capture_sharpen.early_pipeline = v;
     }
-    // Keys are looked up one by one, so an unclaimed key such as
-    // `redlnx:DemosaicSharpenStrength` is dropped, never an error.
-
-    if let Some(v) = extract_bool_value(content, "redlnx:NRAutoIso") {
-        adj.noise_reduction.auto_iso = v;
-    }
+    // Keys are looked up one by one, so retired keys such as
+    // `redlnx:DemosaicSharpenStrength` and `redlnx:NRAutoIso` are dropped,
+    // never an error.
 
     if let Some(v) = extract_bool_value(content, "redlnx:AiDenoiseEnabled") {
         adj.ai_denoise.enabled = v;

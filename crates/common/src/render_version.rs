@@ -37,7 +37,7 @@
 /// existing develop as they were (speed, a new control at its neutral default,
 /// the UI) does not bump it. Older render math is never kept for an older
 /// number: it only tells the photographer the photo may look different now.
-pub const RENDER_VERSION: u32 = 2;
+pub const RENDER_VERSION: u32 = 3;
 
 /// The render a develop saved in RedLnx before saves recorded one counts as:
 /// the first numbered render, so it carries the older-render mark from the

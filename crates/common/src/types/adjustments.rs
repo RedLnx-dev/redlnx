@@ -722,13 +722,9 @@ impl DevelopSettings {
     /// needs the flat identity (style-extraction LUT fit, local-mask chroma
     /// identity) names `AdobeNeutral` explicitly.
     ///
-    /// Cold start: Standard profile, Color NR 25/50/50, ISO-aware Luminance
-    /// NR seed (`auto_iso`, amount from the bundled darktable noiseprofiles)
-    /// and early-pipeline Richardson-Lucy (`early_pipeline`, inert until
-    /// Capture Sharpen Amount > 0). Any sidecar value wins.
-    ///
-    /// Color NR is on at every cold start, independent of Auto ISO; Color
-    /// Amount 0 falls back to the ISO-aware chroma seed.
+    /// Cold start: Standard profile, Color NR 25/50/50 and early-pipeline
+    /// Richardson-Lucy (`early_pipeline`, inert until Capture Sharpen Amount > 0).
+    /// Any sidecar value wins.
     pub fn user_defaults() -> Self {
         let mut adj = Self {
             camera_profile: CameraProfile::CanonStandard,
@@ -742,7 +738,6 @@ impl DevelopSettings {
             clarity_mode: ClarityMode::HybridGate,
             ..Self::default()
         };
-        adj.noise_reduction.auto_iso = true;
         adj.capture_sharpen.early_pipeline = true;
         adj
     }
@@ -879,11 +874,6 @@ pub struct NoiseReduction {
     pub luminance_contrast: i32, // 0-100
     /// RedLnx luma filter support: 0 preserves the base radius, 100 doubles it.
     pub smoothness: i32, // 0-100; preserved in JSON/XMP, not a `crs:` slider
-    /// ISO-aware auto-seed: when `true`, the NR operator seeds a zero Luminance
-    /// and Color amount from the EXIF ISO via the Poisson-Gauss noise model
-    /// (`redlnx-render::noise_model`); a non-zero slider overrides the seed.
-    #[serde(default)]
-    pub auto_iso: bool,
 }
 
 impl Default for NoiseReduction {
@@ -896,7 +886,6 @@ impl Default for NoiseReduction {
             luminance_detail: 50,
             luminance_contrast: 0,
             smoothness: 0,
-            auto_iso: false,
         }
     }
 }

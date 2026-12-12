@@ -65,7 +65,7 @@ use crate::state::AppState;
 /// their own profile through `parse_xmp`.
 pub(crate) fn fresh_develop_base() -> DevelopSettings {
     // `user_defaults`, not `default`: the user-facing cold start (mild colour NR
-    // and the always-on NR knobs), not the mathematical identity.
+    // and early capture-sharpen placement), not the mathematical identity.
     DevelopSettings::user_defaults()
 }
 
@@ -843,10 +843,6 @@ pub struct EditPhotoMetadata {
     /// resolved. Display only: the correction lives in the session.
     pub lens_profile_name: Option<String>,
     pub lens_profile_source: Option<LensProfileSource>,
-    /// What the ISO-aware NR auto-seed applies for this shot's ISO and body, so
-    /// the Detail panel can show it when the slider reads 0 with `auto_iso` on.
-    /// `None` without an EXIF ISO. Display copy: the render resolves its own.
-    pub nr_auto_seed: Option<NrAutoSeed>,
     /// The film simulation the RAF was shot in, read from the file. Not written
     /// into `adjustments`: it only tells the Calibration dropdown which
     /// camera-matched profile to offer. `None` for non-Fuji containers and RAFs
@@ -860,16 +856,6 @@ pub struct EditPhotoMetadata {
     pub render_version: u32,
     /// [`EditSession::denoise_held`] is set: the frontend asks before it runs.
     pub denoise_held: bool,
-}
-
-/// The two NR amounts the ISO seed resolves to (0-100), for display only. A
-/// non-zero user slider overrides its seed, so these are what the render uses
-/// only where the corresponding slider sits at 0.
-#[derive(Debug, Clone, Copy, Serialize)]
-pub struct NrAutoSeed {
-    pub iso: u32,
-    pub luminance: i32,
-    pub color: i32,
 }
 
 /// One row of the Calibration panel's CameraProfile dropdown.
@@ -1030,19 +1016,6 @@ pub(crate) fn build_edit_session(
     let camera_model = exif.model.clone();
     let exif_orientation = exif.orientation;
     let capture_metadata = edit_capture_metadata(&exif, width, height);
-    let nr_auto_seed = exif.iso.filter(|_| !rendered_source).map(|iso| {
-        let (luminance, color) = redlnx_render::noise_model::iso_seed(
-            Some(redlnx_render::noise_profiles_db::bundled_profiles()),
-            camera_make.as_deref(),
-            camera_model.as_deref(),
-            iso,
-        );
-        NrAutoSeed {
-            iso,
-            luminance,
-            color,
-        }
-    });
 
     let image_aspect = if height > 0 {
         width as f64 / height as f64
@@ -1295,7 +1268,6 @@ pub(crate) fn build_edit_session(
             base_adjustments,
             lens_profile_name,
             lens_profile_source,
-            nr_auto_seed,
             shot_film_simulation,
             capture_metadata,
             saved_render_version,

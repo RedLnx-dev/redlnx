@@ -294,7 +294,6 @@ fn hold_detail_look(
     weight: f32,
     keep: f32,
 ) {
-    let mut held = false;
     for spec in &DETAIL_SPECS {
         if let Some(look) = model.global_look.get(spec.key) {
             let current = (spec.getter)(adjustments);
@@ -302,11 +301,7 @@ fn hold_detail_look(
                 adjustments,
                 current * keep + look.clamp(spec.min, spec.max) * weight,
             );
-            held = true;
         }
-    }
-    if held {
-        adjustments.noise_reduction.auto_iso = false;
     }
 }
 

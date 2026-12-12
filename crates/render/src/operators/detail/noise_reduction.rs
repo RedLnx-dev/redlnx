@@ -373,8 +373,9 @@ impl SensorNoise {
     }
 }
 
-/// ISO-aware variant: amounts seeded as in `seed_from_iso`, shrinkage read
-/// against the frame's noise (camera, ISO, camera matrix and scene gain).
+/// ISO-aware variant: explicit slider amounts, with shrinkage read against the
+/// frame's measured or analytic sensor noise (camera, ISO, camera matrix and
+/// scene gain).
 #[allow(clippy::too_many_arguments)] // the image, the NR sliders and the frame's camera, ISO and matrix
 pub fn apply_scaled_iso(
     image: &mut LinearImage,
@@ -386,48 +387,8 @@ pub fn apply_scaled_iso(
     iso: Option<u32>,
     sensor_to_buffer: Option<SensorToBuffer>,
 ) {
-    let (luma, chroma) = seed_from_iso(luma, chroma, make, model, iso);
     let noise = SensorNoise::for_frame(make, model, iso, sensor_to_buffer);
-    apply_scaled_with_noise(image, &luma, &chroma, scale, noise);
-}
-
-/// Effective NR amounts for a frame: with `luma.auto_iso` and an `iso`, the
-/// zero sliders are seeded from the Poisson-Gauss model
-/// (`crate::noise_model::iso_seed`; the chroma seed spans 25..40), a non-zero
-/// slider wins over its seed. The seed reads the EXIF ISO, not the sensor's
-/// (`SensorToBuffer::headroom_ev`): a DR or HTP frame's noise at its lower
-/// gain, lifted back by the same stops, is the EXIF ISO's at mid-grey (X-H2
-/// and X-S10 at DR400: within 1%). The bundled darktable noiseprofiles
-/// (`crate::noise_profiles_db::bundled_profiles`) are used for the frame's
-/// `make`/`model`; the analytic model covers unmeasured bodies
-/// (`resolve_coeffs`). The darktable data is GPL-3.0, compatible with
-/// AGPL-3.0 (GPLv3/AGPLv3 §13), so the pack ships with attribution.
-pub(crate) fn seed_from_iso(
-    luma: &NoiseReduction,
-    chroma: &ColorNoiseReduction,
-    make: Option<&str>,
-    model: Option<&str>,
-    iso: Option<u32>,
-) -> (NoiseReduction, ColorNoiseReduction) {
-    // Auto off (per-edit flag) or no ISO: sliders pass through unchanged.
-    let Some(iso) = iso.filter(|_| luma.auto_iso) else {
-        return (luma.clone(), chroma.clone());
-    };
-    let (luma_seed, chroma_seed) = crate::noise_model::iso_seed(
-        Some(crate::noise_profiles_db::bundled_profiles()),
-        make,
-        model,
-        iso,
-    );
-    let mut l = luma.clone();
-    if l.luminance == 0 {
-        l.luminance = luma_seed; // 0 = untouched ⇒ take the ISO seed
-    }
-    let mut c = chroma.clone();
-    if c.amount == 0 {
-        c.amount = chroma_seed;
-    }
-    (l, c)
+    apply_scaled_with_noise(image, luma, chroma, scale, noise);
 }
 
 /// Share of its own colour a light of its own keeps: all of it up to Color

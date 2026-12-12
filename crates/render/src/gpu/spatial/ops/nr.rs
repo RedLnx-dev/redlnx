@@ -42,7 +42,7 @@ use redlnx_common::{ColorNoiseReduction, NoiseReduction};
 use crate::frame_context::FrameRegion;
 use crate::operators::detail::DetailScale;
 use crate::operators::detail::noise_reduction::{
-    self, Level, Plan, QUARTER, SensorNoise, SensorToBuffer, quarter_dims, seed_from_iso,
+    self, Level, Plan, QUARTER, SensorNoise, SensorToBuffer, quarter_dims,
 };
 use crate::pipeline::LinearImage;
 
@@ -162,8 +162,8 @@ impl std::fmt::Debug for CanvasSource {
     }
 }
 
-/// Preview economic-cut entry: mirrors `nr_ported` (same ISO auto-seed, then
-/// the GPU passes). `true` only when the GPU produced the result and the
+/// Preview economic-cut entry: mirrors `nr_ported` (same sensor noise model,
+/// then the GPU passes). `true` only when the GPU produced the result and the
 /// caller skips the CPU row; on failure it logs and returns `false` with the
 /// input untouched.
 #[allow(clippy::too_many_arguments)] // the image, the NR sliders and the frame's camera, ISO and matrix
@@ -177,9 +177,8 @@ pub fn try_apply_preview_stage2(
     iso: Option<u32>,
     sensor_to_buffer: Option<SensorToBuffer>,
 ) -> bool {
-    let (luma, chroma) = seed_from_iso(luma, chroma, make, model, iso);
     let noise = SensorNoise::for_frame(make, model, iso, sensor_to_buffer);
-    if noise_reduction::plan(&luma, &chroma, scale).is_none() {
+    if noise_reduction::plan(luma, chroma, scale).is_none() {
         return false; // identity — the CPU operator no-ops just as fast
     }
     if image.width == 0 || image.height == 0 || image.pixels.is_empty() {
@@ -194,7 +193,7 @@ pub fn try_apply_preview_stage2(
         });
         return false;
     };
-    match apply_linear(&ctx, image, &luma, &chroma, scale, noise) {
+    match apply_linear(&ctx, image, luma, chroma, scale, noise) {
         Ok(_) => {
             GPU_PATH_LOGGED.get_or_init(|| {
                 redlnx_common::trace_event!(

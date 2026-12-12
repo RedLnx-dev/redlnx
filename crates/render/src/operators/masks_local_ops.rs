@@ -263,9 +263,6 @@ pub(crate) fn resolve(adj: &MaskAdjustments) -> Vec<LocalOp> {
             luminance_detail: 50,
             luminance_contrast: 0,
             smoothness: 50,
-            // Local mask NR is an explicit per-mask slider amount; never
-            // ISO-auto-seeded (the mask drives the strength directly).
-            auto_iso: false,
         };
         let chroma = ColorNoiseReduction::default();
         ops.push(LocalOp::Nr(luma, chroma));

@@ -22,7 +22,7 @@
 //
 
 use super::*;
-use operators::detail::noise_reduction::seed_from_iso;
+use operators::detail::noise_reduction::SensorNoise;
 use redlnx_common::ExifMetadata;
 
 fn shot_at(iso: u32) -> ExifMetadata {
@@ -35,33 +35,24 @@ fn shot_at(iso: u32) -> ExifMetadata {
     }
 }
 
-/// The amounts the NR operator receives for a frame, resolved exactly as
-/// `op_table::nr_ported` resolves them from a context.
-fn seeded(
-    ctx: &RenderContext,
-    adj: &DevelopSettings,
-) -> (
-    redlnx_common::NoiseReduction,
-    redlnx_common::ColorNoiseReduction,
-) {
-    seed_from_iso(
-        &adj.noise_reduction,
-        &adj.color_noise_reduction,
+/// The sensor noise the NR operator resolves for a frame, matching
+/// `op_table::nr_ported` from a context.
+fn resolved_noise(ctx: &RenderContext) -> SensorNoise {
+    SensorNoise::for_frame(
         ctx.camera_make.as_deref(),
         ctx.camera_model.as_deref(),
         ctx.iso,
+        None,
     )
 }
 
-/// The same file seeds the same noise reduction on both sides: the develop
-/// context is `render_session`'s (session EXIF), the export's comes from
-/// [`export_context`]. An export dropping the capture identity would lose the
-/// chroma NR the preview shows, and no other test would fail.
+/// The same file resolves the same sensor noise model on both sides: the
+/// develop context is `render_session`'s (session EXIF), the export's comes
+/// from [`export_context`]. An export dropping the capture identity would use
+/// the fallback noise model instead of the camera/ISO profile the preview uses.
 #[test]
 fn export_seeds_the_same_noise_reduction_as_the_develop_session() {
     let exif = shot_at(3200);
-    let mut adj = neutral_baseline_adjustments();
-    adj.color_noise_reduction.amount = 0;
     let export = export_context(&exif, &RenderOptions::default());
     let develop = RenderContext {
         max_dimension: Some(1440),
@@ -73,16 +64,16 @@ fn export_seeds_the_same_noise_reduction_as_the_develop_session() {
     assert_eq!(export.camera_model, exif.model);
     assert_eq!(export.exif_orientation, exif.orientation);
     assert_eq!(
-        seeded(&export, &adj),
-        seeded(&develop, &adj),
-        "export and develop resolved different NR for one file"
+        resolved_noise(&export),
+        resolved_noise(&develop),
+        "export and develop resolved different sensor noise for one file"
     );
 
-    // The seed must actually fire, or the equality above is two passthroughs
-    // agreeing on nothing.
+    // The capture identity must actually move the sensor noise model, or the
+    // equality above is two fallbacks agreeing on nothing.
     let starved = RenderContext::default();
     assert!(
-        seeded(&export, &adj).1.amount > seeded(&starved, &adj).1.amount,
-        "a known ISO must seed chroma NR above the unseeded amount"
+        resolved_noise(&export).b > resolved_noise(&starved).b,
+        "a known high ISO must resolve higher sensor noise than the fallback"
     );
 }
