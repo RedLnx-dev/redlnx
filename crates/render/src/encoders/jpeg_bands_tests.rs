@@ -43,6 +43,8 @@ fn bands_decode_to_the_same_pixels_as_one_shot() {
     let rgb = gradient(w, h);
     let options = JpegOptions {
         quality: 92,
+        subsamp: turbojpeg::Subsamp::None,
+        optimize: false,
         icc: &[],
         exif: None,
         resolution_dpi: PhysicalResolutionDpi::new(300).unwrap(),
@@ -77,7 +79,23 @@ fn a_table_mismatch_between_bands_is_refused() {
     let (w, h) = (64_u32, 64_u32);
     let rgb = gradient(w, h);
     let stride = w as usize * 3;
-    let first = encode_plain(&rgb[..stride * 32], w, 32, 92).unwrap();
-    let second = encode_plain(&rgb[stride * 32..], w, 32, 60).unwrap();
+    let first = encode_raw(
+        &rgb[..stride * 32],
+        w,
+        32,
+        92,
+        turbojpeg::Subsamp::None,
+        false,
+    )
+    .unwrap();
+    let second = encode_raw(
+        &rgb[stride * 32..],
+        w,
+        32,
+        60,
+        turbojpeg::Subsamp::None,
+        false,
+    )
+    .unwrap();
     assert!(!tables_agree(&[first, second]));
 }

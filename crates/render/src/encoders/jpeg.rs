@@ -23,9 +23,12 @@
 
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// JPEG encoder. Quality 1..=100 is the `image` crate's libjpeg-style scale. The
-// output profile's ICC is embedded (sRGB: the bundled static asset; wider
-// profiles: the generated matrix profile from `crate::icc`).
+// JPEG encoder on libjpeg-turbo (`turbojpeg`). High-quality uncapped exports
+// (quality >= 80) preserve 4:4:4 chroma and encode in parallel bands; low
+// quality (< 80) and size-capped exports (`max_file_size_bytes`) use 4:2:0
+// with optimal Huffman tables for higher visual quality per byte. The output
+// profile's ICC is embedded (compact ~1 KB v2 matrix profile for sRGB;
+// generated matrix profile for wider profiles).
 
 use std::path::Path;
 
@@ -54,6 +57,10 @@ pub fn encode(
     Ok(timings)
 }
 
+/// Below this uncapped quality, switch from 4:4:4 to 4:2:0 + optimal Huffman so
+/// low-bitrate web exports keep luma detail instead of starving it for chroma.
+const FULL_CHROMA_MIN_QUALITY: u8 = 80;
+
 /// Audit-only RAM sink: the encoded bytes are returned instead of written, so
 /// a benchmark runner can time codec and physical I/O separately.
 pub fn encode_to_vec(
@@ -67,14 +74,26 @@ pub fn encode_to_vec(
     let buffer = to_output_u8_dithered(image, profile);
     let convert_quantize_us = started.elapsed().as_micros() as u64;
     let started = std::time::Instant::now();
+    let quality = quality.clamp(1, 100);
+    let (subsamp, optimize) = if quality >= FULL_CHROMA_MIN_QUALITY {
+        (turbojpeg::Subsamp::None, false)
+    } else {
+        (turbojpeg::Subsamp::Sub2x2, true)
+    };
+    let icc = crate::icc::icc_bytes(profile);
+    let exif = metadata::exif_payload(export_metadata);
     let encoded = super::jpeg_bands::encode(
         buffer.as_raw(),
         buffer.width(),
         buffer.height(),
-        quality.clamp(1, 100),
-        &crate::icc::icc_bytes(profile),
-        metadata::exif_payload(export_metadata),
-        resolution_dpi,
+        &super::jpeg_bands::JpegOptions {
+            quality,
+            subsamp,
+            optimize,
+            icc: &icc,
+            exif: exif.as_deref(),
+            resolution_dpi,
+        },
     )?;
     let encoded =
         metadata::inject_jpeg_xmp(encoded, metadata::xmp_packet(export_metadata).as_deref());
@@ -89,7 +108,8 @@ pub fn encode_to_vec(
 }
 
 /// Highest-quality JPEG fitting within `max_bytes`, dithering and building
-/// metadata once across the binary search.
+/// metadata once across the binary search. Uses 4:2:0 + optimal Huffman tables
+/// across the search for smooth monotonicity and minimal blocking at web caps.
 pub fn encode_to_vec_fitting(
     image: &LinearImage,
     max_bytes: u64,
@@ -109,10 +129,14 @@ pub fn encode_to_vec_fitting(
             buffer.as_raw(),
             buffer.width(),
             buffer.height(),
-            quality,
-            &icc,
-            exif.clone(),
-            resolution_dpi,
+            &super::jpeg_bands::JpegOptions {
+                quality,
+                subsamp: turbojpeg::Subsamp::Sub2x2,
+                optimize: true,
+                icc: &icc,
+                exif: exif.as_deref(),
+                resolution_dpi,
+            },
         )?;
         Ok(metadata::inject_jpeg_xmp(jpeg, xmp.as_deref()))
     })?;

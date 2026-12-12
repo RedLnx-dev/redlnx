@@ -23,14 +23,15 @@
 
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Parallel JPEG entropy coding: horizontal bands encoded by the same `image`
-// encoder on separate threads, stitched into one baseline JPEG with restart
-// markers (DRI + RSTn, ITU-T T.81 §B.2.4.4), which reset the DC predictor and
-// byte-align the stream so each band decodes on its own.
+// Parallel JPEG encoding on top of libjpeg-turbo (`turbojpeg`): when optimal
+// Huffman tables are off, horizontal bands encode on separate threads and
+// stitch into one baseline JPEG with restart markers (DRI + RSTn, ITU-T T.81
+// §B.2.4.4), resetting the DC predictor and byte-aligning each band.
 //
 // Pixels are unchanged: the quantised coefficients are the single-shot ones,
-// only entropy coding is split. Colour, ICC, EXIF and XMP are untouched; band
-// 0's header is the file's.
+// only entropy coding is split. Colour, JFIF DPI, ICC, EXIF and XMP stay
+// intact. Optimal Huffman (`optimize = true`) encodes in one shot so the
+// image-wide frequency tables are computed once over the whole frame.
 //
 // Bands cut on 16-row boundaries (the tallest MCU, 4:2:0); a cut inside an MCU
 // would encode edge-extended pixels. All bands but the last have the same MCU
@@ -41,9 +42,6 @@
 
 use rayon::prelude::*;
 
-use image::ImageEncoder;
-use image::codecs::jpeg::{JpegEncoder, PixelDensity};
-
 use crate::{PhysicalResolutionDpi, RenderError, Result};
 
 /// Cut lines land on a multiple of this: the tallest MCU (4:2:0) is 16 rows.
@@ -52,29 +50,30 @@ const BAND_ROW_ALIGN: u32 = 16;
 /// Under this many rows per band the split is not worth its own stream.
 const MIN_BAND_ROWS: u32 = 128;
 
-struct JpegOptions<'a> {
-    quality: u8,
-    icc: &'a [u8],
-    exif: Option<Vec<u8>>,
-    resolution_dpi: PhysicalResolutionDpi,
+/// Maximum bytes of ICC data carried in one APP2 segment (`65535 - 2 - 14`).
+const ICC_MAX_CHUNK: usize = 65_519;
+
+pub(super) struct JpegOptions<'a> {
+    pub(super) quality: u8,
+    pub(super) subsamp: turbojpeg::Subsamp,
+    pub(super) optimize: bool,
+    pub(super) icc: &'a [u8],
+    pub(super) exif: Option<&'a [u8]>,
+    pub(super) resolution_dpi: PhysicalResolutionDpi,
 }
 
 pub(super) fn encode(
     rgb: &[u8],
     width: u32,
     height: u32,
-    quality: u8,
-    icc: &[u8],
-    exif: Option<Vec<u8>>,
-    resolution_dpi: PhysicalResolutionDpi,
+    options: &JpegOptions<'_>,
 ) -> Result<Vec<u8>> {
-    let options = JpegOptions {
-        quality,
-        icc,
-        exif,
-        resolution_dpi,
+    let cuts = if options.optimize {
+        vec![(0, height)]
+    } else {
+        plan(width, height)
     };
-    encode_cuts(rgb, width, height, &options, &plan(width, height))
+    encode_cuts(rgb, width, height, options, &cuts)
 }
 
 fn encode_cuts(
@@ -84,36 +83,73 @@ fn encode_cuts(
     options: &JpegOptions<'_>,
     cuts: &[(u32, u32)],
 ) -> Result<Vec<u8>> {
-    if cuts.len() < 2 {
-        return encode_single(rgb, width, height, options);
-    }
-    let stride = width as usize * 3;
-    let parts = cuts
-        .par_iter()
-        .enumerate()
-        .map(|(index, &(y0, y1))| {
-            let rows = &rgb[y0 as usize * stride..y1 as usize * stride];
-            if index == 0 {
-                encode_single(rows, width, y1 - y0, options)
-            } else {
-                encode_plain(rows, width, y1 - y0, options.quality)
-            }
-        })
-        .collect::<Result<Vec<Vec<u8>>>>()?;
+    let raw = if cuts.len() < 2 {
+        encode_raw(
+            rgb,
+            width,
+            height,
+            options.quality,
+            options.subsamp,
+            options.optimize,
+        )?
+    } else {
+        let stride = width as usize * 3;
+        let parts = cuts
+            .par_iter()
+            .map(|&(y0, y1)| {
+                let rows = &rgb[y0 as usize * stride..y1 as usize * stride];
+                encode_raw(
+                    rows,
+                    width,
+                    y1 - y0,
+                    options.quality,
+                    options.subsamp,
+                    false,
+                )
+            })
+            .collect::<Result<Vec<Vec<u8>>>>()?;
 
-    if !tables_agree(&parts) {
-        return encode_single(rgb, width, height, options);
-    }
-    let band_rows = cuts[0].1 - cuts[0].0;
-    stitch(&parts, width, height, band_rows)
-        .map_or_else(|| encode_single(rgb, width, height, options), Ok)
+        if !tables_agree(&parts) {
+            encode_raw(
+                rgb,
+                width,
+                height,
+                options.quality,
+                options.subsamp,
+                options.optimize,
+            )?
+        } else {
+            let band_rows = cuts[0].1 - cuts[0].0;
+            match stitch(&parts, width, height, band_rows) {
+                Some(stitched) => stitched,
+                None => encode_raw(
+                    rgb,
+                    width,
+                    height,
+                    options.quality,
+                    options.subsamp,
+                    options.optimize,
+                )?,
+            }
+        }
+    };
+    wrap_headers(&raw, options)
 }
 
 /// `(y0, y1)` of every band. One band means "encode it in one shot".
 fn plan(width: u32, height: u32) -> Vec<(u32, u32)> {
     let threads = rayon::current_num_threads().max(1) as u32;
-    let rows = (height / threads).next_multiple_of(BAND_ROW_ALIGN);
-    if width == 0 || height == 0 || threads < 2 || rows < MIN_BAND_ROWS || rows >= height {
+    if width == 0 || height == 0 || threads < 2 {
+        return vec![(0, height)];
+    }
+    // Keep the worst-case 4:4:4 restart interval inside DRI's 16-bit counter
+    // so high-MP frames on fewer cores never overflow `stitch` and re-encode.
+    let mcu_cols_444 = width.div_ceil(8);
+    let max_rows = ((u16::MAX as u32 / mcu_cols_444) * 8) & !(BAND_ROW_ALIGN - 1);
+    let rows = (height / threads)
+        .next_multiple_of(BAND_ROW_ALIGN)
+        .min(max_rows);
+    if rows < MIN_BAND_ROWS || rows >= height {
         return vec![(0, height)];
     }
     (0..height)
@@ -122,34 +158,109 @@ fn plan(width: u32, height: u32) -> Vec<(u32, u32)> {
         .collect()
 }
 
-fn encode_single(
+fn encode_raw(
     rgb: &[u8],
     width: u32,
     height: u32,
-    options: &JpegOptions<'_>,
+    quality: u8,
+    subsamp: turbojpeg::Subsamp,
+    optimize: bool,
 ) -> Result<Vec<u8>> {
-    let mut out = Vec::new();
-    let mut encoder = JpegEncoder::new_with_quality(&mut out, options.quality);
-    encoder.set_pixel_density(PixelDensity::dpi(options.resolution_dpi.get()));
-    encoder
-        .set_icc_profile(options.icc.to_vec())
-        .map_err(|e| RenderError::Encode(format!("jpeg icc: {e}")))?;
-    if let Some(exif) = options.exif.clone() {
-        encoder
-            .set_exif_metadata(exif)
-            .map_err(|e| RenderError::Encode(format!("jpeg exif: {e}")))?;
-    }
-    encoder
-        .write_image(rgb, width, height, image::ExtendedColorType::Rgb8)
-        .map_err(|e| RenderError::Encode(format!("jpeg: {e}")))?;
-    Ok(out)
+    let width = usize::try_from(width)
+        .map_err(|_| RenderError::Encode("jpeg width overflow".to_string()))?;
+    let height = usize::try_from(height)
+        .map_err(|_| RenderError::Encode("jpeg height overflow".to_string()))?;
+    let pitch = width
+        .checked_mul(3)
+        .ok_or_else(|| RenderError::Encode("jpeg row overflow".to_string()))?;
+    let mut compressor =
+        turbojpeg::Compressor::new().map_err(|e| RenderError::Encode(format!("jpeg init: {e}")))?;
+    compressor
+        .set_quality(i32::from(quality.clamp(1, 100)))
+        .map_err(|e| RenderError::Encode(format!("jpeg quality: {e}")))?;
+    compressor
+        .set_subsamp(subsamp)
+        .map_err(|e| RenderError::Encode(format!("jpeg subsamp: {e}")))?;
+    compressor
+        .set_optimize(optimize)
+        .map_err(|e| RenderError::Encode(format!("jpeg optimize: {e}")))?;
+    compressor
+        .compress_to_vec(turbojpeg::Image {
+            pixels: rgb,
+            width,
+            pitch,
+            height,
+            format: turbojpeg::PixelFormat::RGB,
+        })
+        .map_err(|e| RenderError::Encode(format!("jpeg: {e}")))
 }
 
-fn encode_plain(rgb: &[u8], width: u32, height: u32, quality: u8) -> Result<Vec<u8>> {
-    let mut out = Vec::new();
-    JpegEncoder::new_with_quality(&mut out, quality)
-        .write_image(rgb, width, height, image::ExtendedColorType::Rgb8)
-        .map_err(|e| RenderError::Encode(format!("jpeg band: {e}")))?;
+/// Patch the JFIF APP0 pixel density and insert EXIF APP1 and ICC APP2
+/// segments right after APP0 (per JFIF 1.02).
+fn wrap_headers(jpeg: &[u8], options: &JpegOptions<'_>) -> Result<Vec<u8>> {
+    if !jpeg.starts_with(&[0xFF, 0xD8]) {
+        return Err(RenderError::Encode("jpeg stream missing SOI".to_string()));
+    }
+    let dpi = options.resolution_dpi.get().to_be_bytes();
+    let has_jfif = jpeg.len() >= 20
+        && jpeg[2] == 0xFF
+        && jpeg[3] == 0xE0
+        && jpeg[4] == 0x00
+        && jpeg[5] == 0x10
+        && &jpeg[6..11] == b"JFIF\0";
+    let body_start = if has_jfif { 20 } else { 2 };
+
+    let exif_extra = options
+        .exif
+        .map_or(0, |e| if e.is_empty() { 0 } else { 10 + e.len() });
+    let icc_chunks = if options.icc.is_empty() {
+        0
+    } else {
+        options.icc.len().div_ceil(ICC_MAX_CHUNK)
+    };
+    if icc_chunks > usize::from(u8::MAX) {
+        return Err(RenderError::Encode(
+            "jpeg icc: profile too large".to_string(),
+        ));
+    }
+    let icc_extra = options.icc.len() + icc_chunks * 18;
+    let mut out = Vec::with_capacity(jpeg.len() + 18 + exif_extra + icc_extra);
+
+    if has_jfif {
+        out.extend_from_slice(&jpeg[..20]);
+        out[13] = 1; // dots per inch
+        out[14..16].copy_from_slice(&dpi);
+        out[16..18].copy_from_slice(&dpi);
+    } else {
+        out.extend_from_slice(&[
+            0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, b'J', b'F', b'I', b'F', 0x00, 0x01, 0x01, 0x01,
+            dpi[0], dpi[1], dpi[0], dpi[1], 0x00, 0x00,
+        ]);
+    }
+
+    if let Some(exif) = options.exif.filter(|e| !e.is_empty()) {
+        let len = u16::try_from(2 + 6 + exif.len())
+            .map_err(|_| RenderError::Encode("jpeg exif: payload exceeds 64 KB".to_string()))?;
+        out.extend_from_slice(&[0xFF, 0xE1]);
+        out.extend_from_slice(&len.to_be_bytes());
+        out.extend_from_slice(b"Exif\0\0");
+        out.extend_from_slice(exif);
+    }
+
+    if icc_chunks > 0 {
+        let total = icc_chunks as u8;
+        for (idx, chunk) in options.icc.chunks(ICC_MAX_CHUNK).enumerate() {
+            let len = (2 + 14 + chunk.len()) as u16;
+            out.extend_from_slice(&[0xFF, 0xE2]);
+            out.extend_from_slice(&len.to_be_bytes());
+            out.extend_from_slice(b"ICC_PROFILE\0");
+            out.push((idx + 1) as u8);
+            out.push(total);
+            out.extend_from_slice(chunk);
+        }
+    }
+
+    out.extend_from_slice(&jpeg[body_start..]);
     Ok(out)
 }
 

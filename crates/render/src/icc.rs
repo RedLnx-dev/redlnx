@@ -28,29 +28,38 @@
 // The output profiles (`color::OutputProfile`) are matrix-shaper: a 3x3
 // RGB->XYZ colorant matrix plus a per-channel TRC (encoded -> linear PCS),
 // synthesized as a `mntr`/`RGB `/`XYZ ` v2 profile from the published primaries
-// and the profile's EOTF. sRGB ships as a static asset so the default export
-// stays byte-identical. The reader parses the colorants of any matrix profile
+// and the profile's EOTF. The reader parses the colorants of any matrix profile
 // (display CM reads the monitor profile with it).
 //
 // References: ICC.1:2001-04 (v2), Bruce Lindbloom (chromatic adaptation).
 
 use std::borrow::Cow;
+use std::sync::OnceLock;
 
 use crate::color::{
     BRADFORD_D50_TO_D65, OutputProfile, XYZ_D65_TO_SRGB, inv3, mat3_mul_mat3, mat3_mul_vec3,
 };
 
-/// The shipped sRGB profile (IEC 61966-2.1), used verbatim for sRGB output.
+/// The shipped sRGB profile asset (IEC 61966-2.1). Exports use [`icc_bytes`],
+/// which synthesizes a compact ~1 KB v2 matrix/TRC profile for sRGB.
 pub const SRGB_ICC: &[u8] = include_bytes!("../assets/srgb-v2.icc");
 
 /// ICC PCS white (D50), per spec: X=0.9642, Y=1.0, Z=0.8249.
 const D50_XYZ: [f32; 3] = [0.9642, 1.0, 0.8249];
 
-/// ICC bytes for a given output profile. sRGB returns the shipped static asset;
-/// the others are generated matrix/TRC profiles derived from their primaries.
+/// ICC bytes for a given output profile. sRGB returns a compact ~1 KB ICC v2
+/// matrix/TRC profile (256-entry exact 8-bit EOTF table) cached once; wider
+/// profiles return their generated 1024-entry matrix/TRC profiles.
 pub fn icc_bytes(profile: OutputProfile) -> Cow<'static, [u8]> {
     if profile.is_srgb() {
-        Cow::Borrowed(SRGB_ICC)
+        static COMPACT_SRGB: OnceLock<Vec<u8>> = OnceLock::new();
+        Cow::Borrowed(COMPACT_SRGB.get_or_init(|| {
+            build_matrix_profile_from(
+                OutputProfile::Srgb.rgb_to_xyz(),
+                curve_type(OutputProfile::Srgb, 256),
+                OutputProfile::Srgb.description(),
+            )
+        }))
     } else {
         Cow::Owned(build_matrix_profile(profile))
     }

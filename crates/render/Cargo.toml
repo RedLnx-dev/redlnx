@@ -53,6 +53,7 @@ redlnx-core = { path = "../core" }
 redlnx-xmp = { path = "../xmp" }
 
 image = "0.25"
+turbojpeg = "1.5.1"
 # The denoise-plane collateral: half-float samples, zstd payload, blake3
 # identity, and the zero-copy byte view the identity hashes. All four already
 # ship in the workspace; see src/denoise_plane.rs for what each one buys.

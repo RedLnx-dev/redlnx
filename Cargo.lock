@@ -5833,6 +5833,7 @@ dependencies = [
  "tiff",
  "tracing",
  "tracing-subscriber",
+ "turbojpeg",
  "webp",
  "wgpu",
  "wide 1.7.1",
