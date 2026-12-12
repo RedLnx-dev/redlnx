@@ -42,6 +42,8 @@ export function buildBatchExportPayload({
   outputNames,
   watermarkName,
   plugins,
+  existingFiles,
+  collisionSuffix,
 }) {
   return {
     photos,
@@ -62,5 +64,7 @@ export function buildBatchExportPayload({
     // Empty selection = no mark; the backend refuses a name it cannot find.
     watermarkName: watermarkName || null,
     plugins: plugins || [],
+    existingFiles: existingFiles || 'unique',
+    collisionSuffix: existingFiles === 'suffix' && collisionSuffix ? collisionSuffix : null,
   };
 }

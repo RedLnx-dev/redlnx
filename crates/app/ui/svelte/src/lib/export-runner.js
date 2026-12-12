@@ -80,6 +80,8 @@ export async function executeExport({
   nameTemplate,
   presetName,
   watermarkName = '',
+  existingFiles = 'unique',
+  collisionSuffix = null,
   destination: selectedDestination = null,
   onprogress,
 }) {
@@ -136,6 +138,8 @@ export async function executeExport({
       lrSeamV1: false,
       outputNames: names,
       watermarkName,
+      existingFiles,
+      collisionSuffix,
       onprogress,
     });
     const result = {

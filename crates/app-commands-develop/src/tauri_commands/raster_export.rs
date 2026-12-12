@@ -29,11 +29,13 @@
 // Progress goes out as the `processing-progress` event (`ProgressUpdate`):
 // once at 0/total, then after each photo.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
+use redlnx_app::export_run::write_atomic;
 use redlnx_app::governor::{JobKind, governor};
 use redlnx_core::{RawProcessor, files::get_xmp_path};
 use redlnx_render::color::OutputProfile;
@@ -43,6 +45,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::tauri_commands::export_perf;
+use crate::tauri_commands::raster_export_multi::{ExistingFilesPolicy, resolve_output_with_policy};
 use crate::tauri_commands::recipe_master::{
     ResolvedPhotoRender, SeamVersion, catalog_develops_for_paths, resolve_photo_render,
 };
@@ -79,6 +82,8 @@ pub async fn export_processed_photos(
     output_names: Option<Vec<String>>,
     watermark_name: Option<String>,
     plugins: Option<Vec<redlnx_common::plugins::PluginSelection>>,
+    existing_files: Option<ExistingFilesPolicy>,
+    collision_suffix: Option<String>,
 ) -> Result<ExportResult, String> {
     let plugins = plugins.unwrap_or_default();
     SINGLE_EXPORT_CANCEL.store(false, Ordering::SeqCst);
@@ -123,6 +128,8 @@ pub async fn export_processed_photos(
                 output_names,
                 watermark_name,
                 plugins,
+                existing_files.unwrap_or_default(),
+                collision_suffix,
                 catalog_develops,
             )
         },
@@ -163,6 +170,8 @@ fn run_export(
     output_names: Option<Vec<String>>,
     watermark_name: Option<String>,
     plugins: Vec<redlnx_common::plugins::PluginSelection>,
+    existing_files: ExistingFilesPolicy,
+    collision_suffix: Option<String>,
     catalog_develops: std::collections::HashMap<String, redlnx_catalog::ImportedDevelop>,
 ) -> Result<(ExportResult, Vec<(String, DenoisePlaneOutcome)>), String> {
     if let Some(missing) = photos.iter().map(Path::new).find(|path| !path.is_file()) {
@@ -294,6 +303,7 @@ fn run_export(
         .ai_denoise_model;
 
     let names = output_names.as_deref();
+    let taken: Mutex<HashSet<PathBuf>> = Mutex::new(HashSet::new());
     let process_one = |index: usize, raw_str: &String, mut photo: ResolvedPhotoRender| {
         if redlnx_app::plugins::cancelled() {
             return;
@@ -305,7 +315,16 @@ fn run_export(
         let mask_fingerprint = super::recipe_master::uses_raster_masks(&photo.adjustments)
             .then(|| super::mask_producer::MaskSourceIdentity::for_decoded(raw))
             .transpose();
-        let out = resolve_output_path(&dir, names, index, raw, fmt.extension());
+        let out = resolve_output_path(
+            &dir,
+            names,
+            index,
+            raw,
+            fmt.extension(),
+            existing_files,
+            collision_suffix.as_deref(),
+            &taken,
+        );
         let mut photo_options = photo.options;
         if options.denoise || photo.adjustments.ai_denoise.enabled {
             photo_options.denoise_plane = placement
@@ -345,101 +364,115 @@ fn run_export(
                     .map(|(_, correction)| correction);
                 }
                 photo_options.watermark = spec;
-                if !super::recipe_master::uses_raster_masks(&photo.adjustments) {
-                    if plugins.is_empty() {
-                        redlnx_render::render_adjustments_to_file(
-                            raw,
-                            &photo.adjustments,
-                            &out,
-                            &photo_options,
-                        )
-                    } else {
-                        redlnx_app::plugins::export::render(
-                            raw,
-                            &photo.adjustments,
-                            &out,
-                            &photo_options,
-                            None,
-                            &plugins,
-                            &|progress| {
-                                let _ = app.emit("plugin-job-progress", progress);
-                            },
-                        )
-                        .map_err(redlnx_render::RenderError::Encode)
-                    }
-                } else {
-                    let placement = placement.as_ref().ok_or_else(|| {
-                        redlnx_render::RenderError::Pipeline(
-                            "mask collateral placement unavailable for export".into(),
-                        )
-                    })?;
-                    let mask_store =
-                        std::sync::Arc::new(redlnx_engine::raster_store::RasterStore::new());
-                    let fingerprint = mask_fingerprint
-                        .as_ref()
-                        .map_err(|error| redlnx_render::RenderError::Pipeline(error.clone()))?;
-                    let mut mask_quota = None;
-                    let mut resolve_masks =
-                        |frame: &redlnx_core::RawLinearFrame,
-                         ctx: &redlnx_render::RenderContext,
-                         adjustments: &mut redlnx_common::DevelopSettings,
-                         strength: f32| {
-                            super::mask_producer::resolve_export_masks(
-                                super::mask_producer::ExportMaskSource {
-                                    photo: raw,
-                                    placement,
-                                    store: &mask_store,
-                                    restore_collateral: true,
-                                    owner: None,
-                                    fingerprint_cache: fingerprint.as_ref(),
-                                },
-                                frame,
-                                ctx,
-                                adjustments,
-                                strength,
-                                &mut mask_quota,
-                                || {
-                                    redlnx_app::plugins::cancelled()
-                                        || (photo_options.denoise
-                                            && redlnx_app::nr_worker_client::active_cancelled())
+                // Write via a partial file so overwrite is atomic across OSes
+                // and a mid-export cancel never deletes a pre-existing file.
+                write_atomic(&out, |partial| {
+                    let result = if !super::recipe_master::uses_raster_masks(&photo.adjustments) {
+                        if plugins.is_empty() {
+                            redlnx_render::render_adjustments_to_file(
+                                raw,
+                                &photo.adjustments,
+                                partial,
+                                &photo_options,
+                            )
+                        } else {
+                            redlnx_app::plugins::export::render(
+                                raw,
+                                &photo.adjustments,
+                                partial,
+                                &photo_options,
+                                None,
+                                &plugins,
+                                &|progress| {
+                                    let _ = app.emit("plugin-job-progress", progress);
                                 },
                             )
-                            .map_err(redlnx_render::RenderError::Pipeline)
-                        };
-                    if plugins.is_empty() {
-                        redlnx_render::render_adjustments_to_file_with_mask_resolver(
-                            raw,
-                            &photo.adjustments,
-                            &out,
-                            &photo_options,
-                            None,
-                            &mut resolve_masks,
-                        )
+                            .map_err(redlnx_render::RenderError::Encode)
+                        }
                     } else {
-                        let prepared = redlnx_render::prepare_render_with_mask_resolver(
-                            raw,
-                            &photo.adjustments,
-                            &photo_options,
-                            None,
-                            &mut resolve_masks,
-                        )?;
-                        redlnx_app::plugins::export::encode(
-                            &prepared.image,
-                            &out,
-                            &prepared.options,
-                            &plugins,
-                            &|progress| {
-                                let _ = app.emit("plugin-job-progress", progress);
-                            },
-                        )
-                        .map_err(redlnx_render::RenderError::Encode)
+                        let placement = placement.as_ref().ok_or_else(|| {
+                            redlnx_render::RenderError::Pipeline(
+                                "mask collateral placement unavailable for export".into(),
+                            )
+                        });
+                        let mask_store =
+                            std::sync::Arc::new(redlnx_engine::raster_store::RasterStore::new());
+                        let mut mask_quota = None;
+                        placement
+                            .and_then(|placement| {
+                                let fingerprint = mask_fingerprint.as_ref().map_err(|error| {
+                                    redlnx_render::RenderError::Pipeline(error.clone())
+                                })?;
+                                let mut resolve_masks =
+                                    |frame: &redlnx_core::RawLinearFrame,
+                                     ctx: &redlnx_render::RenderContext,
+                                     adjustments: &mut redlnx_common::DevelopSettings,
+                                     strength: f32| {
+                                        super::mask_producer::resolve_export_masks(
+                                            super::mask_producer::ExportMaskSource {
+                                                photo: raw,
+                                                placement,
+                                                store: &mask_store,
+                                                restore_collateral: true,
+                                                owner: None,
+                                                fingerprint_cache: fingerprint.as_ref(),
+                                            },
+                                            frame,
+                                            ctx,
+                                            adjustments,
+                                            strength,
+                                            &mut mask_quota,
+                                            || {
+                                                redlnx_app::plugins::cancelled()
+                                                    || (photo_options.denoise
+                                                        && redlnx_app::nr_worker_client::active_cancelled())
+                                            },
+                                        )
+                                        .map_err(redlnx_render::RenderError::Pipeline)
+                                    };
+                                if plugins.is_empty() {
+                                    redlnx_render::render_adjustments_to_file_with_mask_resolver(
+                                        raw,
+                                        &photo.adjustments,
+                                        partial,
+                                        &photo_options,
+                                        None,
+                                        &mut resolve_masks,
+                                    )
+                                } else {
+                                    let prepared = redlnx_render::prepare_render_with_mask_resolver(
+                                        raw,
+                                        &photo.adjustments,
+                                        &photo_options,
+                                        None,
+                                        &mut resolve_masks,
+                                    )?;
+                                    redlnx_app::plugins::export::encode(
+                                        &prepared.image,
+                                        partial,
+                                        &prepared.options,
+                                        &plugins,
+                                        &|progress| {
+                                            let _ = app.emit("plugin-job-progress", progress);
+                                        },
+                                    )
+                                    .map_err(redlnx_render::RenderError::Encode)
+                                }
+                            })
+                    };
+                    if redlnx_app::plugins::cancelled()
+                        || (photo_options.denoise
+                            && redlnx_app::nr_worker_client::active_cancelled())
+                    {
+                        return Err(redlnx_render::export_cancel::CANCELLED.to_string());
                     }
-                }
+                    result.map_err(|error| error.to_string())
+                })
+                .map_err(redlnx_render::RenderError::Encode)
             });
         if redlnx_app::plugins::cancelled()
             || (options.denoise && redlnx_app::nr_worker_client::active_cancelled())
         {
-            let _ = std::fs::remove_file(&out);
             return;
         }
         if let Some(outcome) = photo_options
@@ -645,15 +678,18 @@ fn resolve_export_photo(
 /// Where photo `index` is written: the UI's name template, else the source stem.
 ///
 /// The name is reduced to its file name component, so separators or `..`
-/// cannot leave the chosen folder, and an existing file is never overwritten:
-/// a `-2`, `-3`… suffix is taken instead. Names are already unique within the
-/// batch, so the suffix only avoids files that predate the export.
+/// cannot leave the chosen folder, then resolved against existing files and
+/// sibling claims in this batch through [`resolve_output_with_policy`].
+#[allow(clippy::too_many_arguments)]
 fn resolve_output_path(
     dir: &Path,
     names: Option<&[String]>,
     index: usize,
     raw: &Path,
     extension: &str,
+    existing_files: ExistingFilesPolicy,
+    collision_suffix: Option<&str>,
+    taken: &Mutex<HashSet<PathBuf>>,
 ) -> PathBuf {
     let requested = names
         .and_then(|list| list.get(index))
@@ -661,28 +697,40 @@ fn resolve_output_path(
         .and_then(|name| Path::new(name.trim()).file_name())
         .and_then(|name| name.to_str())
         .map(str::to_string);
-    let base = requested.unwrap_or_else(|| {
-        let stem = raw.file_stem().and_then(|s| s.to_str()).unwrap_or("output");
-        format!("{stem}.{extension}")
-    });
-    let candidate = dir.join(&base);
-    if !candidate.exists() {
-        return candidate;
-    }
-    let base_path = Path::new(&base);
-    let stem = base_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("output");
-    let suffix = base_path
-        .extension()
-        .and_then(|s| s.to_str())
-        .map(|value| format!(".{value}"))
-        .unwrap_or_default();
-    (2..10_000u32)
-        .map(|n| dir.join(format!("{stem}-{n}{suffix}")))
-        .find(|path| !path.exists())
-        .unwrap_or(candidate)
+    let (stem, ext) = match requested {
+        Some(base) => {
+            let base_path = Path::new(&base);
+            let stem = base_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("output")
+                .to_string();
+            let ext = base_path
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or(extension)
+                .to_string();
+            (stem, ext)
+        }
+        None => (
+            raw.file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("output")
+                .to_string(),
+            extension.to_string(),
+        ),
+    };
+    let mut guard = taken
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    resolve_output_with_policy(
+        dir,
+        &stem,
+        &ext,
+        existing_files,
+        collision_suffix,
+        &mut guard,
+    )
 }
 
 fn emit_cancelled(app: &AppHandle, total: usize, completed: usize, failed: usize) {

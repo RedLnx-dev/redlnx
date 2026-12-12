@@ -54,6 +54,7 @@
   import { setAssetAvailability } from '../lib/library/library-availability.svelte.js';
   import { executeExport, warnOlderRender } from '../lib/export-runner.js';
   import {
+    DEFAULT_COLLISION_SUFFIX,
     effectiveMaxFileSizeKb,
     formatSupportsQuality,
     formatTakesPlugins,
@@ -81,6 +82,7 @@
     DEFAULT_EXPORT_TEMPLATE,
     buildExportNames,
     extensionForFormat,
+    previewCollisionName,
   } from '../lib/export-filename.js';
   import ExportOptionsFields from './ExportOptionsFields.svelte';
   import ExportWatermarkRow from './ExportWatermarkRow.svelte';
@@ -133,6 +135,8 @@
       lrSeamV1: $manualEditStore.lrSeamV1 === true,
       watermarkName: watermarkName || null,
       denoise,
+      existingFiles,
+      collisionSuffix: existingFiles === 'suffix' && collisionSuffix ? collisionSuffix : null,
     });
   }
 
@@ -144,6 +148,8 @@
   let outputProfile = $state('srgb');
   let embedMetadata = $state(true);
   let nameTemplate = $state(DEFAULT_EXPORT_TEMPLATE);
+  let existingFiles = $state('unique');
+  let collisionSuffix = $state(DEFAULT_COLLISION_SUFFIX);
   let watermarkName = $state('');
   let plugins = $state([]);
   let pluginFields = $state(null);
@@ -193,6 +199,14 @@
         })[0]
       : '',
   );
+  const collisionPreview = $derived(
+    existingFiles === 'suffix'
+      ? previewCollisionName(
+          !usesMultiPath && destination ? basename(destination) : namePreview,
+          collisionSuffix,
+        )
+      : '',
+  );
   // The pick survives a switch to TIFF32f; only the run drops it.
   const runPlugins = $derived(formatTakesPlugins(format) ? plugins : []);
   const currentOptions = $derived({
@@ -204,6 +218,8 @@
     outputProfile,
     embedMetadata,
     nameTemplate,
+    existingFiles,
+    collisionSuffix,
     plugins: runPlugins,
   });
   const selectedPresets = $derived(selectedExportPresets({ presets, checkedIds, activeId: '', currentOptions }));
@@ -266,6 +282,8 @@
       outputProfile,
       embedMetadata,
       nameTemplate,
+      existingFiles,
+      collisionSuffix,
       plugins,
     });
     saveWatermarkSelection(watermarkName);
@@ -281,6 +299,8 @@
     outputProfile = options.outputProfile;
     embedMetadata = options.embedMetadata;
     nameTemplate = options.nameTemplate ?? DEFAULT_EXPORT_TEMPLATE;
+    existingFiles = options.existingFiles ?? 'unique';
+    collisionSuffix = options.collisionSuffix ?? DEFAULT_COLLISION_SUFFIX;
     plugins = options.plugins || [];
   }
 
@@ -354,6 +374,8 @@
       lrSeamV1: $manualEditStore.lrSeamV1 === true,
       watermarkName,
       denoise,
+      existingFiles,
+      collisionSuffix: existingFiles === 'suffix' && collisionSuffix ? collisionSuffix : null,
     });
     rememberDir('export.single', destination);
     return async (onprogress) => {
@@ -380,6 +402,8 @@
       nameTemplate,
       presetName: '',
       watermarkName,
+      existingFiles,
+      collisionSuffix: existingFiles === 'suffix' && collisionSuffix ? collisionSuffix : null,
       destination,
       options: {
         format,
@@ -573,6 +597,31 @@
           <ExportNamingFields tr={t} bind:template={nameTemplate} preview={!usesMultiPath && destination ? basename(destination) : namePreview} />
         </div>
 
+        <span class="export-label">{t('workbench.exportExistingFiles')}</span>
+        <div class="export-control">
+          <select
+            class="kit-select"
+            aria-label={t('workbench.exportExistingFiles')}
+            bind:value={existingFiles}
+          >
+            <option value="unique">{t('workbench.exportExistingUnique')}</option>
+            <option value="suffix">{t('workbench.exportExistingSuffix')}</option>
+            <option value="overwrite">{t('workbench.exportExistingOverwrite')}</option>
+          </select>
+          {#if existingFiles === 'suffix'}
+            <input
+              class="form-input collision-suffix"
+              type="text"
+              maxlength="64"
+              placeholder={DEFAULT_COLLISION_SUFFIX}
+              aria-label={t('workbench.exportCollisionSuffix')}
+              bind:value={collisionSuffix}
+              spellcheck="false"
+            />
+            {#if collisionPreview}<output class="collision-preview" aria-live="polite">{collisionPreview}</output>{/if}
+          {/if}
+        </div>
+
         <span class="export-label">{t('post.exportAs')}</span>
         <div class="export-control">
           <ExportTargetPicker
@@ -712,4 +761,6 @@
   }
   .export-ready span { color: var(--text-muted); font-size: var(--fs-2xs); }
   .export-ready .export-overwrite { color: var(--warning); }
+  .collision-suffix { width: calc(var(--space-xl) * 4); }
+  .collision-preview { min-width: 0; overflow-wrap: anywhere; color: var(--text-muted); font-size: var(--fs-xs); }
 </style>

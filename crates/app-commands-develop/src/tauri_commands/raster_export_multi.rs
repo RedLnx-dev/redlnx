@@ -123,6 +123,19 @@ pub struct MultiExportProgress {
     pub paused: bool,
 }
 
+/// What an export does when the chosen output file already exists on disk.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExistingFilesPolicy {
+    /// Keep the existing file and append `-1`, `-2`, …
+    #[default]
+    Unique,
+    /// Keep the existing file and append a user-chosen suffix (then `-2`, `-3`, …).
+    Suffix,
+    /// Replace the existing file atomically (never clobbering another output of the same run).
+    Overwrite,
+}
+
 /// An export as it was asked, kept with its run so a resume runs the same one.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -134,6 +147,10 @@ pub(super) struct MultiExportRequest {
     pub(super) watermark_name: Option<String>,
     pub(super) variant_ids: Option<Vec<Option<String>>>,
     pub(super) denoise: Option<bool>,
+    #[serde(default)]
+    pub(super) existing_files: ExistingFilesPolicy,
+    #[serde(default)]
+    pub(super) collision_suffix: Option<String>,
 }
 
 pub(super) fn control() -> &'static JobControl<MultiExportProgress> {
@@ -173,6 +190,8 @@ pub async fn export_multi_target(
     watermark_name: Option<String>,
     variant_ids: Option<Vec<Option<String>>>,
     denoise: Option<bool>,
+    existing_files: Option<ExistingFilesPolicy>,
+    collision_suffix: Option<String>,
 ) -> Result<MultiExportReport, String> {
     run_request(
         app,
@@ -184,6 +203,8 @@ pub async fn export_multi_target(
             watermark_name,
             variant_ids,
             denoise,
+            existing_files: existing_files.unwrap_or_default(),
+            collision_suffix,
         },
         None,
     )
@@ -207,6 +228,8 @@ pub(super) async fn run_request(
         watermark_name,
         variant_ids,
         denoise,
+        existing_files,
+        collision_suffix,
     } = request;
     if targets.is_empty() {
         return Err("no export target selected".to_string());
@@ -293,6 +316,8 @@ pub(super) async fn run_request(
                     variants: variant_develops,
                 },
                 denoise,
+                existing_files,
+                collision_suffix,
                 &ledger,
             )
         },
@@ -475,6 +500,8 @@ fn run_multi(
     watermark_name: Option<String>,
     develops: Develops,
     denoise: bool,
+    existing_files: ExistingFilesPolicy,
+    collision_suffix: Option<String>,
     ledger: &ExportLedger,
 ) -> Result<(MultiExportReport, Vec<(String, DenoisePlaneOutcome)>), String> {
     let Develops {
@@ -518,7 +545,7 @@ fn run_multi(
     // Two threads must not resolve the same free name before either writes, nor
     // take a name an earlier pass of the run claimed and did not finish.
     let taken: Mutex<HashSet<PathBuf>> =
-        Mutex::new(ledger.claimed_paths().map(Path::to_path_buf).collect());
+        Mutex::new(ledger.claimed_paths().map(taken_key).collect());
 
     let lease = governor().try_enter_foreground();
     let quota = governor().acquire_blocking_leased(JobKind::Export, lease.as_ref())?;
@@ -633,6 +660,8 @@ fn run_multi(
                 mask_placement.as_ref(),
                 seam,
                 &taken,
+                existing_files,
+                collision_suffix.as_deref(),
                 ledger,
                 &mut resolved,
                 &mut masters,
@@ -911,6 +940,8 @@ fn render_target(
     mask_placement: Option<&redlnx_catalog::CollateralPlacement>,
     seam: SeamVersion,
     taken: &Mutex<HashSet<PathBuf>>,
+    existing_files: ExistingFilesPolicy,
+    collision_suffix: Option<&str>,
     ledger: &ExportLedger,
     resolved: &mut Option<Result<ResolvedPhotoRender, String>>,
     masters: &mut DevelopMasterCache,
@@ -947,7 +978,7 @@ fn render_target(
     let output = match ledger.claimed(index, slot) {
         Some(output) => output.to_path_buf(),
         None => {
-            let output = claim_output(plan, index, stem, taken)?;
+            let output = claim_output(plan, index, stem, taken, existing_files, collision_suffix)?;
             ledger.claim(index, slot, &output);
             output
         }
@@ -971,6 +1002,8 @@ fn claim_output(
     index: usize,
     stem: &str,
     taken: &Mutex<HashSet<PathBuf>>,
+    existing_files: ExistingFilesPolicy,
+    collision_suffix: Option<&str>,
 ) -> Result<PathBuf, String> {
     let extension = plan.format.extension();
     let requested = plan
@@ -992,8 +1025,13 @@ fn claim_output(
     let mut guard = taken
         .lock()
         .map_err(|_| "output-name lock poisoned".to_string())?;
-    Ok(resolve_unique_output(
-        &plan.dir, &file_stem, extension, &mut guard,
+    Ok(resolve_output_with_policy(
+        &plan.dir,
+        &file_stem,
+        extension,
+        existing_files,
+        collision_suffix,
+        &mut guard,
     ))
 }
 
@@ -1020,6 +1058,123 @@ pub(super) fn resolve_subfolder(base: &Path, subfolder: Option<&str>) -> Result<
     Ok(base.join(candidate))
 }
 
+/// Case-insensitive key on Windows and macOS so two paths differing only in
+/// case never collide on a case-insensitive filesystem within the same run.
+pub(super) fn taken_key(path: &Path) -> PathBuf {
+    if cfg!(any(target_os = "windows", target_os = "macos")) {
+        PathBuf::from(path.to_string_lossy().to_lowercase())
+    } else {
+        path.to_path_buf()
+    }
+}
+
+fn is_taken(taken: &HashSet<PathBuf>, candidate: &Path) -> bool {
+    taken.contains(&taken_key(candidate)) || taken.contains(candidate)
+}
+
+/// Sanitize a user-provided collision suffix across Windows, macOS and Linux.
+/// Leading separators (`-`, `_`, space) stay verbatim; path separators and
+/// filesystem-illegal characters are dropped. Empty results fall back to `-1`.
+pub(super) fn sanitize_collision_suffix(raw: Option<&str>) -> Option<String> {
+    let cleaned: String = raw?
+        .chars()
+        .filter(|c| {
+            !c.is_control() && !matches!(c, '/' | '\\' | '<' | '>' | ':' | '"' | '|' | '?' | '*')
+        })
+        .take(64)
+        .collect();
+    let trimmed = cleaned.trim_end_matches([' ', '.']);
+    if trimmed.trim_matches('.').trim().is_empty() {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
+/// Resolve `stem.ext` under `dir` according to `policy`. `taken` holds paths
+/// already claimed in this run so two concurrent or sibling outputs never
+/// clobber each other even under [`ExistingFilesPolicy::Overwrite`].
+pub(super) fn resolve_output_with_policy(
+    dir: &Path,
+    stem: &str,
+    ext: &str,
+    policy: ExistingFilesPolicy,
+    collision_suffix: Option<&str>,
+    taken: &mut HashSet<PathBuf>,
+) -> PathBuf {
+    let format_name = |name: &str| {
+        if ext.is_empty() {
+            dir.join(name)
+        } else {
+            dir.join(format!("{name}.{ext}"))
+        }
+    };
+    let base = format_name(stem);
+    let busy = |candidate: &Path, check_disk: bool| {
+        is_taken(taken, candidate) || (check_disk && candidate.exists())
+    };
+    let chosen = match policy {
+        ExistingFilesPolicy::Overwrite => {
+            if !busy(&base, false) {
+                base
+            } else {
+                let mut n = 1u32;
+                loop {
+                    let candidate = format_name(&format!("{stem}-{n}"));
+                    if !busy(&candidate, false) {
+                        break candidate;
+                    }
+                    n += 1;
+                }
+            }
+        }
+        ExistingFilesPolicy::Suffix => {
+            if !busy(&base, true) {
+                base
+            } else if let Some(suffix) = sanitize_collision_suffix(collision_suffix) {
+                let suffixed_stem = format!("{stem}{suffix}");
+                let first = format_name(&suffixed_stem);
+                if !busy(&first, true) {
+                    first
+                } else {
+                    let mut n = 2u32;
+                    loop {
+                        let candidate = format_name(&format!("{suffixed_stem}-{n}"));
+                        if !busy(&candidate, true) {
+                            break candidate;
+                        }
+                        n += 1;
+                    }
+                }
+            } else {
+                let mut n = 1u32;
+                loop {
+                    let candidate = format_name(&format!("{stem}-{n}"));
+                    if !busy(&candidate, true) {
+                        break candidate;
+                    }
+                    n += 1;
+                }
+            }
+        }
+        ExistingFilesPolicy::Unique => {
+            if !busy(&base, true) {
+                base
+            } else {
+                let mut n = 1u32;
+                loop {
+                    let candidate = format_name(&format!("{stem}-{n}"));
+                    if !busy(&candidate, true) {
+                        break candidate;
+                    }
+                    n += 1;
+                }
+            }
+        }
+    };
+    taken.insert(taken_key(&chosen));
+    chosen
+}
+
 /// `stem.ext` under `dir`, or the first free `stem-N.ext`: an existing file is
 /// never overwritten. `taken` holds the paths already claimed in this run, which
 /// `exists()` cannot see before they are written; the chosen path joins it.
@@ -1029,14 +1184,7 @@ pub(super) fn resolve_unique_output(
     ext: &str,
     taken: &mut HashSet<PathBuf>,
 ) -> PathBuf {
-    let mut candidate = dir.join(format!("{stem}.{ext}"));
-    let mut suffix = 1u32;
-    while taken.contains(&candidate) || candidate.exists() {
-        candidate = dir.join(format!("{stem}-{suffix}.{ext}"));
-        suffix += 1;
-    }
-    taken.insert(candidate.clone());
-    candidate
+    resolve_output_with_policy(dir, stem, ext, ExistingFilesPolicy::Unique, None, taken)
 }
 
 fn wait_while_paused() {

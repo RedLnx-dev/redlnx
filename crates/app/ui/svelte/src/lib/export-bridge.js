@@ -54,6 +54,8 @@ export async function exportBatch({
   outputNames,
   watermarkName,
   plugins,
+  existingFiles,
+  collisionSuffix,
   onprogress,
 }) {
   return exportWithProgress(
@@ -73,13 +75,26 @@ export async function exportBatch({
       outputNames,
       watermarkName,
       plugins,
+      existingFiles,
+      collisionSuffix,
     }),
     'raster-export-progress',
     onprogress,
   );
 }
 
-export function exportMultiTarget({ photos, variantIds = null, outputDirectory, targets, lrSeamV1, watermarkName, denoise = false, onprogress }) {
+export function exportMultiTarget({
+  photos,
+  variantIds = null,
+  outputDirectory,
+  targets,
+  lrSeamV1,
+  watermarkName,
+  denoise = false,
+  existingFiles = 'unique',
+  collisionSuffix = null,
+  onprogress,
+}) {
   return exportWithProgress('export_multi_target', {
     photos,
     outputDirectory,
@@ -89,6 +104,8 @@ export function exportMultiTarget({ photos, variantIds = null, outputDirectory, 
     // One per photo, null for the photo itself: a virtual copy exports its own develop.
     variantIds: Array.isArray(variantIds) && variantIds.some(Boolean) ? variantIds : null,
     denoise,
+    existingFiles: existingFiles || 'unique',
+    collisionSuffix: existingFiles === 'suffix' && collisionSuffix ? collisionSuffix : null,
   }, 'multi-export-progress', onprogress);
 }
 

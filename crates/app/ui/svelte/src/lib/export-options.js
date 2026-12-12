@@ -28,10 +28,12 @@ const FORMATS = new Set(['jpg', 'webp', 'webp-lossless', 'avif', 'jxl', 'png', '
 const LOSSY_FORMATS = new Set(['jpg', 'webp', 'avif', 'jxl']);
 const PROFILES = new Set(['srgb', 'display-p3', 'adobe-rgb', 'rec2020', 'prophoto']);
 const RESOLUTION_FORMATS = new Set(['jpg', 'png', 'png16', 'tiff', 'tiff32f']);
+const EXISTING_FILES_POLICIES = new Set(['unique', 'suffix', 'overwrite']);
 
 export const DEFAULT_EXPORT_RESOLUTION_DPI = 300;
 export const DEFAULT_EXPORT_MAX_SIZE_KB = 500;
 export const MAX_EXPORT_MAX_SIZE_KB = 1_000_000;
+export const DEFAULT_COLLISION_SUFFIX = '-copy';
 
 export const DEFAULT_EXPORT_OPTIONS = Object.freeze({
   format: 'jpg',
@@ -42,6 +44,8 @@ export const DEFAULT_EXPORT_OPTIONS = Object.freeze({
   outputProfile: 'srgb',
   embedMetadata: true,
   nameTemplate: '{name}',
+  existingFiles: 'unique',
+  collisionSuffix: DEFAULT_COLLISION_SUFFIX,
   plugins: [],
 });
 
@@ -77,6 +81,13 @@ export function normalizeExportOptions(raw) {
       typeof saved.nameTemplate === 'string' && saved.nameTemplate.trim()
         ? saved.nameTemplate
         : DEFAULT_EXPORT_OPTIONS.nameTemplate,
+    existingFiles: EXISTING_FILES_POLICIES.has(saved.existingFiles)
+      ? saved.existingFiles
+      : DEFAULT_EXPORT_OPTIONS.existingFiles,
+    collisionSuffix:
+      typeof saved.collisionSuffix === 'string'
+        ? saved.collisionSuffix.slice(0, 64)
+        : DEFAULT_EXPORT_OPTIONS.collisionSuffix,
   };
 }
 

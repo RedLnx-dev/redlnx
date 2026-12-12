@@ -56,6 +56,25 @@ const RESERVED = new Set([
 const ILLEGAL = /[<>:"|?*\u0000-\u001f]|[/\\]/g;
 
 const MAX_STEM = 120;
+const MAX_COLLISION_SUFFIX = 64;
+
+/// Mirror of Rust `sanitize_collision_suffix`: keeps leading `-`/`_`/space so
+/// suffixes like `-copy` or `_v2` preview verbatim while staying valid across
+/// Windows, macOS and Linux.
+export function sanitizeCollisionSuffix(value) {
+  const cleaned = String(value ?? '')
+    .replace(ILLEGAL, '')
+    .slice(0, MAX_COLLISION_SUFFIX)
+    .replace(/[ .]+$/, '');
+  return cleaned.replace(/[. ]+/g, '') ? cleaned : '';
+}
+
+export function previewCollisionName(filename, suffix) {
+  if (!filename) return '';
+  const clean = sanitizeCollisionSuffix(suffix) || '-1';
+  const dot = filename.lastIndexOf('.');
+  return dot > 0 ? `${filename.slice(0, dot)}${clean}${filename.slice(dot)}` : `${filename}${clean}`;
+}
 
 /// Strip everything a filesystem refuses, then tidy what the substitution left
 /// behind. Never returns an empty string.
