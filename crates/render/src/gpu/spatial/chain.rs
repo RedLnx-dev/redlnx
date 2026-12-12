@@ -1273,7 +1273,7 @@ fn op_band_support(op: &OpPayload, canvas: (u32, u32)) -> Option<(u32, u32)> {
         OpPayload::Sharpen {
             params,
             scale,
-            route: NativeDetailRoute::Standard | NativeDetailRoute::Capture(_),
+            route: NativeDetailRoute::Standard,
             ..
         } => (sharpen_gpu::region_halo(params, *scale), 1),
         // The tier material is composed pointwise at the canvas coordinate.
@@ -1311,9 +1311,14 @@ fn op_band_support(op: &OpPayload, canvas: (u32, u32)) -> Option<(u32, u32)> {
         | OpPayload::CamOdt(_)
         | OpPayload::ToneLogResolved { .. }
         | OpPayload::ChromaMapResolved(_) => (0, 1),
-        // These run whole.
+        // These run whole (including native sharpening capture, which publishes
+        // full-canvas detail planes for lower preview tiers).
         OpPayload::StarvedChroma {
             threshold: starved_chroma_gpu::ThresholdSource::Measure(_),
+            ..
+        }
+        | OpPayload::Sharpen {
+            route: NativeDetailRoute::Capture(_),
             ..
         }
         | OpPayload::Retouch(_)
@@ -1980,8 +1985,6 @@ fn execute_banded(
     let canvas = (image.width, image.height);
     let mut ops = run.ops.clone();
     let mut timings = ChainTimings::default();
-    let kept_colours = kept_colours_span(&ops);
-    // The frame the segments write, swapped with the image after each.
     let mut spare = Vec::new();
     let mut done = 0;
     while done < ops.len() {
@@ -2045,13 +2048,11 @@ fn execute_banded(
             row_bytes = next_row_bytes;
             count += 1;
         }
-        // The colours film_sim keeps live only within one segment: one that
-        // would end between film_sim and those masks stops before film_sim,
-        // and the next segment, or the CPU rows, run them together.
-        let end = done + count;
-        if let Some(span) = kept_colours
-            .as_ref()
-            .filter(|span| span.start < end && end <= span.end)
+        // Keep atomic spans (`film_sim..=masks`, `tone/chroma..=cam_odt`,
+        // `dcp/curve_input..=curve_output`) intact within one segment so no
+        // band boundary drops kept colours, chroma scales or the curve domain.
+        while count > 0
+            && let Some(span) = atomic_span_covering(&ops, done + count)
         {
             count = span.start.saturating_sub(done);
         }
@@ -2388,6 +2389,50 @@ fn kept_colours_span(ops: &[OpPayload]) -> Option<std::ops::Range<usize>> {
         .iter()
         .position(|op| matches!(op, OpPayload::Masks(plan) if plan.keeps_colours))?;
     Some(film_sim..masks)
+}
+
+/// From `ToneLog`/`ChromaMap` through `CamOdt`: the chroma-scale plane lives
+/// only inside one run or banded segment.
+fn tone_odt_span(ops: &[OpPayload]) -> Option<std::ops::Range<usize>> {
+    let start = ops.iter().position(|op| {
+        matches!(
+            op,
+            OpPayload::ToneLog { .. }
+                | OpPayload::ToneLogResolved { .. }
+                | OpPayload::ChromaMap(_)
+                | OpPayload::ChromaMapResolved(_)
+        )
+    })?;
+    let end = ops
+        .iter()
+        .rposition(|op| matches!(op, OpPayload::CamOdt(_)))?;
+    (start < end).then_some(start..end)
+}
+
+/// From the first display-seam op (`DcpProfile` or `CurveInput`) through
+/// `CurveOutput`: `CurveInput`/`CurveOutput` bracket the ProPhoto curve
+/// domain, and `display_seam_covered` treats the curve stack as one unit.
+fn display_curves_span(ops: &[OpPayload]) -> Option<std::ops::Range<usize>> {
+    let start = ops
+        .iter()
+        .position(|op| matches!(op, OpPayload::DcpProfile(..) | OpPayload::CurveInput(_)))?;
+    let end = ops
+        .iter()
+        .rposition(|op| matches!(op, OpPayload::CurveOutput(..)))?;
+    (start < end).then_some(start..end)
+}
+
+/// The atomic op span (`start..end`, inclusive of `end`) that `cut` would
+/// sever (`start < cut <= end`), if any.
+fn atomic_span_covering(ops: &[OpPayload], cut: usize) -> Option<std::ops::Range<usize>> {
+    [
+        kept_colours_span(ops),
+        tone_odt_span(ops),
+        display_curves_span(ops),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|span| span.start < cut && cut <= span.end)
 }
 
 fn apply_run_ops_inner(
@@ -2847,6 +2892,23 @@ impl PlannedChains {
         self.host = None;
     }
 
+    /// Hand `other`'s deferred host checkpoint to `self` alongside its parked
+    /// resident frame so a banded run or fallback still settles real pixels.
+    pub(crate) fn adopt_host_from(&mut self, other: &mut Self) {
+        if let Some(frame) = other.host.take() {
+            self.host = Some(frame);
+        }
+    }
+
+    /// The first op of the next planned run that has not run yet, used to
+    /// advance split display-seam runs in order.
+    pub(crate) fn next_pending_start(&self) -> Option<ChainOpKind> {
+        self.runs
+            .iter()
+            .filter_map(|run| run.ops.first().map(OpPayload::kind))
+            .find(|kind| !self.done(*kind))
+    }
+
     /// The extent the caller's image has once settled, without settling it.
     pub fn host_extent(&self) -> Option<(u32, u32)> {
         self.host.as_ref().map(|frame| (frame.width, frame.height))
@@ -3039,9 +3101,9 @@ impl PlannedChains {
             {
                 return outcome;
             }
-            // An op the bands cannot carry runs whole on the device, alone;
-            // the ops after it are a run of their own at their row.
-            self.split_run(index, 1);
+            // An op (or atomic span) the bands cannot carry runs whole on the
+            // device, alone; the ops after it are a run of their own at their row.
+            self.split_front_unit(index);
         }
         let run = &self.runs[index];
         let Ok(_permit) = self.admit_run(run, width, height, abort) else {
@@ -3224,12 +3286,14 @@ impl PlannedChains {
             return false;
         };
         if !bands_from(&self.runs[index].ops[0], (image.width, image.height)) {
+            self.split_front_unit(index);
             self.log_failure("refused for memory, and the bands cannot start from its first op");
             return false;
         }
         match self.advance_export_banded(&ctx, index, image, budget, &|| false) {
             std::ops::ControlFlow::Break(outcome) => outcome.unwrap_or(false),
             std::ops::ControlFlow::Continue(()) => {
+                self.split_front_unit(index);
                 self.log_failure("refused for memory, and its first op does not fit a band");
                 false
             }
@@ -3253,12 +3317,14 @@ impl PlannedChains {
     ) -> std::ops::ControlFlow<Option<bool>> {
         use std::ops::ControlFlow::{Break, Continue};
 
-        settle_host(
+        if !settle_host(
             &mut self.host,
             &mut self.host_lost,
             &mut self.timings,
             image,
-        );
+        ) {
+            return Break(Some(false));
+        }
         self.resident.clear();
         let run = &self.runs[index];
         let kinds = run.kinds();
@@ -3280,6 +3346,11 @@ impl PlannedChains {
         self.timings.accumulate(banded.timings);
         self.done.extend_from_slice(&kinds[..banded.count]);
         if let Some(error) = banded.error {
+            if banded.count > 0 {
+                self.split_run(index, banded.count);
+            } else {
+                self.split_front_unit(index);
+            }
             note_routing(
                 &mut self.last_routing_reason,
                 GpuRoutingReason::GpuErrorFallback,
@@ -3630,7 +3701,7 @@ impl PlannedChains {
 
         let canvas = frame.dimensions();
         if !bands_from(&self.runs[index].ops[0], canvas) {
-            self.split_run(index, 1);
+            self.split_front_unit(index);
             return Continue(());
         }
         let Some(image) = frame.host_mut() else {
@@ -3662,6 +3733,11 @@ impl PlannedChains {
         self.timings.accumulate(banded.timings);
         self.done.extend_from_slice(&kinds[..banded.count]);
         if let Some(error) = banded.error {
+            if banded.count > 0 {
+                self.split_run(index, banded.count);
+            } else {
+                self.split_front_unit(index);
+            }
             note_routing(
                 &mut self.last_routing_reason,
                 GpuRoutingReason::GpuErrorFallback,
@@ -3671,7 +3747,7 @@ impl PlannedChains {
             return Break(Some(banded.count > 0));
         }
         if banded.count == 0 {
-            self.split_run(index, 1);
+            self.split_front_unit(index);
             return Continue(());
         }
         redlnx_common::trace_event!(
@@ -3693,15 +3769,18 @@ impl PlannedChains {
         Break(Some(true))
     }
 
+    /// Split off the unbandable front of `runs[index]` (one op, or the whole
+    /// atomic span starting at index 0) so the ops after it keep their own run.
+    fn split_front_unit(&mut self, index: usize) {
+        let at = atomic_span_covering(&self.runs[index].ops, 1).map_or(1, |span| span.end + 1);
+        self.split_run(index, at);
+    }
+
     /// Make the ops of the run at `index` from `at` on the next run, which the
-    /// device takes at its first op's row. A split never falls between
-    /// film_sim and the masks that read the colours it keeps.
+    /// device takes at its first op's row. A split never cuts an atomic span.
     fn split_run(&mut self, index: usize, at: usize) {
         let run = &mut self.runs[index];
-        if at == 0
-            || at >= run.ops.len()
-            || kept_colours_span(&run.ops).is_some_and(|span| span.start < at && at <= span.end)
-        {
+        if at == 0 || at >= run.ops.len() || atomic_span_covering(&run.ops, at).is_some() {
             return;
         }
         let rest = ChainRun {

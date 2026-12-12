@@ -1301,9 +1301,13 @@ impl ExportChains {
     /// The image the develop runs left is the frame: `false` = a deferred
     /// checkpoint was lost and the render must fail rather than encode it.
     pub(crate) fn host_intact(&self) -> bool {
-        self.chains
-            .as_ref()
-            .is_none_or(|chains| !chains.tail.host_lost())
+        self.chains.as_ref().is_none_or(|chains| {
+            !chains.tail.host_lost()
+                && !chains
+                    .display
+                    .as_ref()
+                    .is_some_and(crate::gpu::spatial::chain::PlannedChains::host_lost)
+        })
     }
 
     /// Plan the display tail and run it resident, starting at its first real op
@@ -1365,12 +1369,23 @@ impl ExportChains {
         }
         if let Some(frame) = parked {
             display.adopt_resident(frame);
+            display.adopt_host_from(&mut chains.tail);
         }
         let covered = display.advance(first, image);
         if covered {
+            // A banded display run splits off an unbandable seam (such as
+            // LocalCurves) into subsequent runs; advance them in order and
+            // stop on the first refusal so CPU recovery keeps pipeline order.
+            while let Some(next) = display.next_pending_start() {
+                if !display.advance(next, image) {
+                    break;
+                }
+            }
             // The image is the display run's result now, past the checkpoint.
+            display.discard_host();
             chains.tail.discard_host();
         } else {
+            display.settle_host(image);
             chains.tail.settle_host(image);
         }
         chains.display = Some(display);

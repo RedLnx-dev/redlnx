@@ -126,6 +126,9 @@ pub(crate) fn apply_resident_in_window(
     let Some((sigma, amount, limit, mask_sigma, masking)) = kernel_params(params, scale) else {
         return Ok(()); // identity no-op fast path (CPU parity)
     };
+    let capture = route
+        .capture()
+        .filter(|_| window.is_none_or(|(canvas, region)| region.is_full_canvas(canvas)));
     let n = (gpu_img.width as usize) * (gpu_img.height as usize);
     if n == 0 {
         return Ok(());
@@ -193,7 +196,7 @@ pub(crate) fn apply_resident_in_window(
             f0: amount,
             f1: limit,
             f2: masking,
-            f3: if route.capture().is_some() { 1.0 } else { 0.0 },
+            f3: if capture.is_some() { 1.0 } else { 0.0 },
             ..PassParams::plane(dims.0, dims.1)
         },
         &[
@@ -209,7 +212,7 @@ pub(crate) fn apply_resident_in_window(
     plumbing::submit_steps(ctx, &steps)?;
     // The capture keeps its planes where they were computed: the session parks
     // them and builds each tier's material on the device, nothing is read back.
-    if let Some(capture) = route.capture() {
+    if let Some(capture) = capture {
         capture.publish(CapturedNativeDetail::Device(DeviceDetailPlanes {
             width: gpu_img.width,
             height: gpu_img.height,
