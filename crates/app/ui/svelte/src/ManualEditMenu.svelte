@@ -41,10 +41,12 @@
   import { announcePaste } from './lib/status-echo.js';
   import { prepareAiDenoiseAfterPaste } from './lib/ai-denoise-prepare.js';
   import { openVariantPrompt } from './lib/photo-variants.svelte.js';
+  import { renderVersionInfo } from './manual-edit-photo-info.js';
 
   let { onexport } = $props();
 
   const hasPhoto = $derived(!!$manualEditStore.adjustments);
+  const renderInfo = $derived(renderVersionInfo($manualEditStore));
 
   let open = $state(false);
   let root = $state(null);
@@ -281,6 +283,15 @@
       <div class="me-menu-sep"></div>
 
       <LrSeamToggle />
+      {#if renderInfo.older}
+        <div class="me-menu-sep"></div>
+        <p class="me-menu-render">
+          {t('manualEdit.chrome.renderVersionChanged', {
+            saved: renderInfo.saved,
+            current: renderInfo.current,
+          })}
+        </p>
+      {/if}
     </div>
   {/if}
 </div>
@@ -345,6 +356,14 @@
 
   .me-menu-sep {
     border-top: 1px solid var(--border);
+  }
+
+  .me-menu-render {
+    margin: 0;
+    padding: var(--space-2xs) var(--space-xs);
+    color: var(--warning);
+    font-size: var(--fs-2xs);
+    line-height: 1.35;
   }
 
 </style>

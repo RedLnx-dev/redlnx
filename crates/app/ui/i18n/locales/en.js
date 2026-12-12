@@ -1544,7 +1544,8 @@ export const messages = {
       "compareSplitHandle": "Move before / after split"
     },
     "metadata": {
-      "fileName": "File name"
+      "fileName": "File name",
+      "renderVersion": "Render"
     },
     "clipboard": {
       "previous": "Previous copy", "next": "Next copy", "copies": "Copies",

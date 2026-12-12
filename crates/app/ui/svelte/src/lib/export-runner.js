@@ -41,13 +41,13 @@ import {
 const OLDER_RENDER_NAMES = 5;
 
 // The photos of a batch exported from a develop saved under another render,
-// named in a warning that stays until dismissed.
+// named in a timed warning toast.
 export function warnOlderRender(report) {
   const names = [...new Set(report?.older_render || [])].map((path) => basename(path));
   if (!names.length) return;
   const rest = names.length - OLDER_RENDER_NAMES;
   const listed = names.slice(0, OLDER_RENDER_NAMES).join(', ') + (rest > 0 ? t('common.moreCount', { count: rest }) : '');
-  showToast(`${t('post.exportRecapOlderRender', { count: names.length })} ${listed}`, 'warning', { persistent: true });
+  showToast(`${t('post.exportRecapOlderRender', { count: names.length })} ${listed}`, 'warning');
 }
 
 async function pickManualPath(proposedName, format) {

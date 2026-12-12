@@ -63,3 +63,18 @@ export function manualEditPhotoInfo(state = {}, photoPath = state.photoPath) {
     lens: state.captureMetadata?.lens || state.lensProfileName || '',
   };
 }
+
+/// Active develop's saved render version vs the current engine render version.
+/// Virtual copies carry their own render version on their variant record.
+export function renderVersionInfo(state = {}) {
+  const saved = state.activeVariantId
+    ? (state.photoVariants?.find((variant) => variant.variantId === state.activeVariantId)
+        ?.renderVersion ?? null)
+    : (state.savedRenderVersion ?? null);
+  const current = state.renderVersion ?? null;
+  return {
+    saved,
+    current,
+    older: saved != null && current != null && saved !== current,
+  };
+}

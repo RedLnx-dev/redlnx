@@ -25,15 +25,18 @@
 
 <script>
   import { manualEditStore } from './lib/store-bridge.js';
+  import Tooltip from './atoms/Tooltip.svelte';
   import {
     formatCaptureTime,
     formatShutter,
     manualEditPhotoInfo,
+    renderVersionInfo,
   } from './manual-edit-photo-info.js';
   import { t } from './lib/i18n.js';
 
   const empty = '—';
   const info = $derived(manualEditPhotoInfo($manualEditStore));
+  const renderInfo = $derived(renderVersionInfo($manualEditStore));
 
   function value(input) {
     return input === null || input === undefined || input === '' ? empty : String(input);
@@ -93,6 +96,24 @@
       label: t('manualEdit.metadata.fileName'),
       value: value(info.filename),
     },
+    ...(renderInfo.saved != null || renderInfo.current != null
+      ? [
+          {
+            id: 'render',
+            label: t('manualEdit.metadata.renderVersion'),
+            value: renderInfo.older
+              ? `${renderInfo.saved} > ${renderInfo.current}`
+              : String(renderInfo.saved ?? renderInfo.current),
+            warn: renderInfo.older,
+            tooltip: renderInfo.older
+              ? t('manualEdit.chrome.renderVersionChanged', {
+                  saved: renderInfo.saved,
+                  current: renderInfo.current,
+                })
+              : '',
+          },
+        ]
+      : []),
   ]);
 </script>
 
@@ -100,7 +121,15 @@
   {#each rows as row (row.id)}
     <div class="metadata-row">
       <dt>{row.label}</dt>
-      <dd >{row.value}</dd>
+      <dd class:warn={row.warn}>
+        {#if row.tooltip}
+          <Tooltip text={row.tooltip} placement="left">
+            <span>{row.value}</span>
+          </Tooltip>
+        {:else}
+          {row.value}
+        {/if}
+      </dd>
     </div>
   {/each}
 </dl>
@@ -140,5 +169,9 @@
     text-align: right;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  dd.warn {
+    color: var(--warning);
   }
 </style>

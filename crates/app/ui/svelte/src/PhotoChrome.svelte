@@ -307,15 +307,6 @@
   const lutTitle = (table) =>
     `${t(`manualEdit.chrome.colourTables.${table.origin}`)}, ${table.source}`;
   const exportLabel = $derived(t('post.exportAction'));
-  // A photo with copies keeps each develop, and the render version it was
-  // saved under, in its record.
-  const savedRender = $derived(
-    $manualEditStore.activeVariantId
-      ? ($manualEditStore.photoVariants.find((variant) => variant.variantId === $manualEditStore.activeVariantId)
-        ?.renderVersion ?? null)
-      : $manualEditStore.savedRenderVersion
-  );
-  const olderRender = $derived(savedRender != null && savedRender !== $manualEditStore.renderVersion);
   const exportShortcut = 'E';
   const exportRest = $derived.by(() => (
     exportLabel.toLocaleUpperCase().startsWith(exportShortcut)
@@ -408,17 +399,6 @@
       </Tooltip>
       {#if $manualEditStore.xmpLoaded}
         <span class="xmp">XMP</span>
-      {/if}
-      {#if olderRender}
-        <Tooltip
-          text={t('manualEdit.chrome.renderVersionChanged', {
-            saved: savedRender,
-            current: $manualEditStore.renderVersion,
-          })}
-          placement="bottom"
-        >
-          <span class="render-version">{t('manualEdit.chrome.renderVersion', { version: savedRender })}</span>
-        </Tooltip>
       {/if}
       {#each colourTables as table (`${table.origin}:${table.label}`)}
         <Tooltip text={lutTitle(table)} placement="bottom">
@@ -837,13 +817,6 @@
     margin-left: var(--space-3xs);
     color: var(--primary);
     font-weight: 700;
-  }
-  .render-version {
-    flex: none;
-    margin-left: var(--space-3xs);
-    color: var(--warning);
-    font-weight: 700;
-    white-space: nowrap;
   }
   .lut {
     display: inline-flex;
