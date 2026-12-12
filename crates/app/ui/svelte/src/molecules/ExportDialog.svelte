@@ -54,6 +54,8 @@
   import { setAssetAvailability } from '../lib/library/library-availability.svelte.js';
   import { executeExport, warnOlderRender } from '../lib/export-runner.js';
   import {
+    effectiveMaxFileSizeKb,
+    formatSupportsQuality,
     formatTakesPlugins,
     formatTakesWatermark,
     loadExportOptions,
@@ -136,6 +138,7 @@
 
   let format = $state('jpg');
   let quality = $state(92);
+  let maxFileSizeKb = $state(0);
   let maxDimension = $state(0);
   let resolutionDpi = $state(300);
   let outputProfile = $state('srgb');
@@ -163,7 +166,6 @@
   let authorizing = $state(false);
   let cancelRequested = $state(false);
 
-  const LOSSLESS = ['webp-lossless', 'png', 'png16', 'tiff', 'tiff32f'];
   const manualPath = $derived($manualEditStore.photoPath || '');
   const openPhotoOnly = $derived(source === 'manual' && !photos.length);
   const paths = $derived(
@@ -196,6 +198,7 @@
   const currentOptions = $derived({
     format,
     quality,
+    maxFileSizeKb,
     maxDimension,
     resolutionDpi,
     outputProfile,
@@ -257,6 +260,7 @@
     saveExportOptions({
       format,
       quality,
+      maxFileSizeKb,
       maxDimension,
       resolutionDpi,
       outputProfile,
@@ -271,6 +275,7 @@
   function applyOptions(options) {
     format = options.format === 'xmp' && !page ? 'jpg' : options.format;
     quality = options.quality;
+    maxFileSizeKb = options.maxFileSizeKb ?? 0;
     maxDimension = options.maxDimension;
     resolutionDpi = options.resolutionDpi;
     outputProfile = options.outputProfile;
@@ -379,6 +384,7 @@
       options: {
         format,
         quality,
+        maxFileSizeKb: effectiveMaxFileSizeKb(format, maxFileSizeKb),
         maxDimension: maxDimension > 0 ? maxDimension : null,
         resolutionDpi,
         outputProfile,
@@ -552,10 +558,11 @@
           tr={t}
           bind:format
           bind:quality
+          bind:maxFileSizeKb
           bind:maxDimension
           bind:resolutionDpi
           bind:outputProfile
-          showQuality={!LOSSLESS.includes(format)}
+          showQuality={formatSupportsQuality(format)}
           {sceneLinear}
           xmp={page}
           off={!currentOn}

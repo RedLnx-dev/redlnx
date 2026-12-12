@@ -120,6 +120,42 @@ pub fn encode_lossy_to_vec(
     ))
 }
 
+/// Highest-quality lossy WebP fitting within `max_bytes`, dithering and
+/// building metadata payloads once across the binary search.
+pub fn encode_lossy_to_vec_fitting(
+    image: &LinearImage,
+    max_bytes: u64,
+    profile: OutputProfile,
+    export_metadata: Option<&ExportMetadata>,
+) -> Result<(Vec<u8>, EncodeTimings)> {
+    let started = std::time::Instant::now();
+    let buffer = to_output_u8_dithered(image, profile);
+    let convert_quantize_us = started.elapsed().as_micros() as u64;
+    let started = std::time::Instant::now();
+    let icc = (!profile.is_srgb()).then(|| crate::icc::icc_bytes(profile));
+    let exif = metadata::exif_payload(export_metadata);
+    let xmp = metadata::xmp_packet(export_metadata);
+    let encoded = super::fit_quality(max_bytes, |quality| {
+        let simple = encode_lossy_rgb(&buffer, quality)?.to_vec();
+        metadata::webp_container(
+            simple,
+            buffer.width(),
+            buffer.height(),
+            icc.as_deref(),
+            exif.as_deref(),
+            xmp.as_deref(),
+        )
+    })?;
+    Ok((
+        encoded,
+        EncodeTimings {
+            convert_quantize_us,
+            codec_write_us: started.elapsed().as_micros() as u64,
+            dispatch_overhead_us: 0,
+        },
+    ))
+}
+
 /// sRGB stays untagged, as in PNG; wider profiles carry their ICC.
 fn with_metadata(
     simple: Vec<u8>,

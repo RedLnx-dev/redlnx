@@ -25,14 +25,18 @@ const STORAGE_KEY = 'redlnx.export.options.v1';
 const WATERMARK_KEY = 'redlnx.export.watermark.v1';
 
 const FORMATS = new Set(['jpg', 'webp', 'webp-lossless', 'avif', 'jxl', 'png', 'png16', 'tiff', 'tiff32f']);
+const LOSSY_FORMATS = new Set(['jpg', 'webp', 'avif', 'jxl']);
 const PROFILES = new Set(['srgb', 'display-p3', 'adobe-rgb', 'rec2020', 'prophoto']);
 const RESOLUTION_FORMATS = new Set(['jpg', 'png', 'png16', 'tiff', 'tiff32f']);
 
 export const DEFAULT_EXPORT_RESOLUTION_DPI = 300;
+export const DEFAULT_EXPORT_MAX_SIZE_KB = 500;
+export const MAX_EXPORT_MAX_SIZE_KB = 1_000_000;
 
 export const DEFAULT_EXPORT_OPTIONS = Object.freeze({
   format: 'jpg',
   quality: 92,
+  maxFileSizeKb: 0,
   maxDimension: 0,
   resolutionDpi: DEFAULT_EXPORT_RESOLUTION_DPI,
   outputProfile: 'srgb',
@@ -51,9 +55,14 @@ export const DEFAULT_EXPORT_OPTIONS = Object.freeze({
 export function normalizeExportOptions(raw) {
   const saved = raw ?? {};
   const resolutionDpi = Number(saved.resolutionDpi);
+  const maxFileSizeKb = Math.round(Number(saved.maxFileSizeKb) || 0);
   return {
     format: FORMATS.has(saved.format) ? saved.format : DEFAULT_EXPORT_OPTIONS.format,
     quality: Math.min(100, Math.max(40, Number(saved.quality) || DEFAULT_EXPORT_OPTIONS.quality)),
+    maxFileSizeKb:
+      Number.isFinite(maxFileSizeKb) && maxFileSizeKb > 0
+        ? Math.min(MAX_EXPORT_MAX_SIZE_KB, maxFileSizeKb)
+        : 0,
     maxDimension: Math.max(0, Number(saved.maxDimension) || 0),
     resolutionDpi:
       Number.isInteger(resolutionDpi) && resolutionDpi >= 1 && resolutionDpi <= 65535
@@ -73,6 +82,19 @@ export function normalizeExportOptions(raw) {
 
 export function formatWritesPhysicalResolution(format) {
   return RESOLUTION_FORMATS.has(format);
+}
+
+/// Mirrors `OutputFormat::supports_quality`: lossy formats that can fit a
+/// target file size by searching quality.
+export function formatSupportsQuality(format) {
+  return LOSSY_FORMATS.has(format);
+}
+
+export function effectiveMaxFileSizeKb(format, maxFileSizeKb) {
+  const value = Math.round(Number(maxFileSizeKb) || 0);
+  return formatSupportsQuality(format) && Number.isFinite(value) && value > 0
+    ? Math.min(MAX_EXPORT_MAX_SIZE_KB, value)
+    : null;
 }
 
 export function formatHasSelectableOutputProfile(format) {

@@ -87,6 +87,40 @@ pub fn encode_to_vec(
     ))
 }
 
+/// Highest-quality JPEG XL fitting within `max_bytes`, building colour and
+/// metadata once across the binary search.
+pub fn encode_to_vec_fitting(
+    image: &LinearImage,
+    max_bytes: u64,
+    profile: OutputProfile,
+    export_metadata: Option<&ExportMetadata>,
+) -> Result<(Vec<u8>, EncodeTimings)> {
+    let started = std::time::Instant::now();
+    let exif = metadata::exif_payload(export_metadata);
+    let xmp = metadata::xmp_packet(export_metadata);
+    let pixels: &[u8] = bytemuck::cast_slice(&image.pixels);
+    let encoded = super::fit_quality(max_bytes, |quality| {
+        let distance = jxl_encoder::quality_to_distance(jxl_encoder::calibrated_jxl_quality(
+            f32::from(quality),
+        ));
+        let codestream = LossyConfig::new(distance)
+            .with_threads(0)
+            .encode_request(image.width, image.height, PixelLayout::RgbLinearF32)
+            .with_color_encoding(header_encoding(profile))
+            .encode(pixels)
+            .map_err(|e| RenderError::Encode(format!("jxl: {e}")))?;
+        Ok(container(codestream, exif.as_deref(), xmp.as_deref()))
+    })?;
+    Ok((
+        encoded,
+        EncodeTimings {
+            convert_quantize_us: 0,
+            codec_write_us: started.elapsed().as_micros() as u64,
+            dispatch_overhead_us: 0,
+        },
+    ))
+}
+
 /// The container with EXIF and XMP ahead of the codestream: the reference
 /// decoder refuses a file whose metadata boxes follow it. Without either, the
 /// bare codestream.

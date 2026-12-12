@@ -81,7 +81,7 @@
   {#if error}<small class="model-error">{error}</small>{/if}
   <div class="model-foot">
     {#if ready}
-      {@const installedText = bytes ? `${labels.installed} · ${formatBytes(bytes)}` : labels.installed}
+      {@const installedText = bytes ? `${labels.installed}, ${formatBytes(bytes)}` : labels.installed}
       <small class="model-meta" title={installedText}>{installedText}</small>
       <div class="model-foot-actions">
         {#if onaction}

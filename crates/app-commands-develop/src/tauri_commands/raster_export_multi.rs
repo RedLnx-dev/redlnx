@@ -66,6 +66,8 @@ pub struct MultiExportTarget {
     #[serde(default)]
     pub quality: Option<u8>,
     #[serde(default)]
+    pub max_file_size_kb: Option<u32>,
+    #[serde(default)]
     pub max_dimension: Option<u32>,
     #[serde(default)]
     pub resolution_dpi: PhysicalResolutionDpi,
@@ -424,6 +426,8 @@ impl TargetPlan {
         let mut options = photo.options.clone();
         options.format = self.format;
         options.quality = self.quality;
+        options.max_file_size_bytes =
+            redlnx_render::max_file_size_bytes(self.target.max_file_size_kb);
         options.max_dimension = self.target.max_dimension.filter(|value| *value > 0);
         options.resolution_dpi = self.target.resolution_dpi;
         options.metadata = self.metadata.clone();

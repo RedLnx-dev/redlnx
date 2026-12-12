@@ -87,3 +87,41 @@ pub fn encode_to_vec(
         },
     ))
 }
+
+/// Highest-quality JPEG fitting within `max_bytes`, dithering and building
+/// metadata once across the binary search.
+pub fn encode_to_vec_fitting(
+    image: &LinearImage,
+    max_bytes: u64,
+    profile: OutputProfile,
+    export_metadata: Option<&ExportMetadata>,
+    resolution_dpi: PhysicalResolutionDpi,
+) -> Result<(Vec<u8>, EncodeTimings)> {
+    let started = std::time::Instant::now();
+    let buffer = to_output_u8_dithered(image, profile);
+    let convert_quantize_us = started.elapsed().as_micros() as u64;
+    let started = std::time::Instant::now();
+    let icc = crate::icc::icc_bytes(profile);
+    let exif = metadata::exif_payload(export_metadata);
+    let xmp = metadata::xmp_packet(export_metadata);
+    let encoded = super::fit_quality(max_bytes, |quality| {
+        let jpeg = super::jpeg_bands::encode(
+            buffer.as_raw(),
+            buffer.width(),
+            buffer.height(),
+            quality,
+            &icc,
+            exif.clone(),
+            resolution_dpi,
+        )?;
+        Ok(metadata::inject_jpeg_xmp(jpeg, xmp.as_deref()))
+    })?;
+    Ok((
+        encoded,
+        EncodeTimings {
+            convert_quantize_us,
+            codec_write_us: started.elapsed().as_micros() as u64,
+            dispatch_overhead_us: 0,
+        },
+    ))
+}

@@ -26,10 +26,14 @@
 <script>
   import PillSwitch from './PillSwitch.svelte';
   import RangeSlider from './RangeSlider.svelte';
+  import Checkbox from '../atoms/Checkbox.svelte';
   import Tooltip from '../atoms/Tooltip.svelte';
   import { exportSizeFromPixels, exportSizeInPixels } from '../lib/export-size.js';
   import {
+    DEFAULT_EXPORT_MAX_SIZE_KB,
+    MAX_EXPORT_MAX_SIZE_KB,
     formatHasSelectableOutputProfile,
+    formatSupportsQuality,
     formatWritesPhysicalResolution,
     outputProfileForFormat,
   } from '../lib/export-options.js';
@@ -39,6 +43,7 @@
     tr,
     format = $bindable('jpg'),
     quality = $bindable(92),
+    maxFileSizeKb = $bindable(0),
     maxDimension = $bindable(0),
     resolutionDpi = $bindable(300),
     outputProfile = $bindable('srgb'),
@@ -56,8 +61,14 @@
   const resolutionEnabled = $derived(forceResolutionEnabled || formatWritesPhysicalResolution(format));
   const profileEnabled = $derived(formatHasSelectableOutputProfile(format));
   const effectiveOutputProfile = $derived(outputProfileForFormat(format, outputProfile));
+  const maxSizeSupported = $derived(formatSupportsQuality(format));
+  const maxSizeEnabled = $derived(maxSizeSupported && maxFileSizeKb > 0);
+  let lastMaxSizeKb = $state(DEFAULT_EXPORT_MAX_SIZE_KB);
   let sizeUnit = $state('px');
   const physicalSize = $derived(Number(exportSizeFromPixels(maxDimension, sizeUnit, resolutionDpi).toFixed(2)));
+  $effect(() => {
+    if (maxFileSizeKb > 0) lastMaxSizeKb = maxFileSizeKb;
+  });
   function setSize(value) {
     maxDimension = exportSizeInPixels(value, sizeUnit, resolutionDpi);
   }
@@ -65,6 +76,23 @@
     const amount = physicalSize;
     resolutionDpi = Math.max(1, Math.min(65535, Math.round(Number(value) || 300)));
     if (sizeUnit !== 'px' && maxDimension > 0) setSize(amount);
+  }
+  function toggleMaxSize(checked) {
+    maxFileSizeKb = checked ? lastMaxSizeKb : 0;
+  }
+  function inputMaxSize(value) {
+    const parsed = Math.round(Number(value));
+    if (Number.isFinite(parsed) && parsed >= 1) {
+      maxFileSizeKb = Math.min(MAX_EXPORT_MAX_SIZE_KB, parsed);
+    }
+  }
+  function commitMaxSize(event) {
+    const parsed = Math.round(Number(event.currentTarget.value));
+    maxFileSizeKb =
+      Number.isFinite(parsed) && parsed >= 1
+        ? Math.min(MAX_EXPORT_MAX_SIZE_KB, parsed)
+        : lastMaxSizeKb;
+    event.currentTarget.value = String(maxFileSizeKb);
   }
 </script>
 
@@ -117,15 +145,46 @@
   {/if}
   <label class="field">
     {#if resolutionEnabled}<span>{tr('post.exportDpi')}</span>{:else}<Tooltip text={tr('post.exportResolutionUnsupported')}><span>{tr('post.exportDpi')}</span></Tooltip>{/if}
-    <input class="form-input number" type="number" min="1" max="65535" step="1" value={resolutionDpi} aria-label={tr('post.exportResolution')} onchange={(event) => setResolution(event.currentTarget.value)} disabled={!resolutionEnabled} />
+    <input class="form-input dpi" type="number" min="1" max="65535" step="1" value={resolutionDpi} aria-label={tr('post.exportResolution')} onchange={(event) => setResolution(event.currentTarget.value)} disabled={!resolutionEnabled} />
   </label>
+  {#if showFormatProfile}
+    <span class="max-size">
+      {#if maxSizeSupported}
+        <Checkbox
+          label={tr('post.exportMaxSize')}
+          checked={maxSizeEnabled}
+          onchange={(event) => toggleMaxSize(event.currentTarget.checked)}
+        />
+      {:else}
+        <Tooltip text={tr('post.exportMaxSizeUnsupported')}>
+          <Checkbox label={tr('post.exportMaxSize')} checked={false} disabled />
+        </Tooltip>
+      {/if}
+      {#if maxSizeEnabled}
+        <label class="field">
+          <input
+            class="form-input number"
+            type="number"
+            min="1"
+            max={MAX_EXPORT_MAX_SIZE_KB}
+            step="1"
+            value={maxFileSizeKb}
+            aria-label={tr('post.exportMaxSizeKb')}
+            oninput={(event) => inputMaxSize(event.currentTarget.value)}
+            onchange={commitMaxSize}
+          />
+          <span>{tr('post.exportMaxSizeUnit')}</span>
+        </label>
+      {/if}
+    </span>
+  {/if}
 </div>
 
 {#if showQuality}
-  <span class="export-label" class:off>{tr('post.exportQuality')}</span>
-  <div class="export-control" class:off inert={off}>
+  <span class="export-label" class:off={off || maxSizeEnabled}>{tr('post.exportQuality')}</span>
+  <div class="export-control" class:off={off || maxSizeEnabled} inert={off || maxSizeEnabled}>
     <div class="quality">
-      <RangeSlider quiet inline label={tr('post.exportQuality')} value={quality} min={40} max={100} oninput={(value) => (quality = value)} />
+      <RangeSlider quiet inline label={tr('post.exportQuality')} value={quality} min={40} max={100} disabled={off || maxSizeEnabled} oninput={(value) => (quality = value)} />
     </div>
   </div>
 {/if}
@@ -145,6 +204,17 @@
   .field span {
     color: var(--text-muted);
     font-size: var(--fs-xs);
+  }
+
+  .max-size {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
+    margin-left: var(--space-xs);
+  }
+
+  .dpi {
+    width: calc(var(--space-xl) * 2);
   }
 
   .number {

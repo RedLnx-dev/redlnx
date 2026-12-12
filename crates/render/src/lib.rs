@@ -214,6 +214,23 @@ impl OutputFormat {
     pub fn takes_watermark(self) -> bool {
         self != Self::Tiff32Float
     }
+
+    /// Formats with a lossy quality scale (`1..=100`) that can trade quality
+    /// for a target file size.
+    pub fn supports_quality(self) -> bool {
+        matches!(self, Self::Jpeg | Self::Webp | Self::Avif | Self::Jxl)
+    }
+}
+
+/// Decimal kilobyte (SI, 1000 bytes): a file capped in SI KB stays under both
+/// decimal web limits and binary-KB file browsers.
+pub const BYTES_PER_KB: u64 = 1_000;
+
+/// Convert an optional KB cap from UI/wire arguments into a byte limit; `0`
+/// means uncapped.
+pub fn max_file_size_bytes(kb: Option<u32>) -> Option<u64> {
+    kb.filter(|&value| value > 0)
+        .map(|value| u64::from(value) * BYTES_PER_KB)
 }
 
 #[derive(Debug, Clone, Default)]
@@ -255,8 +272,14 @@ pub fn any_post_lut_engaged(post_luts: &[PostLut]) -> bool {
 #[derive(Debug, Clone)]
 pub struct RenderOptions {
     pub format: OutputFormat,
-    /// JPEG/WebP quality 1..=100. Ignored for lossless WebP and TIFF.
+    /// JPEG/WebP quality 1..=100. Ignored for lossless WebP and TIFF, and
+    /// overridden by [`Self::max_file_size_bytes`] on lossy formats.
     pub quality: u8,
+    /// Optional upper bound on the encoded file size in bytes (container, ICC,
+    /// EXIF and XMP included). On lossy formats the encoder binary-searches
+    /// quality `1..=100` for the highest setting that fits; ignored on lossless
+    /// formats.
+    pub max_file_size_bytes: Option<u64>,
     /// Optional max long-side dimension. The pipeline downscales the
     /// linear buffer right after demosaic when this is set, so every
     /// downstream pass runs on the smaller image.
@@ -325,6 +348,7 @@ impl Default for RenderOptions {
         Self {
             format: OutputFormat::Jpeg,
             quality: 92,
+            max_file_size_bytes: None,
             max_dimension: None,
             resolution_dpi: PhysicalResolutionDpi::default(),
             denoise: false,

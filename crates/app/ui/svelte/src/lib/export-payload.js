@@ -21,13 +21,18 @@
 //    A. Gramsci
 //
 
-import { DEFAULT_EXPORT_RESOLUTION_DPI, outputProfileForFormat } from './export-options.js';
+import {
+  DEFAULT_EXPORT_RESOLUTION_DPI,
+  effectiveMaxFileSizeKb,
+  outputProfileForFormat,
+} from './export-options.js';
 
 export function buildBatchExportPayload({
   photos,
   outputDirectory,
   format,
   quality,
+  maxFileSizeKb,
   denoise,
   maxDimension,
   resolutionDpi,
@@ -43,6 +48,7 @@ export function buildBatchExportPayload({
     outputDirectory,
     format,
     quality,
+    maxFileSizeKb: effectiveMaxFileSizeKb(format, maxFileSizeKb),
     denoise,
     maxDimension: maxDimension || null,
     resolutionDpi: resolutionDpi ?? DEFAULT_EXPORT_RESOLUTION_DPI,

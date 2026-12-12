@@ -69,6 +69,7 @@ pub async fn export_processed_photos(
     output_directory: String,
     format: String,
     quality: Option<u8>,
+    max_file_size_kb: Option<u32>,
     denoise: Option<bool>,
     max_dimension: Option<u32>,
     resolution_dpi: Option<PhysicalResolutionDpi>,
@@ -112,6 +113,7 @@ pub async fn export_processed_photos(
                 output_directory,
                 format,
                 quality,
+                max_file_size_kb,
                 Some(denoise),
                 max_dimension,
                 resolution_dpi,
@@ -151,6 +153,7 @@ fn run_export(
     output_directory: String,
     format: String,
     quality: Option<u8>,
+    max_file_size_kb: Option<u32>,
     denoise: Option<bool>,
     max_dimension: Option<u32>,
     resolution_dpi: Option<PhysicalResolutionDpi>,
@@ -188,6 +191,7 @@ fn run_export(
     let options = RenderOptions {
         format: fmt,
         quality: quality.unwrap_or(92),
+        max_file_size_bytes: redlnx_render::max_file_size_bytes(max_file_size_kb),
         // Optional long-side cap; `None` = full resolution. The pipeline
         // downscales right after demosaic, so later passes run smaller.
         max_dimension,

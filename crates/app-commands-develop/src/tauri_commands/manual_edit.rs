@@ -1316,6 +1316,7 @@ pub(crate) fn build_edit_session(
 struct ManualExportEncoding {
     format: OutputFormat,
     quality: u8,
+    max_file_size_bytes: Option<u64>,
     max_dimension: Option<u32>,
     resolution_dpi: redlnx_render::PhysicalResolutionDpi,
     output_profile: redlnx_render::color::OutputProfile,
@@ -1326,6 +1327,7 @@ impl ManualExportEncoding {
     fn apply_to(self, options: &mut RenderOptions) {
         options.format = self.format;
         options.quality = self.quality;
+        options.max_file_size_bytes = self.max_file_size_bytes;
         options.max_dimension = self.max_dimension;
         options.resolution_dpi = self.resolution_dpi;
         options.metadata = if self.embed_metadata {
@@ -1368,6 +1370,7 @@ fn resolve_export_watermark(
 fn resolve_manual_export_encoding(
     format: Option<&str>,
     quality: Option<u8>,
+    max_file_size_kb: Option<u32>,
     max_dimension: Option<u32>,
     resolution_dpi: Option<redlnx_render::PhysicalResolutionDpi>,
     output_profile: Option<&str>,
@@ -1379,6 +1382,7 @@ fn resolve_manual_export_encoding(
     Ok(ManualExportEncoding {
         format,
         quality: quality.unwrap_or(92),
+        max_file_size_bytes: redlnx_render::max_file_size_bytes(max_file_size_kb),
         max_dimension: max_dimension.filter(|dimension| *dimension > 0),
         resolution_dpi: resolution_dpi.unwrap_or_default(),
         output_profile: output_profile
@@ -1397,6 +1401,7 @@ pub async fn export_current_jpg(
     adjustments: DevelopSettings,
     lr_seam_v1: Option<bool>,
     quality: Option<u8>,
+    max_file_size_kb: Option<u32>,
     max_dimension: Option<u32>,
     resolution_dpi: Option<redlnx_render::PhysicalResolutionDpi>,
     format: Option<String>,
@@ -1417,6 +1422,7 @@ pub async fn export_current_jpg(
     let encoding = resolve_manual_export_encoding(
         format.as_deref(),
         quality,
+        max_file_size_kb,
         max_dimension,
         resolution_dpi,
         output_profile.as_deref(),
@@ -1585,6 +1591,7 @@ pub async fn export_current_jpg(
             let mut options = RenderOptions {
                 format: OutputFormat::Jpeg,
                 quality: 92,
+                max_file_size_bytes: None,
                 max_dimension: None,
                 resolution_dpi: redlnx_render::PhysicalResolutionDpi::default(),
                 denoise: false,

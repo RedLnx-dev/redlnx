@@ -23,6 +23,7 @@
 
 import { buildExportNames, extensionForFormat, sanitizeFilename } from './export-filename.js';
 import {
+  effectiveMaxFileSizeKb,
   formatTakesPlugins,
   formatTakesWatermark,
   normalizeExportOptions,
@@ -82,6 +83,7 @@ export function buildMultiTargets({
       name: preset.name,
       format: options.format,
       quality: options.quality,
+      maxFileSizeKb: effectiveMaxFileSizeKb(options.format, options.maxFileSizeKb),
       maxDimension: options.maxDimension > 0 ? options.maxDimension : null,
       resolutionDpi: options.resolutionDpi,
       outputProfile: outputProfileForFormat(options.format, options.outputProfile),

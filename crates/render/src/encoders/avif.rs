@@ -68,6 +68,51 @@ pub fn encode_to_vec(
     Ok((sink, timings))
 }
 
+/// Highest-quality AVIF fitting within `max_bytes`, converting RGB to YUV and
+/// attaching metadata once across the binary search.
+#[cfg(feature = "avif")]
+pub fn encode_to_vec_fitting(
+    image: &LinearImage,
+    max_bytes: u64,
+    profile: OutputProfile,
+    export_metadata: Option<&ExportMetadata>,
+) -> Result<(Vec<u8>, EncodeTimings)> {
+    use crate::encoders::metadata;
+    use crate::pipeline::to_output_u8_dithered;
+
+    let started = std::time::Instant::now();
+    let buffer = to_output_u8_dithered(image, profile);
+    let convert_quantize_us = started.elapsed().as_micros() as u64;
+    let started = std::time::Instant::now();
+    let icc = (!profile.is_srgb()).then(|| crate::icc::icc_bytes(profile));
+    let threads = rayon::current_num_threads();
+    let prepared = aom::PreparedImage::from_rgb8(
+        buffer.as_raw(),
+        buffer.width(),
+        buffer.height(),
+        threads,
+        aom::Tags {
+            icc: icc.as_deref(),
+            exif: metadata::exif_payload(export_metadata).as_deref(),
+            xmp: metadata::xmp_packet(export_metadata).as_deref(),
+        },
+    )?;
+    let encoded = super::fit_quality(max_bytes, |quality| {
+        Ok(prepared
+            .encode(aom::quality(quality), threads)?
+            .as_slice()
+            .to_vec())
+    })?;
+    Ok((
+        encoded,
+        EncodeTimings {
+            convert_quantize_us,
+            codec_write_us: started.elapsed().as_micros() as u64,
+            dispatch_overhead_us: 0,
+        },
+    ))
+}
+
 #[cfg(feature = "avif")]
 fn encode_into<W: std::io::Write>(
     image: &LinearImage,
@@ -209,6 +254,99 @@ mod aom {
         pub xmp: Option<&'a [u8]>,
     }
 
+    /// RGB8 pixels already converted to 10-bit YUV444 with colour and metadata
+    /// tags attached, reusable across quality probes.
+    pub struct PreparedImage(Image);
+
+    impl PreparedImage {
+        pub fn from_rgb8(
+            pixels: &[u8],
+            width: u32,
+            height: u32,
+            threads: usize,
+            tags: Tags<'_>,
+        ) -> Result<Self> {
+            assert_eq!(pixels.len(), width as usize * height as usize * 3);
+            let threads = i32::try_from(threads.max(1)).unwrap_or(i32::MAX);
+            unsafe {
+                let image = Image(sys::avifImageCreate(
+                    width,
+                    height,
+                    DEPTH,
+                    sys::AVIF_PIXEL_FORMAT_YUV444,
+                ));
+                if image.0.is_null() {
+                    return Err(RenderError::Encode("avif: image allocation failed".into()));
+                }
+                (*image.0).yuvRange = sys::AVIF_RANGE_FULL;
+                (*image.0).matrixCoefficients = sys::AVIF_MATRIX_COEFFICIENTS_BT601 as _;
+                if let Some(icc) = tags.icc {
+                    check(
+                        sys::avifImageSetProfileICC(image.0, icc.as_ptr(), icc.len()),
+                        "icc",
+                    )?;
+                    (*image.0).colorPrimaries = sys::AVIF_COLOR_PRIMARIES_UNSPECIFIED as _;
+                    (*image.0).transferCharacteristics =
+                        sys::AVIF_TRANSFER_CHARACTERISTICS_UNSPECIFIED as _;
+                } else {
+                    (*image.0).colorPrimaries = sys::AVIF_COLOR_PRIMARIES_BT709 as _;
+                    (*image.0).transferCharacteristics =
+                        sys::AVIF_TRANSFER_CHARACTERISTICS_SRGB as _;
+                }
+                if let Some(exif) = tags.exif {
+                    check(
+                        sys::avifImageSetMetadataExif(image.0, exif.as_ptr(), exif.len()),
+                        "exif",
+                    )?;
+                }
+                if let Some(xmp) = tags.xmp {
+                    check(
+                        sys::avifImageSetMetadataXMP(image.0, xmp.as_ptr(), xmp.len()),
+                        "xmp",
+                    )?;
+                }
+
+                let mut rgb = sys::avifRGBImage::default();
+                sys::avifRGBImageSetDefaults(&mut rgb, image.0);
+                rgb.format = sys::AVIF_RGB_FORMAT_RGB;
+                rgb.depth = 8;
+                rgb.maxThreads = threads;
+                // libavif only reads the RGB pixels while converting to YUV.
+                rgb.pixels = pixels.as_ptr().cast_mut();
+                rgb.rowBytes = width * 3;
+                check(sys::avifImageRGBToYUV(image.0, &rgb), "rgb to yuv")?;
+                Ok(Self(image))
+            }
+        }
+
+        pub fn encode(&self, quality: i32, threads: usize) -> Result<Output> {
+            let threads = i32::try_from(threads.max(1)).unwrap_or(i32::MAX);
+            unsafe {
+                let encoder = Encoder(sys::avifEncoderCreate());
+                if encoder.0.is_null() {
+                    return Err(RenderError::Encode(
+                        "avif: encoder allocation failed".into(),
+                    ));
+                }
+                (*encoder.0).codecChoice = sys::AVIF_CODEC_CHOICE_AOM;
+                (*encoder.0).maxThreads = threads;
+                (*encoder.0).speed = SPEED;
+                (*encoder.0).quality = quality;
+                (*encoder.0).autoTiling = sys::AVIF_TRUE as _;
+
+                let mut output = Output(sys::avifRWData {
+                    data: ptr::null_mut(),
+                    size: 0,
+                });
+                check(
+                    sys::avifEncoderWrite(encoder.0, (self.0).0, &mut output.0),
+                    "encode",
+                )?;
+                Ok(output)
+            }
+        }
+    }
+
     /// Encode tightly packed RGB8 into a complete AVIF file in memory.
     pub fn encode_rgb8(
         pixels: &[u8],
@@ -218,77 +356,7 @@ mod aom {
         threads: usize,
         tags: Tags<'_>,
     ) -> Result<Output> {
-        assert_eq!(pixels.len(), width as usize * height as usize * 3);
-        let threads = i32::try_from(threads.max(1)).unwrap_or(i32::MAX);
-        unsafe {
-            let image = Image(sys::avifImageCreate(
-                width,
-                height,
-                DEPTH,
-                sys::AVIF_PIXEL_FORMAT_YUV444,
-            ));
-            if image.0.is_null() {
-                return Err(RenderError::Encode("avif: image allocation failed".into()));
-            }
-            (*image.0).yuvRange = sys::AVIF_RANGE_FULL;
-            (*image.0).matrixCoefficients = sys::AVIF_MATRIX_COEFFICIENTS_BT601 as _;
-            if let Some(icc) = tags.icc {
-                check(
-                    sys::avifImageSetProfileICC(image.0, icc.as_ptr(), icc.len()),
-                    "icc",
-                )?;
-                (*image.0).colorPrimaries = sys::AVIF_COLOR_PRIMARIES_UNSPECIFIED as _;
-                (*image.0).transferCharacteristics =
-                    sys::AVIF_TRANSFER_CHARACTERISTICS_UNSPECIFIED as _;
-            } else {
-                (*image.0).colorPrimaries = sys::AVIF_COLOR_PRIMARIES_BT709 as _;
-                (*image.0).transferCharacteristics = sys::AVIF_TRANSFER_CHARACTERISTICS_SRGB as _;
-            }
-            if let Some(exif) = tags.exif {
-                check(
-                    sys::avifImageSetMetadataExif(image.0, exif.as_ptr(), exif.len()),
-                    "exif",
-                )?;
-            }
-            if let Some(xmp) = tags.xmp {
-                check(
-                    sys::avifImageSetMetadataXMP(image.0, xmp.as_ptr(), xmp.len()),
-                    "xmp",
-                )?;
-            }
-
-            let mut rgb = sys::avifRGBImage::default();
-            sys::avifRGBImageSetDefaults(&mut rgb, image.0);
-            rgb.format = sys::AVIF_RGB_FORMAT_RGB;
-            rgb.depth = 8;
-            rgb.maxThreads = threads;
-            // libavif only reads the RGB pixels while converting to YUV.
-            rgb.pixels = pixels.as_ptr().cast_mut();
-            rgb.rowBytes = width * 3;
-            check(sys::avifImageRGBToYUV(image.0, &rgb), "rgb to yuv")?;
-
-            let encoder = Encoder(sys::avifEncoderCreate());
-            if encoder.0.is_null() {
-                return Err(RenderError::Encode(
-                    "avif: encoder allocation failed".into(),
-                ));
-            }
-            (*encoder.0).codecChoice = sys::AVIF_CODEC_CHOICE_AOM;
-            (*encoder.0).maxThreads = threads;
-            (*encoder.0).speed = SPEED;
-            (*encoder.0).quality = quality;
-            (*encoder.0).autoTiling = sys::AVIF_TRUE as _;
-
-            let mut output = Output(sys::avifRWData {
-                data: ptr::null_mut(),
-                size: 0,
-            });
-            check(
-                sys::avifEncoderWrite(encoder.0, image.0, &mut output.0),
-                "encode",
-            )?;
-            Ok(output)
-        }
+        PreparedImage::from_rgb8(pixels, width, height, threads, tags)?.encode(quality, threads)
     }
 }
 
@@ -309,6 +377,18 @@ pub fn encode(
 pub fn encode_to_vec(
     _image: &LinearImage,
     _quality: u8,
+    _profile: OutputProfile,
+    _export_metadata: Option<&ExportMetadata>,
+) -> Result<(Vec<u8>, EncodeTimings)> {
+    Err(RenderError::Encode(
+        "AVIF support is not compiled in. Rebuild with `--features avif`.".into(),
+    ))
+}
+
+#[cfg(not(feature = "avif"))]
+pub fn encode_to_vec_fitting(
+    _image: &LinearImage,
+    _max_bytes: u64,
     _profile: OutputProfile,
     _export_metadata: Option<&ExportMetadata>,
 ) -> Result<(Vec<u8>, EncodeTimings)> {
