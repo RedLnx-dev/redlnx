@@ -2,6 +2,31 @@
 
 What changed in RedLnx, release by release.
 
+## [0.42.2]
+
+### Added
+
+- Maximum file size limit (KB) for lossy exports (JPEG, WebP, AVIF, JPEG XL), automatically picking the highest quality that fits within the target size.
+- Existing-file policy in Export: choose between unique names, a custom collision suffix with live preview, or atomic overwrite.
+- Hold-to-delete in Settings to remove downloaded AI and search models and free disk space.
+
+### Changed
+
+- Faster JPEG exports (SIMD libjpeg-turbo, parallel banded 4:4:4 at quality 80+, 4:2:0 with optimal Huffman below 80 and for size-capped exports) and a compact sRGB ICC profile (~1 KB instead of ~23 KB).
+- Removed the automatic ISO noise-reduction toggle from Develop, which could apply overly aggressive denoising on some camera bodies.
+- Reduced overly strong defaults for Smart optical effects, full-scale contrast dehaze, and Classic effect activation.
+
+### Fixed
+
+- Silent GPU banding bugs that degraded quality or slowed down exports and previews.
+- Duplicate cleanup failing on burst groups when photos were transitively similar to the kept photo rather than directly matched to it.
+- Overlapping labels in Develop panels on smaller screens and longer translations.
+- Development render-version indicator cluttering the EXIF bar and blocking the UI as a persistent toast on export (now shown in the Develop kebab menu and photo info panel, with a timed toast on export).
+
+### Notes
+
+First public beta overview: [0.42.0 Battaglia](https://github.com/RedLnx-dev/redlnx/releases/tag/v0.42.0). The macOS app is signed and notarized; the Windows installer is not signed yet (choose **More info** and **Run anyway** if SmartScreen prompts).
+
 ## [0.42.1]
 
 ### Added
