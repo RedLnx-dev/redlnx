@@ -38,6 +38,7 @@
   let { open, assets = [], onclose, onapplied } = $props();
   let targets = $state([]);
   let mode = $state('shift');
+  let days = $state(0);
   let hours = $state(0);
   let minutes = $state(0);
   let seconds = $state(0);
@@ -49,7 +50,16 @@
   let loadToken = 0;
 
   const explicitSeconds = $derived(
-    Number(hours || 0) * 3600 + Number(minutes || 0) * 60 + Number(seconds || 0),
+    Math.round(
+      Number(days || 0) * 86400 +
+        Number(hours || 0) * 3600 +
+        Number(minutes || 0) * 60 +
+        Number(seconds || 0),
+    ),
+  );
+  const timezoneMinutes = $derived(Math.round(Number(timezoneHours || 0) * 60));
+  const timezoneInvalid = $derived(
+    !Number.isFinite(Number(timezoneHours || 0)) || Math.abs(timezoneMinutes) > 840,
   );
   const reference = $derived(targets.find((row) => row.asset_id === referenceId));
   const referenceShift = $derived.by(() => {
@@ -60,7 +70,7 @@
   });
   const shiftSeconds = $derived(
     (mode === 'reference' ? referenceShift : explicitSeconds) +
-      Math.round(Number(timezoneHours || 0) * 3600),
+      (timezoneInvalid ? 0 : timezoneMinutes * 60),
   );
   const sample = $derived(targets.slice(0, 5));
   const previewRows = $derived(
@@ -79,6 +89,7 @@
     if (!open) return;
     const token = ++loadToken;
     mode = 'shift';
+    days = 0;
     hours = 0;
     minutes = 0;
     seconds = 0;
@@ -109,20 +120,26 @@
   function deltaLabel(value) {
     if (!value) return t('catalog.timeSyncNoChange');
     const absolute = Math.abs(value);
-    const deltaHours = String(Math.floor(absolute / 3600)).padStart(2, '0');
-    const deltaMinutes = String(Math.floor((absolute % 3600) / 60)).padStart(2, '0');
-    const deltaSeconds = String(absolute % 60).padStart(2, '0');
-    return `${value > 0 ? '+' : '-'}${deltaHours}:${deltaMinutes}:${deltaSeconds}`;
+    const sign = value > 0 ? '+' : '-';
+    const deltaDays = Math.floor(absolute / 86400);
+    const rem = absolute % 86400;
+    const deltaHours = String(Math.floor(rem / 3600)).padStart(2, '0');
+    const deltaMinutes = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
+    const deltaSeconds = String(rem % 60).padStart(2, '0');
+    return deltaDays
+      ? `${sign}${deltaDays}d ${deltaHours}:${deltaMinutes}:${deltaSeconds}`
+      : `${sign}${deltaHours}:${deltaMinutes}:${deltaSeconds}`;
   }
 
   async function apply() {
+    if (timezoneInvalid) return;
     busy = true;
     error = '';
     try {
       const result = await libraryCaptureTimeApply({
         assetIds: [...new Set(assets.map((asset) => String(asset.asset_id)))],
         shiftSeconds,
-        timezoneOffsetMinutes: Math.round(Number(timezoneHours || 0) * 60),
+        timezoneOffsetMinutes: timezoneMinutes,
       });
       onapplied?.(result);
       onclose?.();
@@ -177,7 +194,8 @@
       </p>
 
       {#if mode === 'shift'}
-        <div class="fields three">
+        <div class="fields four">
+          <label>{t('catalog.timeSyncDays')}<input type="number" bind:value={days} /></label>
           <label>{t('catalog.timeSyncHours')}<input type="number" bind:value={hours} /></label>
           <label>{t('catalog.timeSyncMinutes')}<input type="number" bind:value={minutes} /></label>
           <label>{t('catalog.timeSyncSeconds')}<input type="number" bind:value={seconds} /></label>
@@ -209,6 +227,7 @@
             min="-14"
             max="14"
             step="0.25"
+            aria-invalid={timezoneInvalid || undefined}
             bind:value={timezoneHours}
           /></label
         >
@@ -221,12 +240,12 @@
         changed={Boolean(shiftSeconds)}
       />
 
-      {#if error}<p class="error">{error}</p>{/if}
+      {#if timezoneInvalid || error}<p class="error">{timezoneInvalid ? t('catalog.timeSyncTimezoneRange') : error}</p>{/if}
       <footer>
         <span>{t('catalog.timeSyncDelta', { delta: deltaLabel(shiftSeconds) })}</span>
         <div class="footer-actions">
           <Button variant="ghost" onclick={onclose}>{t('catalog.timeSyncCancel')}</Button>
-          <Button disabled={busy || !targets.length || !shiftSeconds} onclick={apply}
+          <Button disabled={busy || !targets.length || !shiftSeconds || timezoneInvalid} onclick={apply}
             >{busy ? t('catalog.timeSyncSaving') : t('catalog.timeSyncApply')}</Button
           >
         </div>
@@ -309,8 +328,8 @@
     gap: var(--space-xs);
   }
 
-  .three {
-    grid-template-columns: repeat(3, 1fr);
+  .four {
+    grid-template-columns: repeat(4, 1fr);
   }
 
   .reference {
@@ -354,6 +373,10 @@
     width: 12rem;
   }
 
+  .timezone input[aria-invalid='true'] {
+    border-color: var(--error);
+  }
+
   .error {
     color: var(--error);
     font-size: var(--fs-xs);
@@ -375,7 +398,10 @@
   }
 
   @media (max-width: 42rem) {
-    .three,
+    .four {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
     .reference {
       grid-template-columns: 1fr;
     }
