@@ -956,6 +956,7 @@
     ['rosepine', 'settings.themeRosepine'],
     ['gruvbox', 'settings.themeGruvbox'],
     ['mono', 'settings.themeMono'],
+    ['boringgrey', 'settings.themeBoringGrey'],
     ['custom', 'settings.themeCustom'],
   ];
   const SCHEMES = [

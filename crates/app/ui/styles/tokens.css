@@ -889,6 +889,53 @@
   --accent-teal: #26a181;
 }
 
+:root[data-theme="boringgrey"],
+[data-theme-preview="boringgrey-dark"],
+[data-theme-preview="boringgrey-light"] {
+  color-scheme: dark;
+  --bg: #2e2e2e;
+  --bg-elevated: #3b3b3b;
+  --border: #4f4f4f;
+  --text: #dedede;
+  --text-muted: #a8a8a8;
+  --primary: #8aa3ba;
+  --success: #6ea88c;
+  --warning: #cbb06a;
+  --error: #d4726a;
+  --primary-contrast: #141414;
+  --success-contrast: #141414;
+  --warning-contrast: #141414;
+  --danger-contrast: #141414;
+  --accent-blue: #6f9ec2;
+  --accent-purple: #9a7ec2;
+  --accent-orange: #c99e6b;
+  --accent-teal: #65b0a4;
+  --radius: 3px;
+}
+
+:root[data-theme="boringgrey"][data-scheme="light"],
+[data-theme-preview="boringgrey-light"] {
+  color-scheme: light;
+  --bg: #dcdcdc;
+  --bg-elevated: #ececec;
+  --border: #b4b4b4;
+  --text: #222222;
+  --text-muted: #565656;
+  --primary: #4c6882;
+  --success: #3c7d61;
+  --warning: #94762c;
+  --error: #a83c36;
+  --primary-contrast: #ffffff;
+  --success-contrast: #ffffff;
+  --warning-contrast: #ffffff;
+  --danger-contrast: #ffffff;
+  --accent-blue: #356c96;
+  --accent-purple: #694996;
+  --accent-orange: #966a35;
+  --accent-teal: #2f7d72;
+  --radius: 3px;
+}
+
 /* A11y overrides on the same tokens, stamped as html data attributes by the
    accessibility panel and by the pre-paint boot. Last, so they win over every
    theme block at equal specificity. */

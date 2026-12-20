@@ -99,7 +99,7 @@ export const ENGINE_DEFINITIONS = {
 
 // A theme id, stored as `<id>` for its dark variant and `<id>-light` for the light one.
 export const SUPPORTED_THEMES = new Set([
-  'carbon', 'darkroom', 'ember', 'sage', 'neotokyo', 'cyberlemon', 'rosepine', 'gruvbox', 'mono', 'custom'
+  'carbon', 'darkroom', 'ember', 'sage', 'neotokyo', 'cyberlemon', 'rosepine', 'gruvbox', 'mono', 'boringgrey', 'custom'
 ]);
 export const LEGACY_THEME_MAP = {
   dark: 'carbon',

@@ -4277,6 +4277,7 @@ export const messages = {
     "themeRosepine": "Blackrose Immortal",
     "themeGruvbox": "Industrial Rust",
     "themeMono": "Mono",
+    "themeBoringGrey": "Boring Grey",
     "themeScheme": "Variant",
     "schemeDark": "Dark",
     "schemeLight": "Light",
