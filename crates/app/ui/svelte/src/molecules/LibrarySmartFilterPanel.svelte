@@ -190,15 +190,28 @@
   });
 
   $effect(() => {
-    Promise.all([libraryFacetVocab(), libraryCatalogSources()])
-      .then(([loaded, loadedSources]) => {
+    let active = true;
+    libraryFacetVocab()
+      .then((loaded) => {
+        if (!active) return;
         vocab = loaded;
-        sources = loadedSources;
+        vocabFailed = false;
       })
       .catch((failure) => {
+        if (!active) return;
         console.warn('[library] filter vocabularies unavailable', failure);
         vocabFailed = true;
       });
+    libraryCatalogSources()
+      .then((loadedSources) => {
+        if (active) sources = loadedSources || [];
+      })
+      .catch((failure) => {
+        console.warn('[library] catalog sources unavailable', failure);
+      });
+    return () => {
+      active = false;
+    };
   });
 
   // "Any" heads every list: it is how a picked value is let go again.

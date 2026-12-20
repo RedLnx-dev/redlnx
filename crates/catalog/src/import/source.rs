@@ -441,17 +441,32 @@ pub(crate) async fn load_existing_asset_identities(
 
 impl Store {
     pub async fn catalog_sources(&self) -> Result<Vec<CatalogSourceSummary>> {
+        // Aggregate assets and collections per source independently; joining
+        // both tables directly on `source_id` multiplies their cardinalities.
         Ok(sqlx::query_as::<_, CatalogSourceSummary>(
-            "SELECT cs.id, cs.kind, cs.label, cs.normalized_path, cs.imported_ts, \
-                    count(DISTINCT cas.asset_id) AS asset_count, \
-                    count(DISTINCT ccs.external_collection_id) \
-                        FILTER (WHERE ccs.collection_id IS NOT NULL) AS collection_count, \
-                    count(DISTINCT cas.asset_id) \
-                        FILTER (WHERE cas.conflict_state = 'conflict') AS conflict_count \
+            "WITH asset_counts AS ( \
+                 SELECT source_id, \
+                        count(DISTINCT asset_id) AS asset_count, \
+                        count(DISTINCT asset_id) \
+                            FILTER (WHERE conflict_state = 'conflict') AS conflict_count \
+                 FROM catalog_asset_source \
+                 GROUP BY source_id \
+             ), \
+             collection_counts AS ( \
+                 SELECT source_id, \
+                        count(DISTINCT external_collection_id) \
+                            FILTER (WHERE collection_id IS NOT NULL) AS collection_count \
+                 FROM catalog_collection_source \
+                 GROUP BY source_id \
+             ) \
+             SELECT cs.id, cs.kind, cs.label, cs.normalized_path, cs.imported_ts, \
+                    COALESCE(ac.asset_count, 0::bigint) AS asset_count, \
+                    COALESCE(cc.collection_count, 0::bigint) AS collection_count, \
+                    COALESCE(ac.conflict_count, 0::bigint) AS conflict_count \
              FROM catalog_source cs \
-             LEFT JOIN catalog_asset_source cas ON cas.source_id = cs.id \
-             LEFT JOIN catalog_collection_source ccs ON ccs.source_id = cs.id \
-             GROUP BY cs.id ORDER BY cs.label, cs.id",
+             LEFT JOIN asset_counts ac ON ac.source_id = cs.id \
+             LEFT JOIN collection_counts cc ON cc.source_id = cs.id \
+             ORDER BY cs.label, cs.id",
         )
         .fetch_all(&self.pool)
         .await?)
