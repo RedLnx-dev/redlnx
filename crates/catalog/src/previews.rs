@@ -211,4 +211,12 @@ impl Store {
             .await?,
         )
     }
+
+    pub async fn live_virtual_copy_ids(&self) -> Result<Vec<Uuid>> {
+        Ok(sqlx::query_scalar(
+            "SELECT id FROM variant WHERE kind <> 'master' AND deleted_ts IS NULL",
+        )
+        .fetch_all(&self.pool)
+        .await?)
+    }
 }

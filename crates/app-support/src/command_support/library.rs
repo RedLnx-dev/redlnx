@@ -407,6 +407,37 @@ fn face_square(image: &image::RgbImage, bbox: &[f32]) -> Option<image::RgbImage>
 
 /// The encoded viewer preview of `asset_id`, as the library viewer shows it.
 pub async fn library_preview_large_bytes(asset_id: String) -> Result<Vec<u8>, String> {
+    library_preview_large_bytes_for(asset_id, None).await
+}
+
+/// Like [`library_preview_large_bytes`], serving a virtual copy's own stored
+/// preview when `variant_id` names one and falling back to the master when the
+/// copy has not been published yet.
+pub async fn library_preview_large_bytes_for(
+    asset_id: String,
+    variant_id: Option<String>,
+) -> Result<Vec<u8>, String> {
+    let root = previews_root();
+    if let Some(variant_id) = variant_id.filter(|id| !id.is_empty()) {
+        let variant_uuid: uuid::Uuid = variant_id
+            .parse()
+            .map_err(|error| format!("bad variant id: {error}"))?;
+        let vid = variant_uuid.to_string();
+        let copy_root = root.clone();
+        if let Some(bytes) = tauri::async_runtime::spawn_blocking(move || {
+            use redlnx_core::preview_store::{self, Tier};
+            // If the copy's large tier was evicted by LRU while its thumb is
+            // still present, serve the copy's thumb rather than the master's
+            // large preview.
+            preview_store::read_bytes(&copy_root, &vid, Tier::Large, true)
+                .or_else(|| preview_store::read_bytes(&copy_root, &vid, Tier::Thumb, false))
+        })
+        .await
+        .map_err(|error| format!("preview task failed: {error}"))?
+        {
+            return Ok(bytes);
+        }
+    }
     let pool = library_pool().await?;
     let asset_id: uuid::Uuid = asset_id
         .parse()
@@ -416,7 +447,6 @@ pub async fn library_preview_large_bytes(asset_id: String) -> Result<Vec<u8>, St
         .await
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "asset has no file".to_string())?;
-    let root = previews_root();
     let id = asset_id.to_string();
     let max_dim = super::library_previews::configured_large_target();
     let large_cap_bytes = super::library_previews::configured_cap_bytes();

@@ -2734,6 +2734,11 @@ pub async fn activate_photo_variant(
             &reason,
         );
     }
+    if owner != snapshot.owner {
+        // Leaving the previous variant: publish its settled frame in the
+        // background before its tonescale checkpoints are cleared.
+        super::develop_preview::publish_if_dirty(&state);
+    }
     {
         // Producers commit with this same lock order. No stale owner may publish
         // into the incoming owner while the frontend adopts its adjustments.
@@ -2816,7 +2821,7 @@ pub async fn create_photo_variant(
     let pool = super::library::library_pool()
         .await
         .map_err(|error| format!("photo variant catalog could not start: {error}"))?;
-    redlnx_catalog::Store::new(pool)
+    let record = redlnx_catalog::Store::new(pool)
         .with_collateral_placement(state.collateral_placement()?)
         .create_photo_variant_with_id(
             &snapshot.photo_path,
@@ -2828,7 +2833,17 @@ pub async fn create_photo_variant(
             chrono::Utc::now(),
         )
         .await
-        .map_err(|error| format!("failed to create photo variant: {error}"))
+        .map_err(|error| format!("failed to create photo variant: {error}"))?;
+    if let Some(source_id) = snapshot.owner {
+        let root = super::library::previews_root();
+        let from = source_id.to_string();
+        let to = target_id.to_string();
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            redlnx_core::preview_store::copy_tiers(&root, &from, &to);
+        })
+        .await;
+    }
+    Ok(record)
 }
 
 #[tauri::command]
@@ -2860,7 +2875,7 @@ pub async fn duplicate_photo_variant(
         source_owner,
         target_id,
     )?;
-    store
+    let record = store
         .duplicate_photo_variant_with_id(
             &snapshot.photo_path,
             source_id,
@@ -2869,7 +2884,17 @@ pub async fn duplicate_photo_variant(
             chrono::Utc::now(),
         )
         .await
-        .map_err(|error| format!("failed to duplicate photo variant: {error}"))
+        .map_err(|error| format!("failed to duplicate photo variant: {error}"))?;
+    if let Some(source_id) = source_owner {
+        let root = super::library::previews_root();
+        let from = source_id.to_string();
+        let to = target_id.to_string();
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            redlnx_core::preview_store::copy_tiers(&root, &from, &to);
+        })
+        .await;
+    }
+    Ok(record)
 }
 
 #[tauri::command]
@@ -2948,6 +2973,10 @@ async fn save_photo_variant_boxed(
         if owner != snapshot.owner {
             return Err("save belongs to an inactive photo variant".into());
         }
+        // Marked as the save starts, matching `save_develop_settings`: zero
+        // render work on save; leaving the photo or switching variants
+        // publishes in the background.
+        super::develop_preview::mark_dirty_for_owner(&state, &photo_path, owner);
         persist_save_masks(&state, snapshot, &adjustments, false).await;
     }
     let record = store
@@ -3006,7 +3035,20 @@ pub async fn delete_photo_variant(
         .with_collateral_placement(state.collateral_placement()?)
         .delete_photo_variant(&photo_path, variant_id, chrono::Utc::now())
         .await
-        .map_err(|error| format!("failed to delete photo variant: {error}"))
+        .map_err(|error| format!("failed to delete photo variant: {error}"))?;
+    if let Ok(mut guard) = state.manual_edit.0.lock()
+        && let Some(session) = guard.as_mut()
+        && session.photo_path == photo_path
+        && session.active_mask_owner == Some(variant_id)
+    {
+        session.preview_dirty = false;
+    }
+    let root = super::library::previews_root();
+    let vid = variant_id.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        redlnx_core::preview_store::remove(&root, &vid);
+    });
+    Ok(())
 }
 
 /// The session's photo, its saved develop and the render version that develop

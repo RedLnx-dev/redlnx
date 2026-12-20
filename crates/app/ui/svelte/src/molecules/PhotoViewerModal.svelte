@@ -41,6 +41,7 @@
     libraryPreviewFullUrl,
     libraryAssetDetails,
     libraryAssetAvailability,
+    previewVariantId,
   } from '../lib/library-bridge.js';
   import { assetAvailability, setAssetAvailability } from '../lib/library/library-availability.svelte.js';
   import { ViewerZoom } from '../lib/library/viewer-zoom.svelte.js';
@@ -122,7 +123,7 @@
   const placeholder = $derived(current ? placeholderFor(current) : null);
   const largeSrc = $derived.by(() => {
     void largeRevision;
-    return current ? libraryPreviewLargeUrl(current.asset_id) : null;
+    return current ? libraryPreviewLargeUrl(current.asset_id, previewVariantId(current)) : null;
   });
   const fullSrc = $derived.by(() => {
     void fullRevision;
@@ -205,7 +206,7 @@
     errored = false;
     try {
       await loadWithRetry(
-        () => libraryPreviewLarge(item.asset_id),
+        () => libraryPreviewLarge(item.asset_id, 'interactive', undefined, previewVariantId(item)),
         'large preview',
       );
       if (token !== largeToken) return;

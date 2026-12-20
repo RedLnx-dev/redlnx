@@ -49,10 +49,12 @@ async function pump() {
   running = false;
 }
 
-/// A settled frame of `photoPath` is on screen.
-export function noteSettledFrame(photoPath) {
-  if (!photoPath || !invoke || photoPath === lastOpened) return;
-  lastOpened = photoPath;
+/// A settled frame of `photoPath` (and optional `variantId`) is on screen.
+export function noteSettledFrame(photoPath, variantId = null) {
+  if (!photoPath || !invoke) return;
+  const key = `${photoPath}\0${variantId || ''}`;
+  if (key === lastOpened) return;
+  lastOpened = key;
   queued = photoPath;
   if (!running) void pump();
 }

@@ -143,7 +143,11 @@ impl MoodEnv {
                     .0
                     .lock()
                     .ok()
-                    .and_then(|guard| guard.as_ref().map(|session| session.photo_path == path))
+                    .and_then(|guard| {
+                        guard.as_ref().map(|session| {
+                            session.photo_path == path && session.active_mask_owner.is_none()
+                        })
+                    })
                     .unwrap_or(false);
                 if open {
                     super::develop_preview::mark_dirty(&state, path);

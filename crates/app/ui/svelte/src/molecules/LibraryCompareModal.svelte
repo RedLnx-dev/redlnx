@@ -32,6 +32,7 @@
     t,
     libraryPreviewLarge,
     libraryPreviewLargeUrl,
+    previewVariantId,
   } from '../lib/library-bridge.js';
 
   let { open, items = [], onclose } = $props();
@@ -50,7 +51,11 @@
     pan = { x: 0, y: 0 };
     error = '';
     const current = ++token;
-    Promise.all(items.map((item) => libraryPreviewLarge(item.asset_id)))
+    Promise.all(
+      items.map((item) =>
+        libraryPreviewLarge(item.asset_id, 'interactive', undefined, previewVariantId(item)),
+      ),
+    )
       .then(() => {
         if (current === token) sourceRevision += 1;
       })
@@ -59,7 +64,7 @@
 
   function sourceFor(item) {
     void sourceRevision;
-    return libraryPreviewLargeUrl(item.asset_id);
+    return libraryPreviewLargeUrl(item.asset_id, previewVariantId(item));
   }
 
   function swap() { ordered = [ordered[1], ordered[0]]; }

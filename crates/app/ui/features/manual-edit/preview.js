@@ -448,7 +448,8 @@ export function setupPreview({ imageEl, statusEl, areaEl, ghostEl } = {}) {
   /// Both transports ask: the readout describes the composed stack, not the
   /// bytes.
   function refreshColourTables() {
-    noteSettledFrame(getState().photoPath);
+    const { photoPath, activeVariantId } = getState();
+    noteSettledFrame(photoPath, activeVariantId);
     renderSession
       .getActiveColourTables()
       .then((readout) => setColourTables(readout))

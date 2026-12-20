@@ -258,13 +258,16 @@ pub async fn library_previews_purge(tier: Option<String>) -> Result<u64, String>
     let store = Store::new(super::library::library_pool().await?);
     // Developed previews are the photographer's edit, not camera cache: the
     // rebuild leaves them, and the pass then finds their files in place.
-    let keep: std::collections::HashSet<String> = store
+    let mut keep: std::collections::HashSet<String> = store
         .develop_preview_asset_ids()
         .await
         .map_err(|error| error.to_string())?
         .into_iter()
         .map(|id| id.to_string())
         .collect();
+    if let Ok(copy_ids) = store.live_virtual_copy_ids().await {
+        keep.extend(copy_ids.into_iter().map(|id| id.to_string()));
+    }
     let removed = tauri::async_runtime::spawn_blocking(move || {
         // A purge of every tier takes the face crops too: they are cut from
         // the same previews and come back when a card shows.

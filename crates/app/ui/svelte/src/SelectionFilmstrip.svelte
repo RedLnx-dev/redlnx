@@ -39,6 +39,7 @@
     libraryPreviewLargeUrl,
     libraryThumbnail,
     libraryThumbnailUrl,
+    previewVariantId,
   } from './lib/library-bridge.js';
   import {
     FILMSTRIP_PAGE_SIZE,
@@ -1020,7 +1021,9 @@
 
   $effect(() => {
     const swap = (event) => {
-      failed.delete(String(event.detail?.assetId));
+      const id = String(event.detail?.assetId ?? '');
+      const variantId = event.detail?.variantId ? String(event.detail.variantId) : '';
+      failed.delete(variantId ? `${id}:${variantId}` : id);
       thumbRevision += 1;
     };
     window.addEventListener('redlnx:library-preview-updated', swap);
@@ -1033,27 +1036,34 @@
 
   function thumbOf(asset) {
     void thumbRevision;
-    return libraryPreviewLargeUrl(asset.asset_id) || libraryThumbnailUrl(asset.asset_id);
+    const variantId = previewVariantId(asset);
+    return (
+      libraryPreviewLargeUrl(asset.asset_id, variantId) ||
+      libraryThumbnailUrl(asset.asset_id, variantId)
+    );
   }
 
   async function loadThumb(asset, devicePx = 0) {
-    const key = String(asset?.asset_id ?? '');
-    if (!key || pending.has(key) || recentlyFailed(key)) return;
-    const needThumb = !libraryThumbnailUrl(asset.asset_id);
-    const needLarge = devicePx > LARGE_FROM_PX && !libraryPreviewLargeUrl(asset.asset_id);
+    const assetId = String(asset?.asset_id ?? '');
+    const variantId = previewVariantId(asset);
+    const key = variantId ? `${assetId}:${variantId}` : assetId;
+    if (!assetId || pending.has(key) || recentlyFailed(key)) return;
+    const needThumb = !libraryThumbnailUrl(asset.asset_id, variantId);
+    const needLarge =
+      devicePx > LARGE_FROM_PX && !libraryPreviewLargeUrl(asset.asset_id, variantId);
     if (!needThumb && !needLarge) return;
     pending.add(key);
     try {
       if (needThumb) {
-        await libraryThumbnail(asset.asset_id, 'visible');
+        await libraryThumbnail(asset.asset_id, 'visible', undefined, variantId);
         thumbRevision += 1;
       }
       if (needLarge) {
-        await libraryPreviewLarge(asset.asset_id, 'background');
+        await libraryPreviewLarge(asset.asset_id, 'background', undefined, variantId);
         thumbRevision += 1;
       }
     } catch (_) {
-      if (!libraryThumbnailUrl(asset.asset_id)) failed.set(key, Date.now());
+      if (!libraryThumbnailUrl(asset.asset_id, variantId)) failed.set(key, Date.now());
     } finally {
       pending.delete(key);
     }

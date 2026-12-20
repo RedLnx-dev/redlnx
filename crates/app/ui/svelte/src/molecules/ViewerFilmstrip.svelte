@@ -29,7 +29,12 @@
   import Spinner from '../atoms/Spinner.svelte';
   import MotionOverlay from '../motion/MotionOverlay.svelte';
   import { presets } from '../motion/presets.js';
-  import { t, libraryThumbnail, libraryThumbnailUrl } from '../lib/library-bridge.js';
+  import {
+    t,
+    libraryThumbnail,
+    libraryThumbnailUrl,
+    previewVariantId,
+  } from '../lib/library-bridge.js';
   import { scrollStripOnWheel } from '../lib/wheel-scroll.js';
 
   let {
@@ -96,20 +101,22 @@
 
   function srcOf(item) {
     void thumbRevision;
-    return libraryThumbnailUrl(item.asset_id) ?? placeholderFor(item) ?? null;
+    return libraryThumbnailUrl(item.asset_id, previewVariantId(item)) ?? placeholderFor(item) ?? null;
   }
 
   async function loadThumb(item) {
     const id = item.asset_id;
-    if (!id || srcOf(item) || pending.has(id) || failed.has(id)) return;
-    pending.add(id);
+    const variantId = previewVariantId(item);
+    const key = variantId ? `${id}:${variantId}` : String(id ?? '');
+    if (!id || srcOf(item) || pending.has(key) || failed.has(key)) return;
+    pending.add(key);
     try {
-      await libraryThumbnail(id, 'visible');
+      await libraryThumbnail(id, 'visible', undefined, variantId);
       thumbRevision += 1;
     } catch {
-      failed.add(id);
+      failed.add(key);
     } finally {
-      pending.delete(id);
+      pending.delete(key);
     }
   }
 

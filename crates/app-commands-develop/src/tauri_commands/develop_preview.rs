@@ -59,40 +59,64 @@ pub fn install(app: AppHandle) {
 pub struct LibraryPreviewUpdated {
     pub asset_id: String,
     pub photo_path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variant_id: Option<String>,
 }
 
 /// Tell the library a photo's stored previews changed.
 pub(crate) fn notify_library_preview(asset_id: &str, photo_path: &str) {
+    notify_library_preview_variant(asset_id, photo_path, None);
+}
+
+/// Tell the library a photo's (or virtual copy's) stored previews changed.
+pub(crate) fn notify_library_preview_variant(
+    asset_id: &str,
+    photo_path: &str,
+    variant_id: Option<&str>,
+) {
     if let Some(app) = APP.get() {
         let _ = app.emit(
             LIBRARY_PREVIEW_UPDATED_EVENT,
             LibraryPreviewUpdated {
                 asset_id: asset_id.to_string(),
                 photo_path: photo_path.to_string(),
+                variant_id: variant_id.map(str::to_string),
             },
         );
     }
 }
 
-/// The open photo's library previews are stale (a save landed, or the open
-/// found them older than its develop): leaving it publishes them.
+/// The open photo's master library previews are stale (a save landed, or the
+/// open found them older than its develop): leaving it publishes them.
 pub(crate) fn mark_dirty(state: &AppState, photo_path: &std::path::Path) {
+    mark_dirty_for_owner(state, photo_path, None);
+}
+
+/// Mark the open session's active variant (`None` = master, `Some` = virtual
+/// copy) dirty so leaving it or switching variants publishes its stored
+/// previews in the background.
+pub(crate) fn mark_dirty_for_owner(
+    state: &AppState,
+    photo_path: &std::path::Path,
+    owner: Option<uuid::Uuid>,
+) {
     if let Ok(mut guard) = state.manual_edit.0.lock()
         && let Some(session) = guard.as_mut()
         && session.photo_path == photo_path
+        && session.active_mask_owner == owner
     {
         session.preview_dirty = true;
     }
 }
 
-/// The open session is being left: publish its photo in the background if it
-/// is dirty. Takes only Arcs out of the session, so the caller does not wait
-/// on the render.
+/// The open session (or active variant) is being left: publish it in the
+/// background if it is dirty. Takes only Arcs out of the session, so the
+/// caller does not wait on the render.
 pub(crate) fn publish_if_dirty(state: &AppState) {
     #[cfg(feature = "gpu")]
     {
         let large_dim = super::library_previews::configured_large_target();
-        let source = {
+        let (source, owner) = {
             let Ok(mut guard) = state.manual_edit.0.lock() else {
                 return;
             };
@@ -100,14 +124,17 @@ pub(crate) fn publish_if_dirty(state: &AppState) {
                 return;
             };
             session.preview_dirty = false;
-            super::look_thumbs::source_from_session(session, large_dim)
+            (
+                super::look_thumbs::source_from_session(session, large_dim),
+                session.active_mask_owner,
+            )
         };
         let Ok(source) = source else {
             return;
         };
         let pack = source.photo_pack(&state.pack_looks());
         tauri::async_runtime::spawn(async move {
-            if let Err(error) = publish(source, pack, large_dim).await {
+            if let Err(error) = publish(source, owner, pack, large_dim).await {
                 tracing::warn!(%error, "develop preview publish on leave failed");
             }
         });
@@ -116,9 +143,10 @@ pub(crate) fn publish_if_dirty(state: &AppState) {
     let _ = state;
 }
 
-/// Opening an edited photo (a catalog develop, an XMP develop or saved RedLnx
-/// history): when its stored files are not that develop yet, mark the session
-/// dirty so leaving the photo publishes it. Renders nothing. `true` = marked.
+/// Opening an edited photo (a catalog develop, an XMP develop, saved RedLnx
+/// history, or a virtual copy): when its stored files are not that develop yet,
+/// mark the session dirty so leaving it or switching variants publishes it.
+/// Renders nothing. `true` = marked.
 #[tauri::command]
 pub async fn publish_develop_preview(
     state: State<'_, AppState>,
@@ -127,16 +155,17 @@ pub async fn publish_develop_preview(
     let path = std::path::PathBuf::from(&photo_path);
     // An lrcat import's develop lives in the catalog, not in an XMP or in
     // RedLnx history: all three count as an edit.
-    let loaded_develop = {
+    let (loaded_develop, owner) = {
         let guard = state
             .manual_edit
             .0
             .lock()
             .map_err(|_| "manual-edit session lock poisoned")?;
         match guard.as_ref() {
-            Some(session) if session.photo_path == path => {
-                session.xmp_loaded || session.catalog_develop
-            }
+            Some(session) if session.photo_path == path => (
+                session.xmp_loaded || session.catalog_develop,
+                session.active_mask_owner,
+            ),
             _ => return Ok(false),
         }
     };
@@ -149,13 +178,36 @@ pub async fn publish_develop_preview(
     let Some(asset_uuid) = ids.get(&photo_path).copied() else {
         return Ok(false);
     };
+    let sidecar = redlnx_catalog::photo_sidecar_path(&path, &placement)
+        .map_err(|error| format!("failed to resolve the sidecar path: {error}"))?;
+    let root = super::library::previews_root();
+    if let Some(variant_uuid) = owner {
+        let vid = variant_uuid.to_string();
+        let stale = tauri::async_runtime::spawn_blocking(move || {
+            use redlnx_core::preview_store::{self, Tier};
+            let modified = |path: &std::path::Path| {
+                std::fs::metadata(path)
+                    .and_then(|meta| meta.modified())
+                    .ok()
+            };
+            let edited_at = modified(&sidecar);
+            let thumb_at = preview_store::stored_path(&root, &vid, Tier::Thumb)
+                .and_then(|thumb| modified(&thumb));
+            let large_kept = preview_store::has(&root, &vid, Tier::Large);
+            !(large_kept
+                && thumb_at.is_some_and(|written| edited_at.is_none_or(|edited| written >= edited)))
+        })
+        .await
+        .map_err(|error| format!("preview freshness task panicked: {error}"))?;
+        if stale {
+            mark_dirty_for_owner(&state, &path, Some(variant_uuid));
+        }
+        return Ok(stale);
+    }
     let developed = store
         .develop_preview_done(asset_uuid)
         .await
         .map_err(|error| error.to_string())?;
-    let sidecar = redlnx_catalog::photo_sidecar_path(&path, &placement)
-        .map_err(|error| format!("failed to resolve the sidecar path: {error}"))?;
-    let root = super::library::previews_root();
     let id = asset_uuid.to_string();
     let stale = tauri::async_runtime::spawn_blocking(move || {
         use redlnx_core::preview_store::{self, Tier};
@@ -185,7 +237,7 @@ pub async fn publish_develop_preview(
     .await
     .map_err(|error| format!("preview freshness task panicked: {error}"))?;
     if stale {
-        mark_dirty(&state, &path);
+        mark_dirty_for_owner(&state, &path, None);
     }
     Ok(stale)
 }
@@ -193,6 +245,7 @@ pub async fn publish_develop_preview(
 #[cfg(feature = "gpu")]
 async fn publish(
     source: super::look_thumbs::SettledSource,
+    owner: Option<uuid::Uuid>,
     pack: Option<redlnx_render::PostLut>,
     large_dim: u32,
 ) -> Result<Option<String>, String> {
@@ -205,33 +258,32 @@ async fn publish(
     let Some(asset_uuid) = ids.get(&photo_path).copied() else {
         return Ok(None);
     };
-    publish_asset(&store, asset_uuid, source, pack, large_dim)
-        .await
-        .map(Some)
+    match owner {
+        Some(variant_uuid) => {
+            publish_variant(asset_uuid, variant_uuid, source, pack, large_dim).await?;
+            Ok(Some(variant_uuid.to_string()))
+        }
+        None => publish_asset(&store, asset_uuid, source, pack, large_dim)
+            .await
+            .map(Some),
+    }
 }
 
-/// Write a developed photo's viewer preview and thumbnail from its settled
-/// source, both fitted on the device from one display tail, then mark them
-/// as its develop and tell the library. Returns the asset id.
 #[cfg(feature = "gpu")]
-pub(crate) async fn publish_asset(
-    store: &redlnx_catalog::Store,
-    asset_uuid: uuid::Uuid,
+async fn write_settled_tiers(
+    store_id: String,
     source: super::look_thumbs::SettledSource,
     pack: Option<redlnx_render::PostLut>,
     large_dim: u32,
-) -> Result<String, String> {
+) -> Result<(), String> {
     use redlnx_core::preview_store::{self, Tier};
     use redlnx_core::previews::{DEFAULT_WEBP_QUALITY, THUMB_MAX_DIM};
 
-    let photo_path = source.photo_path.to_string_lossy().into_owned();
-    let asset_id = asset_uuid.to_string();
     let root = super::library::previews_root();
     let quota = redlnx_app::governor::governor()
         .acquire(redlnx_app::governor::JobKind::DevelopPreview)
         .await;
     let cap_bytes = super::library_previews::configured_cap_bytes();
-    let id = asset_id.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
         let _quota = quota;
         let started = std::time::Instant::now();
@@ -246,7 +298,7 @@ pub(crate) async fn publish_asset(
             redlnx_render::color::OutputProfile::Srgb,
         ));
         let written =
-            preview_store::write_webp(&root, &id, Tier::Large, &large, DEFAULT_WEBP_QUALITY)
+            preview_store::write_webp(&root, &store_id, Tier::Large, &large, DEFAULT_WEBP_QUALITY)
                 .map_err(|error| format!("failed to write the viewer preview: {error}"))?;
         let bytes = std::fs::metadata(&written)
             .map(|meta| meta.len())
@@ -256,7 +308,7 @@ pub(crate) async fn publish_asset(
             &thumb,
             redlnx_render::color::OutputProfile::Srgb,
         ));
-        preview_store::write_webp(&root, &id, Tier::Thumb, &thumb, DEFAULT_WEBP_QUALITY)
+        preview_store::write_webp(&root, &store_id, Tier::Thumb, &thumb, DEFAULT_WEBP_QUALITY)
             .map_err(|error| format!("failed to write the thumbnail: {error}"))?;
         redlnx_common::trace_event!(
             "develop_preview",
@@ -267,7 +319,41 @@ pub(crate) async fn publish_asset(
         Ok(())
     })
     .await
-    .map_err(|error| format!("develop preview task panicked: {error}"))??;
+    .map_err(|error| format!("develop preview task panicked: {error}"))?
+}
+
+/// Write a developed virtual copy's viewer preview and thumbnail under its
+/// `variant_id`, leaving the master's stored previews untouched.
+#[cfg(feature = "gpu")]
+async fn publish_variant(
+    asset_uuid: uuid::Uuid,
+    variant_uuid: uuid::Uuid,
+    source: super::look_thumbs::SettledSource,
+    pack: Option<redlnx_render::PostLut>,
+    large_dim: u32,
+) -> Result<(), String> {
+    let photo_path = source.photo_path.to_string_lossy().into_owned();
+    let asset_id = asset_uuid.to_string();
+    let variant_id = variant_uuid.to_string();
+    write_settled_tiers(variant_id.clone(), source, pack, large_dim).await?;
+    notify_library_preview_variant(&asset_id, &photo_path, Some(&variant_id));
+    Ok(())
+}
+
+/// Write a developed photo's viewer preview and thumbnail from its settled
+/// source, both fitted on the device from one display tail, then mark them
+/// as its develop and tell the library. Returns the asset id.
+#[cfg(feature = "gpu")]
+pub(crate) async fn publish_asset(
+    store: &redlnx_catalog::Store,
+    asset_uuid: uuid::Uuid,
+    source: super::look_thumbs::SettledSource,
+    pack: Option<redlnx_render::PostLut>,
+    large_dim: u32,
+) -> Result<String, String> {
+    let photo_path = source.photo_path.to_string_lossy().into_owned();
+    let asset_id = asset_uuid.to_string();
+    write_settled_tiers(asset_id.clone(), source, pack, large_dim).await?;
     super::scene_sample::published(&photo_path);
     // The rebuild in Settings spares what this marks.
     if let Err(error) = store.mark_develop_preview_done(asset_uuid).await {

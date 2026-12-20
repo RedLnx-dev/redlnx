@@ -27,6 +27,7 @@ import {
   libraryPreviewLargeUrl,
   libraryThumbnail,
   libraryThumbnailUrl,
+  previewVariantId,
 } from '../library-bridge.js';
 import { setAssetAvailability } from './library-availability.svelte.js';
 
@@ -35,14 +36,20 @@ const pending = new Map();
 // file on a volume that came back, or a pass that has since written it.
 const FAILED_RETRY_MS = 60_000;
 const failed = new Map();
-const recentlyFailed = (id) => Date.now() - (failed.get(id) ?? -Infinity) < FAILED_RETRY_MS;
+const recentlyFailed = (key) => Date.now() - (failed.get(key) ?? -Infinity) < FAILED_RETRY_MS;
 const revisionChecks = new Set();
 let revision = $state(0);
 let revisionFrame = null;
 
+function thumbKey(assetId, variantId) {
+  return variantId ? `${assetId}:${variantId}` : String(assetId);
+}
+
 // A burst of updates (a Mood set, a publish pass) re-reads the grid once per frame.
 window.addEventListener('redlnx:library-preview-updated', (event) => {
-  failed.delete(String(event.detail?.assetId));
+  const id = String(event.detail?.assetId ?? '');
+  const variantId = event.detail?.variantId ? String(event.detail.variantId) : null;
+  failed.delete(thumbKey(id, variantId));
   scheduleRevision([() => true]);
 });
 
@@ -73,7 +80,11 @@ const wantsLarge = () => tileDevicePx > LARGE_FROM_PX;
 export function assetThumbnailUrl(asset) {
   void revision;
   if (!asset?.asset_id) return null;
-  return (wantsLarge() && libraryPreviewLargeUrl(asset.asset_id)) || libraryThumbnailUrl(asset.asset_id);
+  const variantId = previewVariantId(asset);
+  return (
+    (wantsLarge() && libraryPreviewLargeUrl(asset.asset_id, variantId)) ||
+    libraryThumbnailUrl(asset.asset_id, variantId)
+  );
 }
 
 export async function requestAssetThumbnails(items, { isCurrent = () => true } = {}) {
@@ -81,43 +92,49 @@ export async function requestAssetThumbnails(items, { isCurrent = () => true } =
   for (const asset of items || []) {
     if (!asset?.path || !asset?.asset_id) continue;
     const id = String(asset.asset_id);
-    if (libraryThumbnailUrl(id) && !(wantsLarge() && !libraryPreviewLargeUrl(id))) continue;
-    if (recentlyFailed(id)) continue;
-    const checks = pending.get(id);
+    const variantId = previewVariantId(asset);
+    const key = thumbKey(id, variantId);
+    if (
+      libraryThumbnailUrl(id, variantId) &&
+      !(wantsLarge() && !libraryPreviewLargeUrl(id, variantId))
+    ) {
+      continue;
+    }
+    if (recentlyFailed(key)) continue;
+    const checks = pending.get(key);
     if (checks) {
       checks.add(isCurrent);
       continue;
     }
-    pending.set(id, new Set([isCurrent]));
-    wanted.push(asset);
+    pending.set(key, new Set([isCurrent]));
+    wanted.push({ id, variantId, key });
   }
   if (!wanted.length) return;
 
   // The stored thumbnail does not read the original: the stat of every
   // original (a slow or sleeping disk) runs beside the thumbnails, not before.
-  void libraryAssetAvailability(wanted.map((asset) => String(asset.asset_id)))
+  void libraryAssetAvailability([...new Set(wanted.map((item) => item.id))])
     .catch(() => [])
     .then(setAssetAvailability);
   await Promise.all(
-    wanted.map(async (asset) => {
-      const id = String(asset.asset_id);
-      const needed = () => [...(pending.get(id) || [])].some((check) => check());
+    wanted.map(async ({ id, variantId, key }) => {
+      const needed = () => [...(pending.get(key) || [])].some((check) => check());
       try {
         if (!needed()) return;
-        if (!libraryThumbnailUrl(id)) {
-          await libraryThumbnail(id, 'visible', needed);
-          scheduleRevision(pending.get(id) || []);
+        if (!libraryThumbnailUrl(id, variantId)) {
+          await libraryThumbnail(id, 'visible', needed, variantId);
+          scheduleRevision(pending.get(key) || []);
         }
         // A tile scrolled away meanwhile is not worth a viewer-tier decode.
-        const checks = [...(pending.get(id) || [])];
+        const checks = [...(pending.get(key) || [])];
         if (wantsLarge() && checks.some((check) => check())) {
-          await libraryPreviewLarge(id, 'background', needed).catch(() => {});
+          await libraryPreviewLarge(id, 'background', needed, variantId).catch(() => {});
           scheduleRevision(checks);
         }
       } catch {
-        failed.set(id, Date.now());
+        failed.set(key, Date.now());
       } finally {
-        pending.delete(id);
+        pending.delete(key);
       }
     }),
   );

@@ -166,6 +166,23 @@ pub fn read_bytes(root: &Path, id: &str, tier: Tier, touch_on_serve: bool) -> Op
     std::fs::read(&path).ok()
 }
 
+/// Remove the thumb and large tiers of one id, if present on disk.
+pub fn remove(root: &Path, id: &str) {
+    for tier in TIERS {
+        let path = tier_path(root, id, tier);
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// Copy any stored thumb/large tiers of `from_id` to `to_id` atomically.
+pub fn copy_tiers(root: &Path, from_id: &str, to_id: &str) {
+    for tier in TIERS {
+        if let Some(bytes) = read_bytes(root, from_id, tier, false) {
+            let _ = write_encoded(root, to_id, tier, &bytes);
+        }
+    }
+}
+
 fn touch(path: &Path) {
     if let Ok(file) = std::fs::OpenOptions::new().write(true).open(path) {
         let _ = file.set_modified(SystemTime::now());

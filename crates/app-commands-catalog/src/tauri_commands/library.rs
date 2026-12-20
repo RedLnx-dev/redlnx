@@ -43,7 +43,8 @@ use tauri::Emitter;
 
 pub use redlnx_app::command_support::library::{
     library_database_url, library_open_failed, library_pool, library_pool_if_open,
-    library_preview_large_bytes, library_store_dir, previews_root, shutdown_library,
+    library_preview_large_bytes, library_preview_large_bytes_for, library_store_dir, previews_root,
+    shutdown_library,
 };
 
 /// The text tower sits in a registered model cache, so memory pressure can
@@ -574,10 +575,36 @@ pub(crate) fn invalidate_collection_cards() {
 }
 
 /// Store-first grid thumbnail resolved through the core preview contract.
+/// When `variant_id` names a virtual copy that already has a published preview,
+/// serves it directly; otherwise falls back to the master asset's thumbnail.
 #[tauri::command]
-pub async fn library_thumbnail(asset_id: String) -> Result<Vec<u8>, String> {
+pub async fn library_thumbnail(
+    asset_id: String,
+    variant_id: Option<String>,
+) -> Result<Vec<u8>, String> {
     let timing = super::library_timing::ThumbnailTimer::start();
     let result = async {
+        let root = previews_root();
+        if let Some(variant_id) = variant_id.filter(|id| !id.is_empty()) {
+            let variant_uuid: uuid::Uuid = variant_id
+                .parse()
+                .map_err(|error| format!("bad variant id: {error}"))?;
+            let vid = variant_uuid.to_string();
+            let copy_root = root.clone();
+            if let Some(bytes) = tauri::async_runtime::spawn_blocking(move || {
+                redlnx_core::preview_store::read_bytes(
+                    &copy_root,
+                    &vid,
+                    redlnx_core::preview_store::Tier::Thumb,
+                    false,
+                )
+            })
+            .await
+            .map_err(|error| format!("thumbnail task failed: {error}"))?
+            {
+                return Ok(bytes);
+            }
+        }
         let pool = library_pool().await?;
         let asset_id: uuid::Uuid = asset_id
             .parse()
@@ -587,7 +614,6 @@ pub async fn library_thumbnail(asset_id: String) -> Result<Vec<u8>, String> {
             .await
             .map_err(|error| error.to_string())?
             .ok_or_else(|| "asset has no file".to_string())?;
-        let root = previews_root();
         let id = asset_id.to_string();
         tauri::async_runtime::spawn_blocking(move || {
             let source =
@@ -741,8 +767,11 @@ pub async fn similar_photos(
 
 /// On-demand large viewer preview resolved through the core preview contract.
 #[tauri::command]
-pub async fn library_preview_large(asset_id: String) -> Result<Vec<u8>, String> {
-    library_preview_large_bytes(asset_id).await
+pub async fn library_preview_large(
+    asset_id: String,
+    variant_id: Option<String>,
+) -> Result<Vec<u8>, String> {
+    library_preview_large_bytes_for(asset_id, variant_id).await
 }
 
 /// The encoded viewer preview of `asset_id`, as the library viewer shows it.
