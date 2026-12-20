@@ -220,6 +220,8 @@
                   />
                 {:else if item.token}
                   <span class="ctx-swatch" style:background={item.token}></span>
+                {:else if item.text}
+                  <span class="ctx-chip-text">{item.text}</span>
                 {:else if item.icon}
                   <CollectionGlyph slug={item.icon} size={12} />
                 {:else}
@@ -456,5 +458,9 @@
     width: var(--space-sm);
     height: var(--space-sm);
     border-radius: var(--radius-pill);
+  }
+
+  .ctx-chip-text {
+    font: 700 var(--fs-2xs) / 1 var(--mono);
   }
 </style>

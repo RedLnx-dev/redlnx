@@ -63,7 +63,13 @@ export function subscribeLibraryBrowseMutations(run) {
 }
 
 export function mergedFacets() {
-  const merged = { ...(libraryFilter.facets || {}), ...libraryFilter.quick };
+  const base = { ...(libraryFilter.facets || {}) };
+  const quick = libraryFilter.quick || {};
+  if (quick.rating_min !== undefined || quick.rating_max !== undefined) {
+    delete base.rating_min;
+    delete base.rating_max;
+  }
+  const merged = { ...base, ...quick };
   return Object.keys(merged).length ? merged : null;
 }
 
@@ -106,6 +112,27 @@ export function toggleQuickFacet(field, value) {
   const quick = { ...libraryFilter.quick };
   if (quick[field] === value) delete quick[field];
   else quick[field] = value;
+  libraryFilter.quick = quick;
+  libraryFilter.kind = 'query';
+  libraryFilter.smartId = null;
+  libraryFilter.parsed = null;
+  libraryFilter.revision += 1;
+}
+
+export function setQuickRating(op, stars) {
+  const quick = { ...libraryFilter.quick };
+  delete quick.rating_min;
+  delete quick.rating_max;
+  if (stars != null) {
+    if (op === 'eq') {
+      quick.rating_min = stars;
+      quick.rating_max = stars;
+    } else if (op === 'lte') {
+      quick.rating_max = stars;
+    } else {
+      quick.rating_min = stars;
+    }
+  }
   libraryFilter.quick = quick;
   libraryFilter.kind = 'query';
   libraryFilter.smartId = null;

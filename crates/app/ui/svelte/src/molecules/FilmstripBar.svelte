@@ -38,6 +38,7 @@
   import {
     resetTrayFilter,
     setTrayFilterEnabled,
+    setTrayRating,
     toggleTrayFilter,
     trayFilter,
     trayFilterSet,
@@ -117,6 +118,7 @@
       enabled={trayFilter.enabled}
       onenabledchange={setTrayFilterEnabled}
       ontoggle={toggleTrayFilter}
+      onrating={setTrayRating}
       onclear={resetTrayFilter}
       canClear={trayFilterSet()}
     />

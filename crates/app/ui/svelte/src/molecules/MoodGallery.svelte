@@ -87,12 +87,26 @@
   import { provenanceKey } from '../lib/develop-style.js';
   import { isFilmstripCopy } from '../lib/filmstrip-scope.js';
   import { bumpLibraryData } from '../lib/library/library-filter.svelte.js';
-  import { GRADING_COLORS, GRADING_RATINGS } from '../lib/library/library-grading.js';
+  import {
+    GRADING_COLORS,
+    GRADING_RATINGS,
+    RATING_OPS,
+    formatRatingFilter,
+    ratingFacetsFor,
+    ratingOpOf,
+    ratingValueOf,
+  } from '../lib/library/library-grading.js';
   import { isEditablePhoto } from '../lib/library/photo-menu.js';
   import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
   import { runStyleBatch, undoStyleBatch } from '../lib/style-batch.js';
   import { coreStore, onStylesData, styleGenreKey, t } from '../lib/styles-bridge.js';
-  import { resetTrayFilter, toggleTrayFilter, trayFilter, trayFilterActive } from '../lib/tray-filter.svelte.js';
+  import {
+    resetTrayFilter,
+    setTrayRating,
+    toggleTrayFilter,
+    trayFilter,
+    trayFilterActive,
+  } from '../lib/tray-filter.svelte.js';
   import { trayScope } from '../lib/tray-scope.svelte.js';
   import { traySelectionAssets } from '../lib/tray-selection.svelte.js';
   import { flushDevelopAutosave } from '../../features/manual-edit/autosave.js';
@@ -185,10 +199,13 @@
         : t('manualEdit.stylePacks.applyToAll', { count: batchCount }),
   );
 
+  let batchRatingOp = $state('gte');
+
   function openBatchFilterMenu(event) {
     const anchor = event.currentTarget;
     const quick = trayFilter.enabled ? trayFilter.quick : {};
-    const activeRating = Number(quick.rating_min || 0);
+    const activeRating = ratingValueOf(quick);
+    const activeOp = activeRating !== null ? ratingOpOf(quick) : batchRatingOp;
     const activeColor = Number(quick.color_label || 0);
     openContextMenu(
       { currentTarget: anchor, preventDefault() {}, stopPropagation() {} },
@@ -211,16 +228,37 @@
         ],
         [
           {
+            id: 'filter-rating-op',
+            kind: 'chips',
+            label: t('catalog.ratingOp'),
+            items: RATING_OPS.map((op) => ({
+              key: op.key,
+              label: t(op.labelKey),
+              text: op.symbol,
+              selected: activeOp === op.key,
+            })),
+            onpick: (key) => {
+              if (!key) return;
+              batchRatingOp = key;
+              if (activeRating !== null) setTrayRating(key, activeRating);
+              openBatchFilterMenu({ currentTarget: anchor });
+            },
+          },
+          {
             id: 'filter-rating',
             kind: 'chips',
             label: t('catalog.gradingRatings'),
             items: GRADING_RATINGS.filter((value) => value > 0).map((value) => ({
               key: String(value),
-              label: t('catalog.gradingRating', { stars: value }),
+              label: formatRatingFilter(ratingFacetsFor(activeOp, value), t),
               glyph: { kind: 'rating', value: 1 },
               selected: activeRating === value,
             })),
-            onpick: (key) => toggleTrayFilter('rating_min', Number(key)),
+            onpick: (key) => {
+              const stars = Number(key);
+              batchRatingOp = activeOp;
+              setTrayRating(activeOp, activeRating === stars ? null : stars);
+            },
           },
           {
             id: 'filter-color',

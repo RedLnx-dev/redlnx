@@ -35,6 +35,7 @@
   import Tooltip from '../atoms/Tooltip.svelte';
   import {
     libraryFilter,
+    setQuickRating,
     toggleQuickFacet,
     resetLibraryQuery,
     hasActiveQuery,
@@ -490,6 +491,7 @@
           label={t('catalog.quickFiltersShow')}
           value={libraryFilter.quick}
           ontoggle={toggleQuickFacet}
+          onrating={setQuickRating}
           onclear={resetLibraryQuery}
           canClear={hasActiveQuery()}
           showMissing

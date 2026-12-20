@@ -24,7 +24,17 @@
 -->
 
 <script module>
-  import { GRADING_COLORS, GRADING_RATINGS } from '../lib/library/library-grading.js';
+  import {
+    GRADING_COLORS,
+    GRADING_RATINGS,
+    RATING_OPS,
+    formatRatingFilter,
+    nextRatingOp,
+    ratingFacetsFor,
+    ratingOpOf,
+    ratingOpSymbol,
+    ratingValueOf,
+  } from '../lib/library/library-grading.js';
 
   const RATINGS = GRADING_RATINGS.filter((value) => value > 0);
   const COLORS = GRADING_COLORS.filter((color) => color.value > 0);
@@ -39,6 +49,7 @@
   let {
     value = {},
     ontoggle,
+    onrating = null,
     onclear = null,
     canClear = false,
     showMissing = false,
@@ -50,12 +61,43 @@
   } = $props();
 
   let hoverStars = $state(0);
+  let preferredOp = $state('gte');
 
-  const stars = $derived(hoverStars || Number(value.rating_min || 0));
+  const activeRating = $derived(ratingValueOf(value));
+  const activeOp = $derived(activeRating !== null ? ratingOpOf(value) : preferredOp);
+  const activeOpMeta = $derived(RATING_OPS.find((item) => item.key === activeOp) ?? RATING_OPS[0]);
+  const stars = $derived(hoverStars || (activeRating ?? 0));
+
+  function applyRating(op, nextStars) {
+    preferredOp = op;
+    if (onrating) {
+      onrating(op, nextStars);
+      return;
+    }
+    if (nextStars == null) {
+      if (value.rating_min !== undefined) ontoggle?.('rating_min', value.rating_min);
+      if (value.rating_max !== undefined) ontoggle?.('rating_max', value.rating_max);
+    } else {
+      ontoggle?.('rating_min', nextStars);
+    }
+  }
+
+  function cycleRatingOp() {
+    const next = nextRatingOp(activeOp);
+    preferredOp = next;
+    if (activeRating !== null) applyRating(next, activeRating);
+  }
+
+  function pickStar(star) {
+    applyRating(activeOp, activeRating === star ? null : star);
+  }
 
   function changeCompactFilter(change) {
-    const field = change.kind === 'rating' ? 'rating_min' : change.kind === 'color' ? 'color_label'
-      : change.value === -1 ? 'reject' : 'pick';
+    if (change.kind === 'rating') {
+      applyRating(change.op ?? activeOp, change.value);
+      return;
+    }
+    const field = change.kind === 'color' ? 'color_label' : change.value === -1 ? 'reject' : 'pick';
     if (change.value === 0) {
       const fields = change.kind === 'flag' ? ['pick', 'reject'] : [field];
       for (const key of fields) {
@@ -104,7 +146,9 @@
     <span class="qf-compact">
       <LibraryGradingPicker
         filter
-        rating={value.rating_min || 0}
+        rating={activeRating ?? 0}
+        ratingOp={activeOp}
+        ratingSet={activeRating !== null}
         color={value.color_label || 0}
         flag={value.pick ? 1 : value.reject ? -1 : 0}
         busy={!enabled}
@@ -138,15 +182,23 @@
     aria-label={t('catalog.quickRatingFilter')}
     onpointerleave={() => (hoverStars = 0)}
   >
+    <button
+      type="button"
+      class="qf-op"
+      class:active={activeRating !== null || activeOp !== 'gte'}
+      title={t(activeOpMeta.labelKey)}
+      aria-label={`${t('catalog.ratingOp')}: ${t(activeOpMeta.labelKey)}`}
+      onclick={cycleRatingOp}
+    >{ratingOpSymbol(activeOp)}</button>
     {#each RATINGS as star (star)}
       <button
         type="button"
         class="qf-star"
         class:active={stars >= star}
-        aria-label={t('catalog.quickRating', { stars: star })}
-        aria-pressed={Number(value.rating_min || 0) === star}
+        aria-label={formatRatingFilter(ratingFacetsFor(activeOp, star), t)}
+        aria-pressed={activeRating === star}
         onpointerenter={() => (hoverStars = star)}
-        onclick={() => ontoggle?.('rating_min', star)}
+        onclick={() => pickStar(star)}
       >
         <GradingGlyph kind="rating" value={stars >= star ? 1 : 0} size={11} />
       </button>
@@ -283,6 +335,32 @@
   .qf-stars {
     display: inline-flex;
     align-items: center;
+  }
+
+  .qf-op {
+    display: grid;
+    place-items: center;
+    min-width: var(--space-md);
+    height: var(--space-md);
+    padding: 0 var(--space-3xs);
+    margin-right: var(--space-3xs);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font: 700 var(--fs-2xs) / 1 var(--mono);
+    cursor: pointer;
+  }
+
+  .qf-op:hover:not(:disabled) {
+    border-color: var(--border-light);
+    color: var(--text-bright);
+  }
+
+  .qf-op.active {
+    border-color: var(--primary-border);
+    background: var(--bg-input);
+    color: var(--primary);
   }
 
   .qf-star {

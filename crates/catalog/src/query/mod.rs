@@ -130,7 +130,6 @@ impl QueryIr {
             aperture_max,
             capture_from,
             capture_to,
-            rating_min,
             pick,
             reject,
             color_label,
@@ -148,6 +147,12 @@ impl QueryIr {
             located,
             workspace_id,
         );
+        // Any explicit rating bound replaces the whole parsed rating range so
+        // an explicit `<= 2` never collides with a parsed `>= 4`.
+        if explicit.rating_min.is_some() || explicit.rating_max.is_some() {
+            parsed.rating_min = explicit.rating_min;
+            parsed.rating_max = explicit.rating_max;
+        }
         if !explicit.any.is_empty() {
             parsed.any = explicit.any.clone();
         }

@@ -51,6 +51,72 @@ export const GRADING_FLAGS = [
   { value: 0, name: 'unflag' },
 ];
 
+export const RATING_OPS = [
+  { key: 'gte', symbol: '≥', labelKey: 'catalog.ratingOpGte' },
+  { key: 'eq', symbol: '=', labelKey: 'catalog.ratingOpEq' },
+  { key: 'lte', symbol: '≤', labelKey: 'catalog.ratingOpLte' },
+];
+
+export function ratingOpOf(facets) {
+  const min = facets?.rating_min;
+  const max = facets?.rating_max;
+  if (min != null && max != null && Number(min) === Number(max)) return 'eq';
+  if (max != null && min == null) return 'lte';
+  return 'gte';
+}
+
+export function ratingValueOf(facets) {
+  const min = facets?.rating_min;
+  const max = facets?.rating_max;
+  if (min != null && max != null && Number(min) === Number(max)) return Number(min);
+  if (max != null && min == null) return Number(max);
+  if (min != null) return Number(min);
+  return null;
+}
+
+export function nextRatingOp(op) {
+  if (op === 'gte') return 'eq';
+  if (op === 'eq') return 'lte';
+  return 'gte';
+}
+
+export function ratingFacetsFor(op, stars) {
+  if (stars == null || stars < 0) return { rating_min: null, rating_max: null };
+  if (op === 'eq') return { rating_min: stars, rating_max: stars };
+  if (op === 'lte') return { rating_min: null, rating_max: stars };
+  return { rating_min: stars, rating_max: null };
+}
+
+export function ratingOpSymbol(op) {
+  return op === 'eq' ? '=' : op === 'lte' ? '≤' : '≥';
+}
+
+export function ratingBadgeText(op, stars) {
+  if (stars == null) return '';
+  if (op === 'eq') return `=${stars}`;
+  if (op === 'lte') return `≤${stars}`;
+  return `${stars}+`;
+}
+
+export function formatRatingFilter(facets, tr) {
+  const min = facets?.rating_min;
+  const max = facets?.rating_max;
+  if (min == null && max == null) return '';
+  if (min != null && max != null) {
+    if (Number(min) === Number(max)) return tr('catalog.quickRatingEq', { stars: min });
+    return tr('catalog.quickRatingRange', { min, max });
+  }
+  if (max != null) return tr('catalog.quickRatingLte', { stars: max });
+  return tr('catalog.quickRating', { stars: min });
+}
+
+export function matchesRatingFacet(rating, facets) {
+  const value = Number(rating || 0);
+  if (facets?.rating_min != null && value < Number(facets.rating_min)) return false;
+  if (facets?.rating_max != null && value > Number(facets.rating_max)) return false;
+  return true;
+}
+
 const colorByValue = new Map(GRADING_COLORS.map((color) => [color.value, color]));
 
 export function colorToken(code) {

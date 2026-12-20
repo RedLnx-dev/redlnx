@@ -30,7 +30,9 @@
 // scope. The predicate serves the selection scope, which has no query, and
 // photos re-graded while a filter is on.
 
-const FIELDS = ['pick', 'reject', 'rating_min', 'color_label'];
+import { matchesRatingFacet, ratingFacetsFor } from './library/library-grading.js';
+
+const FIELDS = ['pick', 'reject', 'rating_min', 'rating_max', 'color_label'];
 
 // `enabled` is the master switch, separate from the chips, so switching off
 // keeps the chosen flags and stars. Off on open.
@@ -65,6 +67,18 @@ export function toggleTrayFilter(field, value) {
   trayFilter.revision += 1;
 }
 
+export function setTrayRating(op, stars) {
+  trayFilter.enabled = true;
+  const quick = { ...trayFilter.quick };
+  delete quick.rating_min;
+  delete quick.rating_max;
+  const bounds = ratingFacetsFor(op, stars);
+  if (bounds.rating_min != null) quick.rating_min = bounds.rating_min;
+  if (bounds.rating_max != null) quick.rating_max = bounds.rating_max;
+  trayFilter.quick = quick;
+  trayFilter.revision += 1;
+}
+
 export function resetTrayFilter() {
   if (!trayFilterSet()) return;
   trayFilter.quick = {};
@@ -77,7 +91,8 @@ export function trayFilterFacets() {
   const facets = {};
   if (quick.pick === true) facets.pick = true;
   if (quick.reject === true) facets.reject = true;
-  if (quick.rating_min) facets.rating_min = Number(quick.rating_min);
+  if (quick.rating_min !== undefined) facets.rating_min = Number(quick.rating_min);
+  if (quick.rating_max !== undefined) facets.rating_max = Number(quick.rating_max);
   if (quick.color_label) facets.color_label = Number(quick.color_label);
   return facets;
 }
@@ -87,7 +102,7 @@ export function matchesTrayFilter(asset) {
   const quick = trayFilter.quick;
   if (quick.pick === true && !asset?.pick) return false;
   if (quick.reject === true && !asset?.reject) return false;
-  if (quick.rating_min && Number(asset?.rating || 0) < Number(quick.rating_min)) return false;
+  if (!matchesRatingFacet(asset?.rating, quick)) return false;
   if (quick.color_label && Number(asset?.color_label || 0) !== Number(quick.color_label)) {
     return false;
   }

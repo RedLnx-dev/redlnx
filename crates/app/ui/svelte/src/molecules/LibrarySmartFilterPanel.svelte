@@ -27,7 +27,7 @@
   // The conditions this panel edits, grouped the way one rule of an
   // any/none group carries them (a range or the flag pair is one rule).
   const RULES = [
-    ['make'], ['model'], ['lens'], ['keyword'], ['source_id'], ['rating_min'], ['pick', 'reject'],
+    ['make'], ['model'], ['lens'], ['keyword'], ['source_id'], ['rating_min', 'rating_max'], ['pick', 'reject'],
     ['color_label'], ['iso_min', 'iso_max'], ['aperture_min', 'aperture_max'],
     ['focal_min', 'focal_max'], ['capture_from', 'capture_to'], ['captured_within'], ['developed'],
     ['folder'], ['collection_id'], ['filename'],
@@ -71,7 +71,14 @@
     ensureFolders,
     folderBrowse,
   } from '../lib/library/library-browse.svelte.js';
-  import { GRADING_COLORS } from '../lib/library/library-grading.js';
+  import {
+    GRADING_COLORS,
+    RATING_OPS,
+    formatRatingFilter,
+    ratingFacetsFor,
+    ratingOpOf,
+    ratingValueOf,
+  } from '../lib/library/library-grading.js';
   import { coreStore } from '../lib/store-bridge.js';
   import { userMessage } from '../../shared/user-error.js';
 
@@ -92,7 +99,8 @@
   let lens = $state('');
   let keyword = $state('');
   let sourceId = $state('');
-  let ratingMin = $state(0);
+  let ratingOp = $state('gte');
+  let ratingValue = $state(null);
   let flagMode = $state('any');
   let colorLabel = $state(0);
   let isoMin = $state('');
@@ -159,7 +167,8 @@
   lens = startFacets.lens || '';
   keyword = startFacets.keyword || '';
   sourceId = startFacets.source_id || '';
-  ratingMin = Number(startFacets.rating_min) || 0;
+  ratingOp = ratingOpOf(startFacets);
+  ratingValue = ratingValueOf(startFacets);
   flagMode = startFacets.pick === true ? 'picked'
     : startFacets.reject === true ? 'rejected'
       : startFacets.pick === false && startFacets.reject === false ? 'unflagged'
@@ -248,13 +257,17 @@
   }
 
   function ownFacets() {
+    const ratingBounds = ratingValue != null
+      ? ratingFacetsFor(ratingOp, ratingValue)
+      : { rating_min: null, rating_max: null };
     const facets = {
       make: make || null,
       model: model || null,
       lens: lens || null,
       keyword: keyword || null,
       source_id: sourceId || null,
-      rating_min: ratingMin > 0 ? ratingMin : null,
+      rating_min: ratingBounds.rating_min,
+      rating_max: ratingBounds.rating_max,
       pick: flagMode === 'picked' ? true : flagMode === 'unflagged' ? false : null,
       reject: flagMode === 'rejected' ? true : flagMode === 'unflagged' ? false : null,
       color_label: colorLabel > 0 ? colorLabel : null,
@@ -355,7 +368,8 @@
     lens = '';
     keyword = '';
     sourceId = '';
-    ratingMin = 0;
+    ratingOp = 'gte';
+    ratingValue = null;
     flagMode = 'any';
     colorLabel = 0;
     isoMin = '';
@@ -434,7 +448,7 @@
     } catch (_) { /* storage is a convenience */ }
   }
   const groupActive = $derived({
-    grading: ratingMin > 0 || flagMode !== 'any' || colorLabel > 0 || developMode !== 'any',
+    grading: ratingValue != null || flagMode !== 'any' || colorLabel > 0 || developMode !== 'any',
     camera: Boolean(make || model || lens || sourceId),
     exposure: [isoMin, isoMax, apertureMin, apertureMax, focalMin, focalMax].some((value) => String(value).trim() !== ''),
     date: Boolean(dateFrom || dateTo || num(withinAmount) > 0),
@@ -485,21 +499,35 @@
 {#snippet grading()}
   <div class="sf-row">
     <span class="sf-label">{t('catalog.filtersRating')}</span>
-    <span class="sf-stars" role="group" aria-label={t('catalog.filtersRating')}>
-      {#each [1, 2, 3, 4, 5] as stars (stars)}
-        <button
-          type="button"
-          class="sf-star"
-          class:active={stars <= ratingMin}
-          aria-label={t('catalog.quickRating', { stars })}
-          aria-pressed={stars <= ratingMin}
-          onclick={() => (ratingMin = ratingMin === stars ? 0 : stars)}
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-            <path d="M12 2 14.4 8.8 21.5 8.9 15.8 13.2 17.9 20.1 12 16 6.1 20.1 8.2 13.2 2.5 8.9 9.6 8.8Z" fill="currentColor" />
-          </svg>
-        </button>
-      {/each}
+    <span class="sf-rating">
+      <span class="sf-segment sf-rating-op" role="group" aria-label={t('catalog.ratingOp')}>
+        {#each RATING_OPS as op (op.key)}
+          <button
+            type="button"
+            class:active={ratingOp === op.key}
+            aria-pressed={ratingOp === op.key}
+            title={t(op.labelKey)}
+            aria-label={t(op.labelKey)}
+            onclick={() => (ratingOp = op.key)}
+          >{op.symbol}</button>
+        {/each}
+      </span>
+      <span class="sf-stars" role="group" aria-label={t('catalog.filtersRating')}>
+        {#each [1, 2, 3, 4, 5] as stars (stars)}
+          <button
+            type="button"
+            class="sf-star"
+            class:active={ratingValue != null && stars <= ratingValue}
+            aria-label={formatRatingFilter(ratingFacetsFor(ratingOp, stars), t)}
+            aria-pressed={ratingValue === stars}
+            onclick={() => (ratingValue = ratingValue === stars ? null : stars)}
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <path d="M12 2 14.4 8.8 21.5 8.9 15.8 13.2 17.9 20.1 12 16 6.1 20.1 8.2 13.2 2.5 8.9 9.6 8.8Z" fill="currentColor" />
+            </svg>
+          </button>
+        {/each}
+      </span>
     </span>
   </div>
   <div class="sf-row">
@@ -859,6 +887,22 @@
     font-size: var(--fs-xs);
   }
 
+  .sf-rating {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+  }
+
+  .sf-rating-op {
+    flex: none;
+  }
+
+  .sf-rating-op button {
+    min-width: 1.45rem;
+    padding-inline: var(--space-3xs);
+    font: 700 var(--fs-2xs) / 1 var(--mono);
+  }
+
   .sf-stars,
   .sf-colors {
     display: inline-flex;
@@ -869,7 +913,7 @@
   .sf-star {
     display: grid;
     place-items: center;
-    width: var(--space-lg);
+    width: var(--space-md);
     height: var(--space-lg);
     padding: 0;
     border: 0;

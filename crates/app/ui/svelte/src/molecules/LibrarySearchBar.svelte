@@ -43,6 +43,7 @@
   import { libraryChrome } from '../lib/library/library-chrome.svelte.js';
   import { publishHeader } from '../lib/library/library-header.svelte.js';
   import { collectionBrowse, ensureCollections } from '../lib/library/library-browse.svelte.js';
+  import { formatRatingFilter } from '../lib/library/library-grading.js';
 
   let {
     view = 'grid',
@@ -97,12 +98,17 @@
   // What narrows the photos shown: the filters set in the drawer and the dock,
   // and what the parser read in the search text.
   const applied = $derived(mergedFacets() || {});
-  const contextChips = $derived(
-    facetChips({
-      facets: { ...(libraryFilter.parsed?.facets || {}), ...applied },
+  const contextChips = $derived.by(() => {
+    const parsedFacets = { ...(libraryFilter.parsed?.facets || {}) };
+    if (applied.rating_min != null || applied.rating_max != null) {
+      delete parsedFacets.rating_min;
+      delete parsedFacets.rating_max;
+    }
+    return facetChips({
+      facets: { ...parsedFacets, ...applied },
       keyword_boost: libraryFilter.parsed?.keyword_boost,
-    }).filter((chip) => !(browseKind && chip.location)),
-  );
+    }).filter((chip) => !(browseKind && chip.location));
+  });
   // A condition read in the text leaves with the text, not from here.
   const removable = (chip) => chip.keys.some((key) => applied[key] != null);
   const clearable = $derived(contextChips.some((chip) => !chip.location && removable(chip)));
@@ -192,7 +198,9 @@
       chips.push({ key: `none:${index}:${text}`, text, keys: ['none'], excluded: index, location: false });
     });
     if (facets.filename) push(`${t('catalog.filtersFilename')} ${facets.filename}`, 'filename');
-    if (facets.rating_min != null) push(t('catalog.quickRating', { stars: facets.rating_min }), 'rating_min');
+    if (facets.rating_min != null || facets.rating_max != null) {
+      push(formatRatingFilter(facets, t), 'rating_min', 'rating_max');
+    }
     if (facets.pick === false && facets.reject === false) push(t('catalog.filtersFlagUnflagged'), 'pick', 'reject');
     else {
       const flag = (value, labelKey, key) => {

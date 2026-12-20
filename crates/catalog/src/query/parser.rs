@@ -261,12 +261,12 @@ fn parse_patterns(lower: &[String], consumed: &mut [bool], facets: &mut FacetFil
             }
             continue;
         }
-        if let Some((rating, extra)) = parse_rating(lower, index) {
-            if facets.rating_min.is_none() {
-                facets.rating_min = Some(rating);
-                consumed[index] = true;
-                if extra {
-                    consumed[index + 1] = true;
+        if let Some((min, max, count)) = parse_rating(lower, index) {
+            if facets.rating_min.is_none() && facets.rating_max.is_none() {
+                facets.rating_min = min;
+                facets.rating_max = max;
+                for slot in &mut consumed[index..index + count] {
+                    *slot = true;
                 }
             }
             continue;
@@ -494,13 +494,34 @@ fn parse_aperture(token: &str) -> Option<f32> {
     (0.5..=128.0).contains(&aperture).then_some(aperture)
 }
 
-fn parse_rating(lower: &[String], index: usize) -> Option<(i32, bool)> {
-    let rating: i32 = lower[index].parse().ok()?;
-    if !(1..=5).contains(&rating) {
+fn parse_rating(lower: &[String], index: usize) -> Option<(Option<i32>, Option<i32>, usize)> {
+    const RATING_WORDS: [&str; 4] = ["stelle", "stella", "stars", "star"];
+    let token = lower[index].as_str();
+    let (op, digits, word_index, count) =
+        if matches!(token, ">=" | "≥" | "<=" | "≤" | "=" | ">" | "<") {
+            (token, lower.get(index + 1)?.as_str(), index + 2, 3)
+        } else if let Some((op, rest)) = [">=", "≥", "<=", "≤", "=", ">", "<"]
+            .into_iter()
+            .find_map(|prefix| token.strip_prefix(prefix).map(|rest| (prefix, rest)))
+        {
+            (op, rest, index + 1, 2)
+        } else {
+            ("", token, index + 1, 2)
+        };
+    let word = lower.get(word_index)?.as_str();
+    if !RATING_WORDS.contains(&word) {
         return None;
     }
-    let next = lower.get(index + 1)?;
-    matches!(next.as_str(), "stelle" | "stella" | "stars" | "star").then_some((rating, true))
+    let rating: i32 = digits.parse().ok()?;
+    match op {
+        "" if (1..=5).contains(&rating) => Some((Some(rating), None, count)),
+        ">=" | "≥" if (0..=5).contains(&rating) => Some((Some(rating), None, count)),
+        "=" if (0..=5).contains(&rating) => Some((Some(rating), Some(rating), count)),
+        "<=" | "≤" if (0..=5).contains(&rating) => Some((None, Some(rating), count)),
+        ">" if (0..5).contains(&rating) => Some((Some(rating + 1), None, count)),
+        "<" if (1..=5).contains(&rating) => Some((None, Some(rating - 1), count)),
+        _ => None,
+    }
 }
 
 fn parse_year(token: &str) -> Option<i32> {

@@ -71,6 +71,7 @@ pub struct FacetFilter {
     pub capture_from: Option<DateTime<Utc>>,
     pub capture_to: Option<DateTime<Utc>>,
     pub rating_min: Option<i32>,
+    pub rating_max: Option<i32>,
     pub pick: Option<bool>,
     pub reject: Option<bool>,
     pub color_label: Option<i32>,
@@ -155,6 +156,7 @@ impl FacetFilter {
 
     fn needs_flags(&self) -> bool {
         self.rating_min.is_some()
+            || self.rating_max.is_some()
             || self.pick.is_some()
             || self.reject.is_some()
             || self.color_label.is_some()
@@ -1717,13 +1719,25 @@ pub(crate) fn push_facet_conditions(
     if let Some(capture_to) = facets.capture_to {
         builder.push(" AND a.capture_ts < ").push_bind(capture_to);
     }
-    if let Some(rating_min) = facets.rating_min {
+    if facets.rating_min.is_some() || facets.rating_max.is_some() {
         push_flag_condition(builder, asset_id_expr, |builder| {
-            builder
-                .push("(ef.flags & ")
-                .push_bind(crate::import::flags::RATING_MASK)
-                .push(") >= ")
-                .push_bind(rating_min);
+            if let Some(rating_min) = facets.rating_min {
+                builder
+                    .push("(ef.flags & ")
+                    .push_bind(crate::import::flags::RATING_MASK)
+                    .push(") >= ")
+                    .push_bind(rating_min);
+            }
+            if let Some(rating_max) = facets.rating_max {
+                if facets.rating_min.is_some() {
+                    builder.push(" AND ");
+                }
+                builder
+                    .push("(ef.flags & ")
+                    .push_bind(crate::import::flags::RATING_MASK)
+                    .push(") <= ")
+                    .push_bind(rating_max);
+            }
         });
     }
     if let Some(pick) = facets.pick {

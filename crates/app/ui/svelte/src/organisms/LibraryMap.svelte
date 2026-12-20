@@ -896,7 +896,7 @@
     if (reflected.searchResults !== members) members = reflected.searchResults;
     if (reflected.viewerItems !== viewerItems) viewerItems = reflected.viewerItems;
     const facets = extent?.query?.facets || libraryFilter.parsed?.facets || context.facets;
-    if (['rating_min', 'pick', 'reject', 'color_label'].some((field) => facets?.[field] != null)) refresh += 1;
+    if (['rating_min', 'rating_max', 'pick', 'reject', 'color_label'].some((field) => facets?.[field] != null)) refresh += 1;
   })));
 
   async function openPhoto(photoId) {

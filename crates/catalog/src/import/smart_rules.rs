@@ -71,17 +71,12 @@ fn apply_rule(facets: &mut FacetFilter, rule: &LrcatSmartRule) -> Option<()> {
     match (rule.criteria.as_str(), rule.operation.as_str()) {
         ("rating", ">=") => set(&mut facets.rating_min, value)?,
         ("rating", ">") => set(&mut facets.rating_min, value + 1)?,
-        // An upper bound is "none of: rating at least bound + 1".
         ("rating", "==") if (0..=5).contains(&value) => {
-            if value > 0 {
-                set(&mut facets.rating_min, value)?;
-            }
-            if value < 5 {
-                rating_below(facets, value + 1);
-            }
+            set(&mut facets.rating_min, value)?;
+            set(&mut facets.rating_max, value)?;
         }
-        ("rating", "<=") if (0..5).contains(&value) => rating_below(facets, value + 1),
-        ("rating", "<") if (1..=5).contains(&value) => rating_below(facets, value),
+        ("rating", "<=") if (0..=5).contains(&value) => set(&mut facets.rating_max, value)?,
+        ("rating", "<") if (1..=5).contains(&value) => set(&mut facets.rating_max, value - 1)?,
         ("pick", "==") if value == 1 => set(&mut facets.pick, true)?,
         ("pick", "==") if value == -1 => set(&mut facets.reject, true)?,
         // The lrcat format numbers the label slots red..purple as 1..5, the same
@@ -90,13 +85,6 @@ fn apply_rule(facets: &mut FacetFilter, rule: &LrcatSmartRule) -> Option<()> {
         _ => return None,
     }
     Some(())
-}
-
-fn rating_below(facets: &mut FacetFilter, excluded_min: i32) {
-    facets.none.push(FacetFilter {
-        rating_min: Some(excluded_min),
-        ..FacetFilter::default()
-    });
 }
 
 fn set<T: PartialEq>(slot: &mut Option<T>, value: T) -> Option<()> {

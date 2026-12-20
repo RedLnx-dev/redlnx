@@ -76,12 +76,21 @@
   import { portal } from '../lib/portal.js';
   import { watchFloating } from '../lib/floating-layer.js';
   import { menuReveal } from '../lib/menu-reveal.js';
-  import { colorToken, gradingChange } from '../lib/library/library-grading.js';
+  import {
+    RATING_OPS,
+    colorToken,
+    formatRatingFilter,
+    gradingChange,
+    ratingBadgeText,
+    ratingFacetsFor,
+  } from '../lib/library/library-grading.js';
 
   const HOVER_OPEN_MS = 1000;
 
   let {
     rating = 0,
+    ratingOp = 'gte',
+    ratingSet = null,
     color = 0,
     flag = 0,
     busy = false,
@@ -97,15 +106,22 @@
   let panelEl = $state(null);
   let rootEl = $state(null);
   let hoverRating = $state(null);
+  let localRatingOp = $state('gte');
   let hoverTimer = null;
 
   const openAxis = $derived(AXES.find((axis) => axis.kind === openKind) ?? null);
-  const shownRating = $derived(hoverRating ?? Number(rating || 0));
+  const hasRatingFilter = $derived(ratingSet ?? Number(rating || 0) > 0);
+  const shownRating = $derived(hoverRating ?? (filter && !hasRatingFilter ? 0 : Number(rating || 0)));
 
   function axisValue(kind) {
     if (kind === 'color') return Number(color || 0);
-    if (kind === 'rating') return Number(rating || 0);
+    if (kind === 'rating') return filter && !hasRatingFilter ? 0 : Number(rating || 0);
     return Number(flag || 0);
+  }
+
+  function axisSet(kind) {
+    if (kind === 'rating' && filter) return hasRatingFilter;
+    return axisValue(kind) !== 0;
   }
 
   function axisTone(kind) {
@@ -114,7 +130,9 @@
 
   function optionLabel(kind, option) {
     if (filter) {
-      if (kind === 'rating') return t('catalog.quickRating', { stars: option.value });
+      if (kind === 'rating') {
+        return formatRatingFilter(ratingFacetsFor(localRatingOp, option.value), t);
+      }
       if (kind === 'color') return t('catalog.quickColor', { name: option.name });
       return t(option.value === 1 ? 'catalog.quickPick' : 'catalog.quickReject');
     }
@@ -132,6 +150,7 @@
     stopHoverTimer();
     if (busy) return;
     claimOpen(close);
+    if (kind === 'rating' && filter) localRatingOp = ratingOp;
     openKind = kind;
     anchorEl = element;
     onopenchange?.(kind);
@@ -158,8 +177,23 @@
     hoverTimer = setTimeout(() => open(kind, element), HOVER_OPEN_MS);
   }
 
+  function chooseRatingOp(op) {
+    if (busy) return;
+    localRatingOp = op;
+    if (hasRatingFilter) {
+      onchange?.({ kind: 'rating', value: Number(rating || 0), op });
+    }
+  }
+
   function choose(value) {
     if (!openKind || busy) return;
+    if (filter && openKind === 'rating') {
+      const same = hasRatingFilter && Number(rating || 0) === value && ratingOp === localRatingOp;
+      const op = localRatingOp;
+      close();
+      onchange?.({ kind: 'rating', value: same ? null : value, op });
+      return;
+    }
     const change = gradingChange(openKind, axisValue(openKind) === value ? 0 : value);
     close();
     onchange?.(change);
@@ -200,7 +234,7 @@
     <button
       type="button"
       class="cell-grading-chip"
-      class:set={axisValue(axis.kind) !== 0}
+      class:set={axisSet(axis.kind)}
       class:ink={activeKind === axis.kind}
       disabled={busy}
       aria-haspopup="menu"
@@ -215,12 +249,12 @@
     >
       <GradingGlyph
         kind={axis.kind}
-        value={axisValue(axis.kind)}
+        value={axis.kind === 'rating' && filter ? (hasRatingFilter ? 1 : 0) : axisValue(axis.kind)}
         tone={axisTone(axis.kind)}
         size={11}
       />
-      {#if axis.kind === 'rating' && Number(rating || 0) > 0}
-        <span>{rating}{filter ? '+' : ''}</span>
+      {#if axis.kind === 'rating' && (filter ? hasRatingFilter : Number(rating || 0) > 0)}
+        <span>{filter ? ratingBadgeText(ratingOp, Number(rating || 0)) : rating}</span>
       {/if}
     </button>
   {/each}
@@ -235,12 +269,32 @@
     use:portal
     in:menuReveal={{ offset: 6 }}
   >
+    {#if filter && openAxis.kind === 'rating'}
+      <span class="cell-grading-ops" role="group" aria-label={t('catalog.ratingOp')}>
+        {#each RATING_OPS as op (op.key)}
+          <button
+            type="button"
+            class="cell-grading-op"
+            class:active={localRatingOp === op.key}
+            aria-pressed={localRatingOp === op.key}
+            title={t(op.labelKey)}
+            aria-label={t(op.labelKey)}
+            disabled={busy}
+            onclick={(event) => {
+              event.stopPropagation();
+              chooseRatingOp(op.key);
+            }}
+          >{op.symbol}</button>
+        {/each}
+      </span>
+      <span class="cell-grading-sep" aria-hidden="true"></span>
+    {/if}
     {#each openAxis.options as option (option.value)}
       <button
         type="button"
         role="menuitem"
         class="cell-grading-option"
-        class:active={axisValue(openAxis.kind) === option.value}
+        class:active={axisSet(openAxis.kind) && axisValue(openAxis.kind) === option.value}
         disabled={busy}
         aria-label={optionLabel(openAxis.kind, option)}
         onclick={(event) => {
@@ -325,6 +379,43 @@
     border-radius: var(--radius);
     background: var(--bg-elevated);
     box-shadow: var(--brut-shadow);
+  }
+
+  .cell-grading-ops {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+  }
+
+  .cell-grading-op {
+    display: grid;
+    place-items: center;
+    min-width: var(--space-md);
+    height: var(--space-lg);
+    padding: 0 var(--space-3xs);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font: 700 var(--fs-2xs) / 1 var(--mono);
+    cursor: pointer;
+  }
+
+  .cell-grading-op:hover:not(:disabled) {
+    border-color: var(--border-light);
+    color: var(--text-bright);
+  }
+
+  .cell-grading-op.active {
+    border-color: var(--primary-border);
+    background: var(--primary-bg);
+    color: var(--primary);
+  }
+
+  .cell-grading-sep {
+    width: 1px;
+    height: var(--space-md);
+    background: var(--border);
   }
 
   .cell-grading-option {
