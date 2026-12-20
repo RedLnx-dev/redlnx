@@ -85,7 +85,7 @@
     timezoneHours = 0;
     error = '';
     targets = [];
-    const ids = assets.map((asset) => String(asset.asset_id));
+    const ids = [...new Set(assets.map((asset) => String(asset.asset_id)))];
     libraryCaptureTimeTargets(ids)
       .then((rows) => {
         if (token !== loadToken) return;
@@ -120,7 +120,7 @@
     error = '';
     try {
       const result = await libraryCaptureTimeApply({
-        assetIds: assets.map((asset) => String(asset.asset_id)),
+        assetIds: [...new Set(assets.map((asset) => String(asset.asset_id)))],
         shiftSeconds,
         timezoneOffsetMinutes: Math.round(Number(timezoneHours || 0) * 60),
       });

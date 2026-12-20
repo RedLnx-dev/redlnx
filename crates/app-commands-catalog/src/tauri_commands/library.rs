@@ -439,6 +439,9 @@ pub async fn library_import_paths(
             }))
             .map_err(|error| format!("ingress failed: {error}"))?;
         drop_warm_results();
+        if report.added > 0 || report.refreshed > 0 {
+            invalidate_facet_vocab();
+        }
         if report.added > 0
             && let Err(error) = runtime.block_on(Store::new(pool.clone()).refresh_asset_estimate())
         {
@@ -1249,6 +1252,7 @@ pub async fn library_smart_collection_run(
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CaptureTimeApplyRequest {
     asset_ids: Vec<String>,
     shift_seconds: i64,
@@ -1380,6 +1384,8 @@ pub async fn library_capture_time_apply(
         restore_sidecars(&backups);
         return Err(error.to_string());
     }
+    drop_warm_results();
+    invalidate_collection_cards();
     Ok(CaptureTimeApplyResult {
         updated: corrections.len(),
     })

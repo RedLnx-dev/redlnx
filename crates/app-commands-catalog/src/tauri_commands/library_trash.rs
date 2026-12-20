@@ -427,6 +427,7 @@ pub async fn library_trash_restore(
         .await
         .map_err(|error| error.to_string())?;
     super::library::drop_warm_results();
+    super::library::invalidate_facet_vocab();
 
     let collections = super::library_collections::collections_dir();
     let store = Store::new(pool)

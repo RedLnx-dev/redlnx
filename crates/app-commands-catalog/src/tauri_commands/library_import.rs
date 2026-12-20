@@ -815,6 +815,7 @@ async fn register_round(
         .await
         .map_err(|error| error.to_string())?;
         super::library::drop_warm_results();
+        super::library::invalidate_facet_vocab();
         Store::new(pool.clone())
             .asset_ids_for_paths(&targets)
             .await

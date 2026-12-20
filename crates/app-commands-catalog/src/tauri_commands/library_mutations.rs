@@ -62,7 +62,9 @@ pub fn emit_library_mutation(app: &tauri::AppHandle, mut payload: LibraryMutatio
     payload.sequence = NEXT_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     super::library_map_scope::invalidate();
     super::library::drop_warm_results();
-    if payload.browse {
+    if payload.timeline && payload.browse {
+        super::library::invalidate_facet_vocab();
+    } else if payload.browse {
         super::library::invalidate_collection_cards();
     }
     if let Err(error) = app.emit(LIBRARY_CATALOG_MUTATED, payload) {
