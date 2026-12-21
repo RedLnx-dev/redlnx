@@ -39,7 +39,7 @@
 use bytemuck::{Pod, Zeroable};
 use rawler::CFA;
 
-use crate::operators::demosaic_bayer_rcd::{BORDER, MARGIN, fc};
+use crate::operators::demosaic_bayer_rcd::{BORDER, MARGIN, fc, pre_mul};
 use crate::pipeline::LinearImage;
 
 use super::super::super::context::GpuContext;
@@ -61,12 +61,14 @@ struct RcdParams {
     frame_h: i32,
     write_lo: i32,
     write_hi: i32,
+    wb: [f32; 4],
 }
 
 struct Pipelines {
     ppg_ring: wgpu::ComputePipeline,
     ppg_green: wgpu::ComputePipeline,
     ppg_redblue: wgpu::ComputePipeline,
+    ppg_unscale: wgpu::ComputePipeline,
     populate: wgpu::ComputePipeline,
     step_1_1: wgpu::ComputePipeline,
     step_1_2: wgpu::ComputePipeline,
@@ -96,6 +98,7 @@ fn pipelines(ctx: &GpuContext) -> &'static Pipelines {
             ppg_ring: p("ppg_border_ring"),
             ppg_green: p("ppg_border_green"),
             ppg_redblue: p("ppg_border_redblue"),
+            ppg_unscale: p("ppg_border_unscale"),
             populate: p("rcd_populate"),
             step_1_1: p("rcd_step_1_1"),
             step_1_2: p("rcd_step_1_2"),
@@ -164,6 +167,7 @@ pub fn demosaic_resident(
     ctx: &GpuContext,
     cfa_plane: &GpuPlane,
     cfa: &CFA,
+    wb_coeffs: [f32; 4],
 ) -> Result<GpuImage, String> {
     use redlnx_common::resource_budget::need;
     let (width, height) = (cfa_plane.width, cfa_plane.height);
@@ -179,7 +183,8 @@ pub fn demosaic_resident(
         ),
         _ => height,
     };
-    demosaic_resident_in_bands(ctx, cfa_plane, cfa, band_height)
+    let wb = pre_mul(wb_coeffs);
+    demosaic_resident_in_bands(ctx, cfa_plane, cfa, band_height, [wb[0], wb[1], wb[2], 1.0])
 }
 
 /// [`demosaic_resident`] on bands of `band_height` rows; the whole frame at
@@ -192,6 +197,7 @@ fn demosaic_resident_in_bands(
     cfa_plane: &GpuPlane,
     cfa: &CFA,
     band_height: u32,
+    wb: [f32; 4],
 ) -> Result<GpuImage, String> {
     let (width, height) = (cfa_plane.width, cfa_plane.height);
     if !dims_supported(width, height) {
@@ -224,6 +230,7 @@ fn demosaic_resident_in_bands(
         frame_h: height as i32,
         write_lo: 0,
         write_hi: height as i32,
+        wb,
     };
     let step = |pipeline: &'static wgpu::ComputePipeline,
                 params: &RcdParams,
@@ -247,6 +254,7 @@ fn demosaic_resident_in_bands(
             full,
         )?,
         step(&pl.ppg_redblue, &frame, &[(2, &out.buf)], full)?,
+        step(&pl.ppg_unscale, &frame, &[(2, &out.buf)], full)?,
     ];
     for b in bands {
         let params = RcdParams {
@@ -346,9 +354,10 @@ pub fn demosaic_image(
     width: u32,
     height: u32,
     cfa: &CFA,
+    wb_coeffs: [f32; 4],
 ) -> Result<LinearImage, String> {
     let plane = GpuPlane::upload(ctx, cfa_values, width, height)?;
-    let frame = demosaic_resident(ctx, &plane, cfa)?;
+    let frame = demosaic_resident(ctx, &plane, cfa, wb_coeffs)?;
     let mut image = LinearImage {
         width,
         height,

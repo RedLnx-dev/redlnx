@@ -38,10 +38,10 @@
 // Bayer default for Reference/FastPreview and the detail leg of `BayerDual`
 // (HighQuality).
 //
-// The CFA is consumed as-is, not white-balanced (like the X-Trans dt port and
-// the oracle). darktable divides the input by `processed_maximum` (`scaler`);
-// `frame.raw_value` is already normalised to ~[0,1], so `scaler == 1` and the
-// eps tolerances stay in their calibrated regime.
+// The CFA is white-balance-bracketed inside RCD (`pre_mul = wb / max(wb)` on
+// entry, divided back out on write): neutral edges stay balanced across R/G/B
+// in the directional and colour-difference passes while keeping samples in the
+// `[0, 1]` `EPS` regime, and the output stays camera-native linear RGB.
 //
 // Tile-rows run in parallel with per-thread scratch, as darktable's `DT_OMP`:
 // each writes a disjoint band of output rows (the valid interiors abut on the
@@ -97,9 +97,24 @@ fn hpf_v(cf: &[f32], indx: i32) -> f32 {
     )
 }
 
-/// Faithful darktable RCD Bayer demosaic. Returns camera-RGB linear, before
-/// colour matrix and WB, like every demosaic kernel. Non-WB, `scaler == 1`
-/// (see module header).
+/// Normalised WB multipliers `(0, 1]` used to bracket Bayer RCD so neutral
+/// edges have equal R/G/B scale inside the directional and colour-difference
+/// passes while keeping samples in the `[0, 1]` `EPS` regime. Falls back to
+/// unity when camera WB metadata is absent or invalid.
+pub(crate) fn pre_mul(wb_coeffs: [f32; 4]) -> [f32; 3] {
+    let Some(wb) = super::highlights::green_normalised_wb3(wb_coeffs) else {
+        return [1.0; 3];
+    };
+    let max_wb = wb[0].max(wb[1]).max(wb[2]);
+    let scaled = [wb[0] / max_wb, wb[1] / max_wb, wb[2] / max_wb];
+    if scaled.iter().any(|&v| !v.is_finite() || v <= 0.0) {
+        return [1.0; 3];
+    }
+    scaled
+}
+
+/// Faithful darktable RCD Bayer demosaic, WB-bracketed internally and returned
+/// as camera-RGB linear before colour matrix and WB, like every demosaic kernel.
 pub fn demosaic(frame: &RawLinearFrame, cfa: &CFA) -> Vec<[f32; 3]> {
     demosaic_cancellable(frame, cfa, &|| false).expect("never-abort")
 }
@@ -113,8 +128,9 @@ pub(crate) fn demosaic_cancellable(
     let height = frame.height;
 
     let inp = super::demosaic::input::active_cfa(frame);
+    let wb = pre_mul(frame.wb_coeffs());
 
-    rcd_demosaic(inp.as_ref(), width, height, cfa, should_abort)
+    rcd_demosaic(inp.as_ref(), width, height, cfa, wb, should_abort)
 }
 
 // Per-tile scratch, one set per rayon thread (for_each_init), reused across the
@@ -160,6 +176,7 @@ fn rcd_demosaic(
     width: usize,
     height: usize,
     cfa: &CFA,
+    wb: [f32; 3],
     should_abort: &(dyn Fn() -> bool + Sync),
 ) -> Option<Vec<[f32; 3]>> {
     let w = width as i32;
@@ -167,7 +184,7 @@ fn rcd_demosaic(
     let mut out = vec![[0.0f32; 3]; width * height];
 
     // rcd.c:126 — PPG fills the outer border ring; RCD overwrites the interior.
-    demosaic_ppg_border(&mut out, inp, width, height, cfa, BORDER);
+    demosaic_ppg_border(&mut out, inp, width, height, cfa, BORDER, wb);
     // rcd.c:127-128 — image too small for a tile: PPG-only result.
     if w < 2 * BORDER || h < 2 * BORDER {
         return Some(out);
@@ -228,6 +245,7 @@ fn rcd_demosaic(
                     th,
                     num_vertical,
                     num_horizontal,
+                    wb,
                     band,
                     band_row0,
                 );
@@ -253,6 +271,7 @@ fn rcd_tile(
     tile_horizontal: i32,
     num_vertical: i32,
     num_horizontal: i32,
+    wb: [f32; 3],
     band: &mut [[f32; 3]],
     band_row0: i32,
 ) {
@@ -284,14 +303,14 @@ fn rcd_tile(
         rgb.fill(0.0);
     }
 
-    // Step 0 (rcd.c:172-180): fill cfa + rough rgb init (scaler == 1 → safe_in
-    // is just max(0, in)).
+    // Step 0 (rcd.c:172-180): fill WB-balanced cfa + rough rgb init.
     for row in row_start..row_end {
         let c0 = fc(cfa, row, col_start);
         let c1 = fc(cfa, row, col_start + 1);
         for col in col_start..col_end {
             let indx = (row - row_start) * TS + (col - col_start);
-            let v = inp[(row * w + col) as usize].max(0.0);
+            let f = fc(cfa, row, col) as usize;
+            let v = inp[(row * w + col) as usize].max(0.0) * wb[f];
             cf[indx as usize] = v;
             rgb[(c0 * TSS + indx) as usize] = v;
             rgb[(c1 * TSS + indx) as usize] = v;
@@ -604,9 +623,9 @@ fn rcd_tile(
             let idx = (row - row_start) * TS + (col - col_start);
             let o = ((row - band_row0) * w + col) as usize;
             band[o] = [
-                rgb[idx as usize].max(0.0),
-                rgb[(TSS + idx) as usize].max(0.0),
-                rgb[(2 * TSS + idx) as usize].max(0.0),
+                rgb[idx as usize].max(0.0) / wb[0],
+                rgb[(TSS + idx) as usize].max(0.0) / wb[1],
+                rgb[(2 * TSS + idx) as usize].max(0.0) / wb[2],
             ];
         }
     }
@@ -624,9 +643,12 @@ fn demosaic_ppg_border(
     height: usize,
     cfa: &CFA,
     margin: i32,
+    wb: [f32; 3],
 ) {
     let w = width as i32;
     let h = height as i32;
+    let sample =
+        |y: i32, x: i32| -> f32 { inp[(y * w + x) as usize].max(0.0) * wb[fc(cfa, y, x) as usize] };
 
     // ppg.c:29-55 — border interpolate for outermost 3 pixels.
     for j in 0..h {
@@ -643,18 +665,19 @@ fn demosaic_ppg_border(
                 for x in (i - 1)..(i + 2) {
                     if y >= 0 && x >= 0 && y < h && x < w {
                         let f = fc(cfa, y, x) as usize;
-                        sum[f] += inp[(y * w + x) as usize].max(0.0);
+                        sum[f] += sample(y, x);
                         sum[f + 4] += 1.0;
                     }
                 }
             }
             let f = fc(cfa, j, i);
             let o = (j * w + i) as usize;
+            let centre = sample(j, i);
             for c in 0..3usize {
                 if c as i32 != f && sum[c + 4] > 0.0 {
                     out[o][c] = sum[c] / sum[c + 4];
                 } else {
-                    out[o][c] = inp[(j * w + i) as usize].max(0.0);
+                    out[o][c] = centre;
                 }
             }
             i += 1;
@@ -673,24 +696,23 @@ fn demosaic_ppg_border(
                 break;
             }
             let c = fc(cfa, j, i);
-            let base_in = (j * w + i) as usize;
-            let o = base_in;
-            let pc = inp[base_in].max(0.0);
+            let o = (j * w + i) as usize;
+            let pc = sample(j, i);
             let mut color = [0.0f32; 4];
             if c == 0 || c == 2 {
                 color[c as usize] = pc;
-                let pym = inp[base_in - width].max(0.0);
-                let pym2 = inp[base_in - 2 * width].max(0.0);
-                let pym3 = inp[base_in - 3 * width].max(0.0);
-                let py_m = inp[base_in + width].max(0.0);
-                let py_m2 = inp[base_in + 2 * width].max(0.0);
-                let py_m3 = inp[base_in + 3 * width].max(0.0);
-                let pxm = inp[base_in - 1].max(0.0);
-                let pxm2 = inp[base_in - 2].max(0.0);
-                let pxm3 = inp[base_in - 3].max(0.0);
-                let px_m = inp[base_in + 1].max(0.0);
-                let px_m2 = inp[base_in + 2].max(0.0);
-                let px_m3 = inp[base_in + 3].max(0.0);
+                let pym = sample(j - 1, i);
+                let pym2 = sample(j - 2, i);
+                let pym3 = sample(j - 3, i);
+                let py_m = sample(j + 1, i);
+                let py_m2 = sample(j + 2, i);
+                let py_m3 = sample(j + 3, i);
+                let pxm = sample(j, i - 1);
+                let pxm2 = sample(j, i - 2);
+                let pxm3 = sample(j, i - 3);
+                let px_m = sample(j, i + 1);
+                let px_m2 = sample(j, i + 2);
+                let px_m3 = sample(j, i + 3);
 
                 let guessx = (pxm + pc + px_m) * 2.0 - px_m2 - pxm2;
                 let diffx = (((pxm2 - pc).abs() + (px_m2 - pc).abs() + (pxm - px_m).abs()) * 3.0)
@@ -795,6 +817,23 @@ fn demosaic_ppg_border(
                 }
             }
             out[o] = color;
+            i += 1;
+        }
+    }
+
+    // Divide the WB bracket back out across the border ring after pass 3 has
+    // finished reading neighbouring channels.
+    for j in 0..h {
+        let mut i = 0i32;
+        while i < w {
+            if i == margin && j >= margin && j < h - margin {
+                i = w - margin;
+            }
+            if i == w {
+                break;
+            }
+            let o = (j * w + i) as usize;
+            out[o] = [out[o][0] / wb[0], out[o][1] / wb[1], out[o][2] / wb[2]];
             i += 1;
         }
     }

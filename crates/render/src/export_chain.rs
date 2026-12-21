@@ -745,6 +745,7 @@ type ResidentDemosaic = fn(
     &crate::gpu::GpuContext,
     &crate::gpu::spatial::GpuPlane,
     &rawler::CFA,
+    [f32; 4],
 ) -> std::result::Result<crate::gpu::spatial::GpuImage, String>;
 
 #[cfg(feature = "gpu")]
@@ -756,9 +757,15 @@ fn resident_demosaic(
 
     match method {
         DemosaicMethod::BayerRcd => Some(demosaic_rcd_gpu::demosaic_resident),
-        DemosaicMethod::XtransDt1 => Some(demosaic_markesteijn_gpu::demosaic_resident),
-        DemosaicMethod::BayerHalfSize => Some(demosaic_reduced_gpu::bayer_half_size_resident),
-        DemosaicMethod::XtransThirdSize => Some(demosaic_reduced_gpu::xtrans_third_size_resident),
+        DemosaicMethod::XtransDt1 => {
+            Some(|ctx, plane, cfa, _| demosaic_markesteijn_gpu::demosaic_resident(ctx, plane, cfa))
+        }
+        DemosaicMethod::BayerHalfSize => Some(|ctx, plane, cfa, _| {
+            demosaic_reduced_gpu::bayer_half_size_resident(ctx, plane, cfa)
+        }),
+        DemosaicMethod::XtransThirdSize => Some(|ctx, plane, cfa, _| {
+            demosaic_reduced_gpu::xtrans_third_size_resident(ctx, plane, cfa)
+        }),
         _ => None,
     }
 }
@@ -857,7 +864,7 @@ fn resident_stage(
         }
         timings.raw = started.elapsed();
         let started = std::time::Instant::now();
-        let frame = kernel(ctx, &plane, cfa)?;
+        let frame = kernel(ctx, &plane, cfa, raw.wb_coeffs())?;
         timings.demosaic = started.elapsed();
         drop(plane);
         if let Some(carry) = &headroom {

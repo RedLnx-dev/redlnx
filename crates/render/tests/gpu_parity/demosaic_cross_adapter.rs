@@ -223,8 +223,15 @@ fn demosaic_rcd_gpu_absolute_golden() {
     let plane = cfa_structured_plane(w, h);
     let frame = rcd_frame(w, h, plane.clone());
     let cfa = frame.cfa().expect("synthetic CFA").clone();
-    let gpu = spatial::demosaic_rcd_gpu::demosaic_image(ctx, &plane, w as u32, h as u32, &cfa)
-        .expect("gpu demosaic");
+    let gpu = spatial::demosaic_rcd_gpu::demosaic_image(
+        ctx,
+        &plane,
+        w as u32,
+        h as u32,
+        &cfa,
+        frame.wb_coeffs(),
+    )
+    .expect("gpu demosaic");
 
     // Two interior blocks and one inside the PPG ring, so the golden covers
     // both halves of the stage.
@@ -281,8 +288,15 @@ fn rcd_cpu_gpu_parity(w: usize, h: usize, pattern: &str) {
         height: h as u32,
         pixels: redlnx_render::operators::demosaic_bayer_rcd::demosaic(&frame, &cfa),
     };
-    let gpu = spatial::demosaic_rcd_gpu::demosaic_image(ctx, &plane, w as u32, h as u32, &cfa)
-        .expect("gpu demosaic");
+    let gpu = spatial::demosaic_rcd_gpu::demosaic_image(
+        ctx,
+        &plane,
+        w as u32,
+        h as u32,
+        &cfa,
+        frame.wb_coeffs(),
+    )
+    .expect("gpu demosaic");
 
     // Two axes, four classes: geometry says whose difference it is (float
     // order, or the CPU's tile scratch and PPG ring), magnitude what kind
@@ -312,10 +326,10 @@ fn rcd_cpu_gpu_parity(w: usize, h: usize, pattern: &str) {
 /// sites agree with the CPU port's own golden block to six decimals, and NVIDIA
 /// RTX 4070 / Vulkan reproduces all four inside the tolerance below.
 const RCD_GPU_GOLDEN: [[f32; 3]; 4] = [
-    [0.437857, 0.527028, 0.463235],
-    [0.451021, 0.533217, 0.474817],
-    [0.540368, 0.586130, 0.550224],
-    [0.228231, 0.200731, 0.200731],
+    [0.437857, 0.533418, 0.468362],
+    [0.433079, 0.533217, 0.470619],
+    [0.501078, 0.586130, 0.523970],
+    [0.213826, 0.200731, 0.200731],
 ];
 /// Sized on the CPU↔GPU spread measured away from a tile seam (2.4e-7 on the
 /// structured plane): a second adapter contracts its FMAs differently and lands
@@ -470,8 +484,15 @@ fn demosaic_danger_planes_gpu_golden() {
         let plane = cfa_danger_plane(w, h);
         let frame = rcd_frame_in(w, h, pattern, plane.clone());
         let cfa = frame.cfa().expect("synthetic CFA").clone();
-        let gpu = spatial::demosaic_rcd_gpu::demosaic_image(ctx, &plane, w as u32, h as u32, &cfa)
-            .expect("gpu demosaic");
+        let gpu = spatial::demosaic_rcd_gpu::demosaic_image(
+            ctx,
+            &plane,
+            w as u32,
+            h as u32,
+            &cfa,
+            frame.wb_coeffs(),
+        )
+        .expect("gpu demosaic");
         let label = format!("rcd {w}x{h} {pattern}");
         harness::assert_gpu_golden(&label, harness::image_values(&gpu), golden);
     }
@@ -491,11 +512,11 @@ fn demosaic_danger_planes_gpu_golden() {
 }
 
 const RCD_DANGER_GPU_GOLDEN: [[f64; 2]; 5] = [
-    [0.7127361820388757, 0.4051476811943],
-    [0.7101988715506384, 0.402046892648677],
-    [0.7102051570454868, 0.4020596147948325],
-    [0.7102641287636171, 0.4019122970272661],
-    [0.7102865519574909, 0.4019227898736784],
+    [0.710256605613251, 0.40287467936693105],
+    [0.7096879423300063, 0.3914571725229025],
+    [0.7096437671855909, 0.3915567033415895],
+    [0.7097565753146193, 0.39163225956065484],
+    [0.7096690661690449, 0.3914636164081086],
 ];
 const MARKESTEIJN_DANGER_GPU_GOLDEN: [f64; 2] = [0.7071539213513939, 0.4018091042790294];
 

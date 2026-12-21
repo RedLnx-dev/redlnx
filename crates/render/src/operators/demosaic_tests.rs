@@ -106,10 +106,44 @@ fn wb_colour_cast_canary_keeps_demosaic_non_premultiplied() {
         );
         let a = demosaic_to_camera_linear(&neutral, DemosaicIntent::Reference, None).unwrap();
         let b = demosaic_to_camera_linear(&tungsten, DemosaicIntent::Reference, None).unwrap();
-        assert_eq!(
-            a.pixels, b.pixels,
-            "{pattern}: WB leaked into the non-WB demosaic seam"
-        );
+        if pattern == XTRANS {
+            assert_eq!(
+                a.pixels, b.pixels,
+                "{pattern}: WB leaked into the non-WB demosaic seam"
+            );
+        } else {
+            // Bayer RCD brackets WB internally and divides it back out:
+            // interpolated channels respond to WB, while measured photosites
+            // stay in camera-native linear scale (never WB-premultiplied).
+            let cfa = neutral.cfa().expect("synthetic CFA");
+            let mut max_measured_dev = 0.0f32;
+            let mut sum_a = [0.0f64; 3];
+            let mut sum_b = [0.0f64; 3];
+            for y in 0..height {
+                for x in 0..width {
+                    let idx = y * width + x;
+                    let f =
+                        crate::operators::demosaic_bayer_rcd::fc(cfa, y as i32, x as i32) as usize;
+                    max_measured_dev =
+                        max_measured_dev.max((a.pixels[idx][f] - b.pixels[idx][f]).abs());
+                    for c in 0..3 {
+                        sum_a[c] += f64::from(a.pixels[idx][c]);
+                        sum_b[c] += f64::from(b.pixels[idx][c]);
+                    }
+                }
+            }
+            assert!(
+                max_measured_dev <= 1.0e-6,
+                "{pattern}: WB leaked into camera-linear output scale (measured dev {max_measured_dev})"
+            );
+            for c in 0..3 {
+                let ratio = sum_b[c] / sum_a[c].max(1e-9);
+                assert!(
+                    (ratio - 1.0).abs() < 0.05,
+                    "{pattern}: ch{c} mean shifted by WB factor (ratio {ratio:.4})"
+                );
+            }
+        }
     }
 }
 

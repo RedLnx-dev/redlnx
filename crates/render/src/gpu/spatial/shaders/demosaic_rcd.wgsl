@@ -49,6 +49,10 @@ struct Params {
     frame_h: i32,
     write_lo: i32,
     write_hi: i32,
+    wb0: f32,
+    wb1: f32,
+    wb2: f32,
+    wb_pad: f32,
 };
 
 @group(0) @binding(0) var<uniform> P: Params;
@@ -80,6 +84,16 @@ fn fc(row: i32, col: i32) -> i32 {
     return i32(select(top, bottom, ((P.y0 + row) & 1) == 1));
 }
 
+fn wb_gain(c: i32) -> f32 {
+    if (c == 0) {
+        return P.wb0;
+    }
+    if (c == 1) {
+        return P.wb1;
+    }
+    return P.wb2;
+}
+
 fn sqrf(a: f32) -> f32 {
     return a * a;
 }
@@ -108,7 +122,7 @@ fn write_rgb(c: i32, idx: i32, value: f32) {
 }
 
 fn cfa_at(row: i32, col: i32) -> f32 {
-    return max(0.0, cfa_in[row * P.w + col]);
+    return max(0.0, cfa_in[row * P.w + col]) * wb_gain(fc(row, col));
 }
 
 // Index into the half-width planes (low pass, P/Q high pass and discrimination):
@@ -270,14 +284,31 @@ fn ppg_border_redblue(@builtin(global_invocation_id) gid: vec3<u32>) {
     rgba[o] = colour;
 }
 
+// Divide the WB bracket back out across the outer `ppg_margin` frame after
+// `ppg_border_redblue` has finished reading neighbouring channels.
+@compute @workgroup_size(16, 16)
+fn ppg_border_unscale(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let col = i32(gid.x);
+    let row = i32(gid.y);
+    if (col >= P.w || row >= P.h) {
+        return;
+    }
+    let m = P.ppg_margin;
+    if (col >= m && col < P.w - m && row >= m && row < P.h - m) {
+        return;
+    }
+    let o = row * P.w + col;
+    let c = rgba[o];
+    rgba[o] = vec4<f32>(c.x / P.wb0, c.y / P.wb1, c.z / P.wb2, 1.0);
+}
+
 // ---------------------------------------------------------------------------
 // RCD body (rcd.c:154-382 / demosaic_rcd.cl). Domains are the Rust port's, not
 // the .cl file's: the two differ by a pixel at several steps, and the fringe
 // each one leaves unwritten is read further in.
 // ---------------------------------------------------------------------------
 
-// rcd.c:172-180 — cfa plus the rough rgb init. `scaler == 1` here (the frame is
-// already black/white-normalised), so the populate is max(0, sample).
+// rcd.c:172-180 — WB-balanced cfa plus the rough rgb init.
 @compute @workgroup_size(16, 16)
 fn rcd_populate(@builtin(global_invocation_id) gid: vec3<u32>) {
     let col = i32(gid.x);
@@ -286,7 +317,7 @@ fn rcd_populate(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
     let idx = row * P.w + col;
-    let value = max(0.0, cfa_in[(P.y0 + row) * P.w + col]);
+    let value = max(0.0, cfa_in[(P.y0 + row) * P.w + col]) * wb_gain(fc(row, col));
     cfa[idx] = value;
     write_rgb(fc(row, 0), idx, value);
     write_rgb(fc(row, 1), idx, value);
@@ -567,9 +598,9 @@ fn rcd_write_output(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     let idx = row * P.w + col;
     rgba[frame_row * P.w + col] = vec4<f32>(
-        max(rgb0[idx], 0.0),
-        max(rgb1[idx], 0.0),
-        max(rgb2[idx], 0.0),
+        max(rgb0[idx], 0.0) / P.wb0,
+        max(rgb1[idx], 0.0) / P.wb1,
+        max(rgb2[idx], 0.0) / P.wb2,
         1.0
     );
 }
