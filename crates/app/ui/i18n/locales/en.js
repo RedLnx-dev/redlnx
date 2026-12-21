@@ -2363,7 +2363,9 @@ export const messages = {
       "range": "Range",
       "depth": "Depth",
       "purity": "Purity",
-      "skin": "Skin guard"
+      "skin": "Skin guard",
+      "skinProtect": "Protect",
+      "skinOnly": "Only skin"
     },
     "colorGrading": {
       "shadows": "Shadows",

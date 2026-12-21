@@ -51,5 +51,6 @@ fn color_grading(@builtin(global_invocation_id) gid: vec3<u32>) {
         mix(P.op.luma_add[k], P.op.luma_add[k + 1u], knot.y),
         mix(P.op.luma_scale[k], P.op.luma_scale[k + 1u], knot.y),
         P.op.exposure.y,
+        P.op.exposure.z,
     );
 }

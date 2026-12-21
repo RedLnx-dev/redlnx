@@ -40,7 +40,8 @@ struct ColorGradingParams {
     chroma: array<vec4<f32>, COLOR_GRADING_KNOTS>,
     luma_add: array<vec4<f32>, COLOR_GRADING_KNOTS>,
     luma_scale: array<vec4<f32>, COLOR_GRADING_KNOTS>,
-    // x: GradingPlan::after_exposure's Oklab gain, y: its inverse.
+    // x: GradingPlan::after_exposure's Oklab gain, y: its inverse,
+    // z: skin guard fraction in [-1, 1] (0 is off).
     exposure: vec4<f32>,
 };
 
@@ -116,6 +117,7 @@ fn apply_color_grading_weights(
     luma_add: vec4<f32>,
     luma_scale: vec4<f32>,
     inverse_gain: f32,
+    skin_amount: f32,
 ) -> vec4<f32> {
     let luminance = vec4<f32>(pushes[0].z, pushes[1].z, pushes[2].z, pushes[3].z);
     let scale = 1.0 + dot(luminance, luma_scale);
@@ -124,8 +126,18 @@ fn apply_color_grading_weights(
         dot(vec4<f32>(pushes[0].x, pushes[1].x, pushes[2].x, pushes[3].x), chroma),
         dot(vec4<f32>(pushes[0].y, pushes[1].y, pushes[2].y, pushes[3].y), chroma),
     );
-    let graded = bound_ab_to_ap1(lab * scale + push, length(lab.yz)) * inverse_gain;
-    return vec4<f32>(oklab_to_linear_rgb(graded), source.a);
+    var graded = bound_ab_to_ap1(lab * scale + push, length(lab.yz));
+    if (skin_amount != 0.0) {
+        let skin = colorist_skin_likelihood_lab(
+            lab,
+            COLORIST_SKIN_HUE,
+            COLORIST_SKIN_BAND,
+            COLORIST_SKIN_CEILING,
+        );
+        let keep = colorist_skin_keep(skin_amount, skin);
+        graded = mix(lab, graded, keep);
+    }
+    return vec4<f32>(oklab_to_linear_rgb(graded * inverse_gain), source.a);
 }
 
 fn film_srgb_encode(value: f32) -> f32 {

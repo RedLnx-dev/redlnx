@@ -75,19 +75,40 @@ fn colorist_depth(moved: vec3<f32>, input: vec3<f32>, depth: f32, full: f32) -> 
     return moved * (1.0 - depth * content * content);
 }
 
-// skin::likelihood.
-fn colorist_skin(c: vec3<f32>, params: ColoristParams) -> f32 {
-    let lab = linear_rgb_to_oklab(c);
+// skin::likelihood_lab.
+fn colorist_skin_likelihood_lab(
+    lab: vec3<f32>,
+    hue_window: vec3<f32>,
+    band: vec4<f32>,
+    ceiling: vec2<f32>,
+) -> f32 {
     let chroma = length(lab.yz);
     if (lab.x <= 1e-6 || chroma <= 1e-6) {
         return 0.0;
     }
-    let distance = positive_mod(degrees(atan2(lab.z, lab.y)) - params.skin_hue.x + 180.0, 360.0) - 180.0;
-    let hue = smoothstep_reference(params.skin_hue.z, params.skin_hue.y, abs(distance));
+    let distance = positive_mod(degrees(atan2(lab.z, lab.y)) - hue_window.x + 180.0, 360.0) - 180.0;
+    let hue = smoothstep_reference(hue_window.z, hue_window.y, abs(distance));
     let s = chroma / lab.x;
-    let band = params.skin_band;
-    let light = 1.0 - smoothstep_reference(params.levels.x, params.levels.y, lab.x);
+    let light = 1.0 - smoothstep_reference(ceiling.x, ceiling.y, lab.x);
     return hue * smoothstep_reference(band.x, band.y, s) * (1.0 - smoothstep_reference(band.z, band.w, s)) * light;
+}
+
+// skin::keep.
+fn colorist_skin_keep(skin_amount: f32, skin: f32) -> f32 {
+    if (skin_amount < 0.0) {
+        return 1.0 + skin_amount * (1.0 - skin);
+    }
+    return 1.0 - skin_amount * skin;
+}
+
+// skin::likelihood.
+fn colorist_skin(c: vec3<f32>, params: ColoristParams) -> f32 {
+    return colorist_skin_likelihood_lab(
+        linear_rgb_to_oklab(c),
+        params.skin_hue.xyz,
+        params.skin_band,
+        params.levels.xy,
+    );
 }
 
 fn apply_colorist(source: vec4<f32>, params: ColoristParams) -> vec4<f32> {
@@ -104,9 +125,6 @@ fn apply_colorist(source: vec4<f32>, params: ColoristParams) -> vec4<f32> {
     moved = vec3<f32>(y) + (moved - vec3<f32>(y)) * params.values.x;
     moved = colorist_depth(AP1_TO_REC2020 * moved, c, params.values.y, params.levels.z);
     let skin = colorist_skin(c, params);
-    var keep = 1.0 - params.values.z * skin;
-    if (params.values.z < 0.0) {
-        keep = 1.0 + params.values.z * (1.0 - skin);
-    }
+    let keep = colorist_skin_keep(params.values.z, skin);
     return vec4<f32>(bound_push_to_ap1(c, c + keep * (moved - c)), source.a);
 }

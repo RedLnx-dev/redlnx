@@ -349,7 +349,8 @@ pub(crate) struct GradingPlan {
     pub luma_add: [[f32; 4]; KNOTS],
     pub luma_scale: [[f32; 4]; KNOTS],
     /// x: the Oklab gain of [`GradingPlan::after_exposure`], y: its inverse;
-    /// 1 grades the buffer as is.
+    /// z: skin guard fraction in `[-1, 1]` (0 is off); 1 grades the buffer as
+    /// is.
     pub exposure: [f32; 4],
 }
 
@@ -428,9 +429,17 @@ impl GradingPlan {
     pub(crate) fn after_exposure(self, exposure_ev: f32) -> Self {
         let gain = (exposure_ev / 3.0).exp2();
         Self {
-            exposure: [gain, 1.0 / gain, 0.0, 0.0],
+            exposure: [gain, 1.0 / gain, self.exposure[2], 0.0],
             ..self
         }
+    }
+
+    /// `skin_percent` is `ColoristSettings::skin` (`-100..=100`): positive
+    /// protects skin from the grade, negative restricts the grade to skin, 0
+    /// is off.
+    pub(crate) fn with_skin_guard(mut self, skin_percent: f32) -> Self {
+        self.exposure[2] = crate::operators::colour::colorist::skin_fraction(skin_percent);
+        self
     }
 
     /// One Oklab pixel through the row; the shader's `apply_color_grading_weights`.
@@ -478,30 +487,59 @@ pub fn apply_after_exposure(
     params: &ColorGradingParams,
     exposure_ev: f32,
 ) {
+    apply_after_exposure_with_skin(image, params, exposure_ev, 0.0);
+}
+
+/// Like [`apply_after_exposure`], modulated by `skin_percent`
+/// (`ColoristSettings::skin` in `-100..=100`).
+pub fn apply_after_exposure_with_skin(
+    image: &mut LinearImage,
+    params: &ColorGradingParams,
+    exposure_ev: f32,
+    skin_percent: f32,
+) {
     if is_identity(params) {
         return;
     }
-    let plan = GradingPlan::resolve(params).after_exposure(exposure_ev);
+    let plan = GradingPlan::resolve(params)
+        .after_exposure(exposure_ev)
+        .with_skin_guard(skin_percent);
+    let skin_amount = plan.exposure[2];
     let [gain, inverse, ..] = plan.exposure.map(f32x8::splat);
     let width = image.width as usize;
     process_oklab_simd(&mut image.pixels, width, |big_l, a, b| {
         let (big_l, a, b) = (big_l * gain, a * gain, b * gain);
         let before = (a * a + b * b).sqrt();
-        let (l, a, b) = (big_l.to_array(), a.to_array(), b.to_array());
+        let (l_arr, a_arr, b_arr) = (big_l.to_array(), a.to_array(), b.to_array());
         let mut out = [[0.0f32; 8]; 3];
         for lane in 0..8 {
-            let graded = plan.grade(l[lane], a[lane], b[lane]);
+            let graded = plan.grade(l_arr[lane], a_arr[lane], b_arr[lane]);
             for channel in 0..3 {
                 out[channel][lane] = graded[channel];
             }
         }
-        let graded_l = f32x8::from(out[0]);
-        let (graded_a, graded_b) = crate::operators::basic::vibrance_saturation::bound_ab_to_ap1(
-            graded_l,
-            f32x8::from(out[1]),
-            f32x8::from(out[2]),
-            before,
-        );
+        let mut graded_l = f32x8::from(out[0]);
+        let (mut graded_a, mut graded_b) =
+            crate::operators::basic::vibrance_saturation::bound_ab_to_ap1(
+                graded_l,
+                f32x8::from(out[1]),
+                f32x8::from(out[2]),
+                before,
+            );
+        if skin_amount != 0.0 {
+            let mut keep = [0.0f32; 8];
+            for lane in 0..8 {
+                let likelihood = crate::operators::colour::colorist::skin_likelihood_lab(
+                    [l_arr[lane], a_arr[lane], b_arr[lane]],
+                    crate::operators::colour::colorist::SKIN_LIGHTNESS_CEILING,
+                );
+                keep[lane] = crate::operators::colour::colorist::skin_keep(skin_amount, likelihood);
+            }
+            let k = f32x8::from(keep);
+            graded_l = big_l + k * (graded_l - big_l);
+            graded_a = a + k * (graded_a - a);
+            graded_b = b + k * (graded_b - b);
+        }
         (graded_l * inverse, graded_a * inverse, graded_b * inverse)
     });
 }

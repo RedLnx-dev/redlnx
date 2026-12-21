@@ -66,6 +66,7 @@ fn colour_stack(@builtin(global_invocation_id) gid: vec3<u32>) {
             mix(P.color_grading.luma_add[k], P.color_grading.luma_add[k + 1u], knot.y),
             mix(P.color_grading.luma_scale[k], P.color_grading.luma_scale[k + 1u], knot.y),
             P.color_grading.exposure.y,
+            P.color_grading.exposure.z,
         );
     }
     if ((P.enabled.x & 16u) != 0u) {

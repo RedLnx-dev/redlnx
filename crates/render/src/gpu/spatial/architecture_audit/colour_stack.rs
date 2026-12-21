@@ -185,9 +185,14 @@ impl Resolved {
                 adjustments.exposure,
             ),
             calibration: calibration::resolve(&adjustments.calibration),
-            color_grading: color_grading::resolve(
+            color_grading: color_grading::resolve_with_skin(
                 ColorGradingParams::from_adjustments(adjustments),
                 adjustments.exposure,
+                if adjustments.is_toned() {
+                    0.0
+                } else {
+                    adjustments.colorist.skin
+                },
             ),
             film_simulation: film_simulation::resolve(
                 adjustments.film_simulation,

@@ -184,7 +184,8 @@ fn middle_tail_row(
             let grading =
                 crate::operators::colour::color_grading::ColorGradingParams::from_adjustments(adj);
             if !adj.is_toned()
-                && let Some(payload) = color_grading_gpu::resolve(grading, adj.exposure)
+                && let Some(payload) =
+                    color_grading_gpu::resolve_with_skin(grading, adj.exposure, adj.colorist.skin)
             {
                 return Some(RowPlan::Op(OpPayload::ColorGrading(Box::new(payload))));
             }

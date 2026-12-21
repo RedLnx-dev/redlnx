@@ -28,6 +28,7 @@
   import ChromaticControls from './ChromaticControls.svelte';
   import TabStrip from './TabStrip.svelte';
   import ColorSwatch from './atoms/ColorSwatch.svelte';
+  import ColoristSkinGuard from './molecules/ColoristSkinGuard.svelte';
   import PillSwitch from './molecules/PillSwitch.svelte';
   import ColoristWheel from './ColoristWheel.svelte';
   import { manualEdit, selectReadable } from './lib/store-bridge.js';
@@ -37,7 +38,7 @@
     COLORIST_GROUPS,
     COLORIST_KEYS,
     COLORIST_PURITY,
-    COLORIST_SKIN,
+    coloristHasMoves,
     colourSetAtDefault as atDefault,
     commitIn,
     readAt,
@@ -170,7 +171,7 @@
   const carriesColour = (adjustments) =>
     !atDefault(adjustments?.hsl) ||
     !atDefault(adjustments?.hsl_perceptual) ||
-    !atDefault(adjustments?.colorist) ||
+    coloristHasMoves(adjustments?.colorist) ||
     PRIMARIES.some((key) => adjustments?.calibration?.[key]);
   let lastMode = $state(remembered(MODE_STORAGE_KEY, MODES, 'Classic'));
   const photoMode = selectReadable(
@@ -254,7 +255,7 @@
             <span>{t('manualEdit.colorGrading.global')}</span>
           </div>
           <ChromaticControls><Slider spec={COLORIST_PURITY} variant="develop" /></ChromaticControls>
-          <Slider spec={COLORIST_SKIN} variant="develop" />
+          <ColoristSkinGuard />
           <Slider spec={COLORIST_DEPTH} variant="develop" />
         </div>
       </div>

@@ -33,6 +33,7 @@
   import MoodWheel from './motion/MoodWheel.svelte';
   import Slider from './Slider.svelte';
   import Subsection from './Subsection.svelte';
+  import ColoristSkinGuard from './molecules/ColoristSkinGuard.svelte';
   import {
     GRADING_WHEELS,
     ZONE_WHEELS,
@@ -228,6 +229,7 @@
       </div>
     </AdvancedDisclosure>
   </div>
+  <ColoristSkinGuard />
 </div>
 
 <style>

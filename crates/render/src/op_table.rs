@@ -458,6 +458,15 @@ fn point_color_apply(image: &mut LinearImage, ctx: &OpCtx) {
 }
 
 fn color_grading_ported(image: &mut LinearImage, ctx: &OpCtx) {
+    colour::color_grading::apply_after_exposure_with_skin(
+        image,
+        &colour::color_grading::ColorGradingParams::from_adjustments(ctx.adj),
+        ctx.adj.exposure,
+        ctx.adj.colorist.skin,
+    );
+}
+
+fn color_grading_toned_ported(image: &mut LinearImage, ctx: &OpCtx) {
     colour::color_grading::apply_after_exposure(
         image,
         &colour::color_grading::ColorGradingParams::from_adjustments(ctx.adj),
@@ -1051,9 +1060,11 @@ pub const OPERATOR_CHAIN: &[OpSpec] = &[
         name: "color_grading",
         cut: Cut::MiddleTail,
         param_key: |adj| {
-            let exposure = grading_reads_exposure(adj).then_some(adj.exposure);
+            let active = grading_reads_exposure(adj);
+            let exposure = active.then_some(adj.exposure);
+            let skin = active.then_some(adj.colorist.skin);
             format!(
-                "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{exposure:?}",
+                "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{exposure:?}|{skin:?}",
                 adj.shadows_tint,
                 adj.midtones_tint,
                 adj.highlights_tint,
@@ -1115,7 +1126,7 @@ pub const OPERATOR_CHAIN: &[OpSpec] = &[
             )
         },
         enabled: |adj| adj.is_toned(),
-        apply: color_grading_ported,
+        apply: color_grading_toned_ported,
     },
     OpSpec {
         name: "masks",

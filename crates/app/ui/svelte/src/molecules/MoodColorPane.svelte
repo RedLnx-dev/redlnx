@@ -31,12 +31,12 @@
   import ColoristWheel from '../ColoristWheel.svelte';
   import Slider from '../Slider.svelte';
   import ColorSwatch from '../atoms/ColorSwatch.svelte';
+  import ColoristSkinGuard from './ColoristSkinGuard.svelte';
   import MoodWheel from '../motion/MoodWheel.svelte';
   import {
     COLORIST_DEPTH,
     COLORIST_GROUPS,
     COLORIST_KEYS,
-    COLORIST_SKIN,
   } from '../lib/colorist-specs.js';
   import {
     clearHeight,
@@ -84,7 +84,6 @@
     };
     return { ...spec, commit };
   }
-  const SKIN = intoColorist(COLORIST_SKIN);
   const DEPTH = intoColorist(COLORIST_DEPTH);
   const GROUPS = COLORIST_GROUPS.map((group) => ({ ...group, specs: group.specs.map(intoColorist) }));
 
@@ -176,7 +175,7 @@
   </div>
 
   <div class="mood-color-global" role="group" aria-label={t('manualEdit.colorGrading.global')}>
-    <Slider spec={SKIN} variant="develop" />
+    <ColoristSkinGuard />
     <Slider spec={DEPTH} variant="develop" />
   </div>
 
@@ -348,12 +347,13 @@
   @container mood-color (min-width: 560px) {
     .mood-color-global {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
       gap: var(--space-md);
     }
     .mood-color-global :global(.me-slider) {
       --me-label-w: auto;
     }
-    .mood-color-global :global(.me-slider:nth-child(2)) {
+    .mood-color-global > :global(:nth-child(2)) {
       padding-left: var(--space-sm);
       border-left: 1px solid var(--border);
     }

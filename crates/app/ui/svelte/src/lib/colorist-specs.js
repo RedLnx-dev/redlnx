@@ -23,6 +23,8 @@
 
 // Shared Colorist slider specs and helpers used by Classic HSL and Smart Color.
 
+import { GRADING_WHEELS } from './color-grading.js';
+
 export const COLOR_SWATCHES = {
   red: 'var(--slider-swatch-red)',
   orange: 'var(--slider-swatch-orange)',
@@ -65,6 +67,29 @@ export const colourSetAtDefault = (node) =>
     ? Object.entries(node).every(([key, value]) => (key === 'range' ? value === COLORIST_RANGE : colourSetAtDefault(value)))
     : !node);
 
+// True when Colorist moves any pixel: matches `ColoristSettings::is_identity`
+// in Rust (ranges and skin guard only shape an active move).
+export function coloristHasMoves(colorist) {
+  if (!colorist) return false;
+  if (colorist.saturation || colorist.depth) return true;
+  return COLORIST_KEYS.some((key) => {
+    const colour = colorist[key];
+    return Boolean(colour && (colour.hue || colour.saturation || colour.density));
+  });
+}
+
+// True when either Colorist or non-toned Color Grading moves pixels, so Skin
+// guard has an active edit to modulate.
+export function hasSkinGuardTarget(adjustments) {
+  if (!adjustments) return false;
+  if (coloristHasMoves(adjustments.colorist)) return true;
+  if (adjustments.convert_to_grayscale && adjustments.colorize_grayscale) return false;
+  return GRADING_WHEELS.some(({ region }) => {
+    const wheel = adjustments[region];
+    return Boolean(wheel && (wheel.saturation || wheel.luminance));
+  });
+}
+
 const coloristSpec = (path, labelKey, min, max, extra = {}) => ({
   path,
   read: readAt(path, extra.defaultValue ?? 0),
@@ -105,11 +130,6 @@ export const COLORIST_PURITY = coloristSpec('colorist.saturation', 'manualEdit.c
   suffix: '%',
   chromatic: true,
   rangeRamp: 'var(--saturation-track)',
-});
-
-export const COLORIST_SKIN = coloristSpec('colorist.skin', 'manualEdit.colorist.skin', -100, 100, {
-  suffix: '%',
-  rangeRamp: 'var(--hsl-track-saturation-orange)',
 });
 
 export const COLORIST_DEPTH = coloristSpec('colorist.depth', 'manualEdit.colorist.depth', 0, 100, {

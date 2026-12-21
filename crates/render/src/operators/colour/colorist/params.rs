@@ -31,7 +31,7 @@ use redlnx_common::{COLORIST_DEFAULT_RANGE_DEG, ColoristSettings};
 /// Narrowest and widest half-width of a colour's hue reach, degrees.
 const RANGE_LIMITS_DEG: (f32, f32) = (5.0, 180.0);
 
-fn bound(value: f32, low: f32, high: f32) -> f32 {
+pub(super) fn bound(value: f32, low: f32, high: f32) -> f32 {
     if value.is_finite() {
         value.clamp(low, high)
     } else {

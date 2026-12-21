@@ -83,10 +83,21 @@ pub(super) fn warm(ctx: &GpuContext) {
 
 /// `exposure_ev` is the Exposure slider, as `color_grading::apply_after_exposure`.
 pub(crate) fn resolve(params: ColorGradingParams, exposure_ev: f32) -> Option<Payload> {
+    resolve_with_skin(params, exposure_ev, 0.0)
+}
+
+/// Like [`resolve`], modulated by `skin_percent` (`ColoristSettings::skin` in `-100..=100`).
+pub(crate) fn resolve_with_skin(
+    params: ColorGradingParams,
+    exposure_ev: f32,
+    skin_percent: f32,
+) -> Option<Payload> {
     if color_grading::is_identity(&params) {
         return None;
     }
-    let plan = GradingPlan::resolve(&params).after_exposure(exposure_ev);
+    let plan = GradingPlan::resolve(&params)
+        .after_exposure(exposure_ev)
+        .with_skin_guard(skin_percent);
     Some(Payload {
         tables: Tables {
             pushes: plan.pushes,

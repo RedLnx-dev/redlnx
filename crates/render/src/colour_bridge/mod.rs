@@ -149,7 +149,11 @@ fn clear_foreign(develop: &mut DevelopSettings, target: ColourMode) {
         develop.hsl_perceptual = HslPerceptual::default();
     }
     if target != ColourMode::Colorist {
-        develop.colorist = ColoristSettings::default();
+        // Keep `skin`: it also guards Color Grading outside Colorist mode.
+        develop.colorist = ColoristSettings {
+            skin: develop.colorist.skin,
+            ..ColoristSettings::default()
+        };
     } else {
         primaries::write(&mut develop.calibration, &[0.0; primaries::COUNT]);
     }

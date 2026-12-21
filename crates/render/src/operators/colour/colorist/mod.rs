@@ -53,7 +53,16 @@ use redlnx_common::ColoristSettings;
 
 pub(crate) use depth::FULL_SATURATION as DEPTH_FULL_SATURATION;
 pub(crate) use params::sanitized;
-pub(crate) use skin::{HUE as SKIN_HUE, SATURATION_BAND as SKIN_SATURATION_BAND};
+pub(crate) use skin::{
+    HUE as SKIN_HUE, LIGHTNESS_CEILING as SKIN_LIGHTNESS_CEILING,
+    SATURATION_BAND as SKIN_SATURATION_BAND, keep as skin_keep,
+    likelihood_lab as skin_likelihood_lab,
+};
+
+/// Bounded skin guard control as a signed fraction in `[-1, 1]`.
+pub(crate) fn skin_fraction(percent: f32) -> f32 {
+    params::fraction(params::bound(percent, -100.0, 100.0))
+}
 
 pub(crate) use vertices::VERTICES as AP1_VERTICES;
 pub(crate) use vertices::luminance_weights as ap1_luminance_weights;
@@ -131,11 +140,7 @@ pub(crate) fn apply_pixel(c: [f32; 3], resolved: &Resolved) -> [f32; 3] {
     let moved = mat3_mul_vec3(&AP1_TO_LIN_REC2020, moved);
     let moved = depth::apply(moved, c, resolved.depth);
     let skin = skin::likelihood(c, resolved.skin_ceiling);
-    let keep = if resolved.skin >= 0.0 {
-        1.0 - resolved.skin * skin
-    } else {
-        1.0 + resolved.skin * (1.0 - skin)
-    };
+    let keep = skin::keep(resolved.skin, skin);
     let out = std::array::from_fn(|i| c[i] + keep * (moved[i] - c[i]));
     bound_push_to_ap1(c, out)
 }
