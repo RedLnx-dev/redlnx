@@ -69,7 +69,7 @@ fn init_ort_with_cuda() {
 }
 
 #[test]
-fn sky_producer_real_model_cuda() {
+fn sky_producer_real_model_cuda_ort() {
     if std::env::var("REDLNX_SKY_TEST").is_err() {
         return;
     }

@@ -21,7 +21,7 @@
 //    A. Gramsci
 //
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -31,7 +31,7 @@ use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
 use crate::error::Result;
-use crate::store::Store;
+use crate::store::{FolderCount, Store};
 
 /// The relocation statement, on the caller's transaction: the other
 /// path-holders a move repoints ([`crate::fileops_repoint`]) must land with it.
@@ -128,6 +128,18 @@ pub fn availability_volume(path: &Path) -> String {
         }
         "/".to_string()
     }
+}
+
+/// Photos per volume, from the photo count of each folder.
+pub fn photos_per_volume(folders: &[FolderCount]) -> BTreeMap<String, i64> {
+    let mut counts = BTreeMap::new();
+    for folder in folders {
+        // The volume of what the folder holds: a folder that is the root of a
+        // disk would name the boot volume.
+        let volume = availability_volume(&Path::new(&folder.dir).join("_"));
+        *counts.entry(volume).or_default() += folder.count;
+    }
+    counts
 }
 
 /// How a volume answered: mounted, not mounted, or silent past the budget.

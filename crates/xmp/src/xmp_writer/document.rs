@@ -175,6 +175,12 @@ pub(crate) fn set_simple_property(content: &str, key: &str, value: &str) -> Stri
     set_description_attr(&drop_other_property_forms(content, key), key, value)
 }
 
+/// Removes the simple property `key` in every form [`set_simple_property`]
+/// knows: the attribute of the first `rdf:Description` and all the others.
+pub(crate) fn remove_simple_property(content: &str, key: &str) -> String {
+    remove_description_attr(&drop_other_property_forms(content, key), key)
+}
+
 fn drop_other_property_forms(content: &str, key: &str) -> String {
     use quick_xml::{Reader, events::Event};
 
@@ -279,7 +285,11 @@ pub(crate) fn remove_description_attr(content: &str, key: &str) -> String {
 
     let attr_prefix = format!("{key}=\"");
     let head = &content[start..end];
-    let Some(rel_pos) = head.find(&attr_prefix) else {
+    // A name of another namespace that ends like `key` is not this attribute.
+    let Some((rel_pos, _)) = head
+        .match_indices(&attr_prefix)
+        .find(|(at, _)| head[..*at].ends_with(char::is_whitespace))
+    else {
         return content.to_string();
     };
 

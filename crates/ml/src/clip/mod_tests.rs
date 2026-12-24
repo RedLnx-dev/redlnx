@@ -33,7 +33,7 @@ fn poison_textual_session(engine: &SiglipTextual) {
 }
 
 #[test]
-fn poisoned_textual_session_recovers_without_provider_change() {
+fn poisoned_textual_session_recovers_without_provider_change_ort() {
     if std::env::var("REDLNX_CLIP_TEST").is_err() {
         return;
     }

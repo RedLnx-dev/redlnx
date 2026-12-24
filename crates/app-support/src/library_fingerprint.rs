@@ -218,7 +218,7 @@ pub fn run_fingerprint_pass(
         .block_on(store.missing_failure_volumes(redlnx_catalog::FINGERPRINT_STAGE))
         .map_err(|error| format!("fingerprint requeue: {error}"))?
         .into_iter()
-        .filter(|volume| probe.state_of(Path::new(volume)) == VolumeState::Online)
+        .filter(|path| probe.state_of(Path::new(path)) == VolumeState::Online)
         .collect();
     runtime
         .block_on(store.requeue_missing_on_volumes(redlnx_catalog::FINGERPRINT_STAGE, &back))

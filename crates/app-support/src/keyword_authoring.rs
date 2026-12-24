@@ -133,6 +133,25 @@ pub async fn load_keywords(pool: PgPool, asset_id: Uuid) -> Result<KeywordSnapsh
     Ok(current)
 }
 
+/// Writes `keywords` into the locked sidecar if it still is the `revision` the
+/// edit started from; a changed one is a validation error and is left alone.
+fn write_if_unchanged(
+    guard: &CanonicalWriteGuard,
+    keywords: &XmpKeywords,
+    revision: &str,
+) -> redlnx_common::Result<()> {
+    // Recheck the UI revision immediately before invoking the locked writer.
+    match snapshot(guard.path()) {
+        Ok(now) if now.revision == revision => {
+            XmpWriter::new().write_keywords_locked(guard, keywords, now.content.as_deref())
+        }
+        Ok(_) => Err(redlnx_common::PhotoStyleError::Validation(
+            "stale keyword sidecar".into(),
+        )),
+        Err(error) => Err(redlnx_common::PhotoStyleError::XmpParse(error)),
+    }
+}
+
 pub async fn update_keywords(
     pool: PgPool,
     request: KeywordRequest,
@@ -157,16 +176,7 @@ pub async fn update_keywords(
     }
     .normalized();
     let (guard, write) = tokio::task::spawn_blocking(move || {
-        // Recheck the UI revision immediately before invoking the locked writer.
-        let write = match snapshot(guard.path()) {
-            Ok(now) if now.revision == current.revision => {
-                XmpWriter::new().write_keywords_locked(&guard, &keywords, now.content.as_deref())
-            }
-            Ok(_) => Err(redlnx_common::PhotoStyleError::Validation(
-                "stale keyword sidecar".into(),
-            )),
-            Err(error) => Err(redlnx_common::PhotoStyleError::XmpParse(error)),
-        };
+        let write = write_if_unchanged(&guard, &keywords, &current.revision);
         (guard, write)
     })
     .await

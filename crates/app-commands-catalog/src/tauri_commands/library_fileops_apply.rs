@@ -113,7 +113,7 @@ struct Carried {
 /// The copies this run made and proved, keyed by source. In memory only: a
 /// resumed operation has none and its cleanup proves by the journal's mode.
 #[derive(Default)]
-struct CarriedThisRun(Mutex<HashMap<PathBuf, Carried>>);
+pub(crate) struct CarriedThisRun(Mutex<HashMap<PathBuf, Carried>>);
 
 impl CarriedThisRun {
     fn copy(
@@ -284,6 +284,43 @@ fn repoint_of(journal: &FileOpJournal, targets: &[CatalogFileTarget]) -> MoveRep
     repoint
 }
 
+/// The catalog rows an undone photo points back: its own `file` row by id at its source,
+/// and every XMP it brought back by path.
+pub(crate) fn undo_repoint_of(
+    undone: &FileOpJournal,
+    targets: &[CatalogFileTarget],
+) -> MoveRepoint {
+    let mut repoint = MoveRepoint::default();
+    for record in &undone.photos {
+        if !matches!(
+            record.phase,
+            FileOpPhase::RolledBack | FileOpPhase::UndoFilesDone
+        ) {
+            continue;
+        }
+        if let Some(target) = targets
+            .iter()
+            .find(|candidate| candidate.asset_id == record.asset_id)
+        {
+            let (bytes, mtime) = redlnx_catalog::file_stat(&record.source);
+            repoint.files.push(CatalogRelocation {
+                file_id: target.file_id,
+                path: record.source.to_string_lossy().into_owned(),
+                bytes,
+                mtime,
+            });
+        }
+        repoint.sidecars.extend(
+            record
+                .files
+                .iter()
+                .filter(|file| file.kind == CollateralKind::Xmp)
+                .map(|file| PathChange::of(&file.target, &file.source)),
+        );
+    }
+    repoint
+}
+
 fn crossed_count(journal: &FileOpJournal, phase: FileOpPhase) -> usize {
     journal
         .photos
@@ -378,7 +415,7 @@ async fn advance_journal(
 /// The steps after the carry, in this order: the catalog, then the sources a
 /// crossing left on disk. A source erased before the catalog points at the copy
 /// leaves the catalog addressing bytes that exist nowhere.
-async fn commit_carry(
+pub(crate) async fn commit_carry(
     mut journal: FileOpJournal,
     targets: &[CatalogFileTarget],
     store: &Store,
@@ -927,34 +964,7 @@ pub async fn library_fileops_undo(
     .await
     .map_err(|error| format!("undo task failed: {error}"))??;
 
-    let mut repoint = MoveRepoint::default();
-    for record in &undone.photos {
-        if !matches!(
-            record.phase,
-            FileOpPhase::RolledBack | FileOpPhase::UndoFilesDone
-        ) {
-            continue;
-        }
-        if let Some(target) = targets
-            .iter()
-            .find(|candidate| candidate.asset_id == record.asset_id)
-        {
-            let (bytes, mtime) = redlnx_catalog::file_stat(&record.source);
-            repoint.files.push(CatalogRelocation {
-                file_id: target.file_id,
-                path: record.source.to_string_lossy().into_owned(),
-                bytes,
-                mtime,
-            });
-        }
-        repoint.sidecars.extend(
-            record
-                .files
-                .iter()
-                .filter(|file| file.kind == CollateralKind::Xmp)
-                .map(|file| PathChange::of(&file.target, &file.source)),
-        );
-    }
+    let repoint = undo_repoint_of(&undone, &targets);
     let repointed = store
         .repoint_move(&repoint)
         .await

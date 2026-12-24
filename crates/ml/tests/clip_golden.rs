@@ -41,7 +41,7 @@ fn init_ort() {
 /// Session load and both first inferences run on the sized inference thread,
 /// as in the app: a 2 MiB default stack could pass here and crash there.
 #[test]
-fn clip_golden_two_tower_sanity() {
+fn clip_golden_two_tower_sanity_ort() {
     if std::env::var("REDLNX_CLIP_TEST").is_err() {
         return;
     }

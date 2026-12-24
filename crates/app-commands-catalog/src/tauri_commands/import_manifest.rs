@@ -111,8 +111,11 @@ fn journal_path(dir: &Path, id: Uuid) -> PathBuf {
 /// A photo that failed stays pending with its error and does not count: that
 /// job ended, it did not stop.
 pub(super) fn newest_unfinished() -> Option<ImportManifest> {
-    let dir = manifest_dir();
-    let mut jobs: Vec<(std::time::SystemTime, Uuid)> = std::fs::read_dir(&dir)
+    newest_unfinished_in(&manifest_dir())
+}
+
+fn newest_unfinished_in(dir: &Path) -> Option<ImportManifest> {
+    let mut jobs: Vec<(std::time::SystemTime, Uuid)> = std::fs::read_dir(dir)
         .ok()?
         .flatten()
         .filter_map(|entry| {
@@ -126,7 +129,7 @@ pub(super) fn newest_unfinished() -> Option<ImportManifest> {
         .collect();
     jobs.sort_by_key(|job| std::cmp::Reverse(job.0));
     jobs.into_iter()
-        .filter_map(|(_, id)| read_manifest_from_dir(id, &dir).ok())
+        .filter_map(|(_, id)| read_manifest_from_dir(id, dir).ok())
         .find(|manifest| {
             !manifest.completed
                 && manifest

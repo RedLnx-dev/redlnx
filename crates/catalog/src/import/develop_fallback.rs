@@ -79,9 +79,19 @@ impl XmpStamp {
 
 impl ImportedDevelop {
     /// The sidecar state, with a sidecar this develop outranks read as absent.
+    /// A sidecar of a saved develop that changed since the save and does not
+    /// parse is still invalid: opening on the saved develop would let the next
+    /// save write over it unnoticed.
     pub fn load_sidecar(imported: Option<&Self>, xmp_path: &Path) -> XmpLoadState {
         match imported {
-            Some(develop) if develop.redlnx_saved => XmpLoadState::Absent,
+            Some(develop) if develop.redlnx_saved => {
+                let changed =
+                    XmpStamp::of(xmp_path).is_some_and(|found| develop.xmp_stamp != Some(found));
+                match changed.then(|| redlnx_xmp::load_xmp(xmp_path)) {
+                    Some(invalid @ XmpLoadState::Invalid(_)) => invalid,
+                    _ => XmpLoadState::Absent,
+                }
+            }
             Some(develop) => {
                 redlnx_xmp::load_xmp_over_catalog(xmp_path, develop.lrcat_touched_unix)
             }
@@ -179,16 +189,25 @@ pub(crate) fn settle_foreign_colour(sidecar: &mut DevelopSettings, stored: &Deve
     }
 }
 
-/// The two develops set the same look: the capture facts copied from EXIF
-/// aside, and numbers within what an XMP round trip keeps.
+/// The two develops set the same look, both taken as a sidecar keeps them: one
+/// read back from its XMP and one held as written differ in spelling (an
+/// identity curve as points, an effect's amount while it is off), not in look.
+/// The capture facts copied from EXIF and the grading (rating, label, flag) are
+/// left aside, and numbers may differ by what an XMP round trip rounds.
 pub fn same_develop(a: &DevelopSettings, b: &DevelopSettings) -> bool {
     let look = |adjustments: &DevelopSettings| {
-        let mut look = adjustments.clone();
+        let mut look = redlnx_xmp::xmp_parser::parse_xmp_content(
+            &redlnx_xmp::XmpWriter::new().generate_xmp(adjustments),
+        )
+        .ok()?;
         look.iso = None;
         look.focal_length = None;
         look.aperture = None;
         look.exposure_time = None;
         look.flash_used = None;
+        look.rating = None;
+        look.label = None;
+        look.pick_status = None;
         serde_json::to_value(look).ok()
     };
     match (look(a), look(b)) {

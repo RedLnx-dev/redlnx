@@ -177,7 +177,7 @@ pub fn metadata_date_unix(content: &str) -> Option<i64> {
 
 /// A sidecar not on disk, or one silent on the develop (grading, keywords or
 /// GPS alone), leaves the develop to the packet embedded in its photo when
-/// that packet holds one.
+/// that packet holds one, and is otherwise [`XmpLoadState::Absent`].
 fn load_xmp_unless(path: &Path, yields: impl Fn(&str) -> bool) -> XmpLoadState {
     let content = match std::fs::read_to_string(path) {
         Ok(content) => content,
@@ -186,11 +186,8 @@ fn load_xmp_unless(path: &Path, yields: impl Fn(&str) -> bool) -> XmpLoadState {
         }
         Err(error) => return XmpLoadState::Invalid(XmpLoadError::Io(error)),
     };
-    if is_empty_crs_develop(&content)
-        && validate_xml(&content).is_ok()
-        && let Some(embedded) = embedded_develop(path, &yields)
-    {
-        return embedded;
+    if is_empty_crs_develop(&content) && validate_xml(&content).is_ok() {
+        return embedded_develop(path, &yields).unwrap_or(XmpLoadState::Absent);
     }
     if yields(&content) {
         return XmpLoadState::Absent;

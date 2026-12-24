@@ -140,7 +140,7 @@ pub struct FileOpsSelection {
     pub directory: Option<String>,
 }
 
-pub(super) fn plan_inputs(targets: &[CatalogFileTarget]) -> Vec<PlanInput> {
+pub(crate) fn plan_inputs(targets: &[CatalogFileTarget]) -> Vec<PlanInput> {
     targets
         .iter()
         .map(|target| PlanInput {

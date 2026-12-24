@@ -91,9 +91,9 @@ pub(crate) fn parse_upright_mode(content: &XmpDoc<'_>) -> UprightMode {
     } else if let Some(val) = extract_int_value(content, "crs:PerspectiveUpright") {
         match val {
             1 => UprightMode::Auto,
-            2 => UprightMode::Level,
-            3 => UprightMode::Vertical,
-            4 => UprightMode::Full,
+            2 => UprightMode::Full,
+            3 => UprightMode::Level,
+            4 => UprightMode::Vertical,
             5 => UprightMode::Guided,
             6 => UprightMode::Manual,
             _ => UprightMode::Off,

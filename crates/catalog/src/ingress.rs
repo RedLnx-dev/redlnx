@@ -36,7 +36,7 @@ use redlnx_common::media::{RAW_EXTENSIONS, RENDERED_EXTENSIONS};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::collateral_path::in_beside_collateral;
+use crate::collateral_path::{in_beside_collateral, in_catalog_folder};
 use crate::error::Result;
 use crate::import::file_kind_from_path;
 use crate::path_text::canonical_path_of;
@@ -114,6 +114,7 @@ pub fn is_ingress_photo(path: &Path) -> bool {
     (RENDERED_EXTENSIONS.contains(&extension.as_str())
         || RAW_EXTENSIONS.contains(&extension.as_str()))
         && !in_beside_collateral(path)
+        && !in_catalog_folder(path)
 }
 
 /// Walk `inputs` (files and/or directories), filter to photo kinds, dedup

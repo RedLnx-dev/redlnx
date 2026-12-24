@@ -32,7 +32,9 @@ import {
   loadPhotoPreviews,
   loadStoredPreview,
 } from '../../shared/previews.js';
+import { libraryPreviewKey, previewVariantId, reloadLibraryPreviews } from './library-preview-store.js';
 
+export { previewVariantId, reloadLibraryPreviews };
 export { t } from './i18n.js';
 export { getLanguage } from '../../i18n/index.js';
 export { lastDir, rememberDir } from '../../core/last-dir.js';
@@ -145,12 +147,6 @@ export const librarySemanticStart = (paths) => invoke('library_semantic_start', 
 export const libraryIngestStart = () => invoke('library_ingest_start');
 export const libraryIngestPause = () => invoke('library_ingest_pause');
 export const libraryIngestProgress = () => invoke('library_ingest_progress');
-export const previewVariantId = (asset) =>
-  asset?.variant_id && asset?.variant_kind && asset.variant_kind !== 'master'
-    ? String(asset.variant_id)
-    : null;
-const libraryPreviewKey = (assetId, tier, variantId = null) =>
-  variantId ? `library:${assetId}:${variantId}:${tier}` : `library:${assetId}:${tier}`;
 export const libraryThumbnail = (assetId, priority = 'background', isCurrent, variantId = null) =>
   loadStoredPreview(
     libraryPreviewKey(assetId, 'grid', variantId),
@@ -192,15 +188,6 @@ export const libraryFaceCropUrl = (detectionId) => getStoredPreviewUrl(`face:${d
 export const reloadLibraryFaceCrop = (detectionId) =>
   reloadStoredPreview(`face:${detectionId}`, 'library_people_face_crop', { detectionId }, 'image/webp');
 export const forgetFaceCrops = () => forgetStoredPreviews('face:');
-/// After the develop rendition replaced an asset's (or virtual copy's) stored
-/// files, swap the grid and viewer URLs already on screen.
-export const reloadLibraryPreviews = (assetId, variantId = null) => {
-  const args = variantId ? { assetId, variantId } : { assetId };
-  return Promise.all([
-    reloadStoredPreview(libraryPreviewKey(assetId, 'grid', variantId), 'library_thumbnail', args),
-    reloadStoredPreview(libraryPreviewKey(assetId, 'viewer', variantId), 'library_preview_large', args),
-  ]);
-};
 export const libraryPreviewFull = (assetId, path) =>
   loadStoredPreview(
     libraryPreviewKey(assetId, 'full-zoom'),

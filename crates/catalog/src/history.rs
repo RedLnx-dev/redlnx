@@ -43,6 +43,9 @@ const PROJECTION_CHUNK: usize = 250;
 
 #[derive(Debug, Clone)]
 pub struct NativeHistoryAppend {
+    /// The develop the photo opened on, written before `step` when the history
+    /// had none.
+    pub opening: Option<HistoryStep>,
     pub step: HistoryStep,
     pub carrier_path: PathBuf,
     pub asset_id: Option<Uuid>,
@@ -90,17 +93,20 @@ impl Store {
         adjustments: DevelopSettings,
         saved_at: DateTime<Utc>,
     ) -> Result<NativeHistoryAppend> {
-        self.append_user_history_citing(photo_path, adjustments, saved_at, Vec::new())
+        self.append_user_history_citing(photo_path, adjustments, saved_at, Vec::new(), None)
             .await
     }
 
     /// A user save whose step cites the mask raster assets bound for it.
+    /// `opened` is the develop the photo opened on: a history that has no step
+    /// starts on it, so the first save is listed as a change like the others.
     pub async fn append_user_history_citing(
         &self,
         photo_path: &Path,
         adjustments: DevelopSettings,
         saved_at: DateTime<Utc>,
         mask_assets: Vec<String>,
+        opened: Option<DevelopSettings>,
     ) -> Result<NativeHistoryAppend> {
         self.append_history(
             photo_path,
@@ -109,6 +115,7 @@ impl Store {
             HistorySource::User,
             mask_assets,
             None,
+            opened,
         )
         .await
     }
@@ -142,7 +149,7 @@ impl Store {
         if latest.is_some_and(|step| step.adjustments == adjustments) {
             return Ok(None);
         }
-        self.append_user_history_citing(photo_path, adjustments, saved_at, mask_assets)
+        self.append_user_history_citing(photo_path, adjustments, saved_at, mask_assets, None)
             .await
             .map(Some)
     }
@@ -162,6 +169,7 @@ impl Store {
                 changed_at,
                 HistorySource::External,
                 Vec::new(),
+                None,
                 None,
             )
             .await?;
@@ -188,12 +196,14 @@ impl Store {
                 HistorySource::Auto,
                 mask_assets,
                 Some(stamp),
+                None,
             )
             .await?;
         self.project_native_history(&append).await?;
         Ok(())
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn append_history(
         &self,
         photo_path: &Path,
@@ -202,6 +212,7 @@ impl Store {
         source: HistorySource,
         mask_assets: Vec<String>,
         auto: Option<AutoStamp>,
+        opened: Option<DevelopSettings>,
     ) -> Result<NativeHistoryAppend> {
         // Canonical for both uses below: it is the key the identity lookup
         // matches on, and the hint written into the carrier when there is no
@@ -212,12 +223,13 @@ impl Store {
             history_input(identity.as_ref(), path_text, adjustments, saved_at, source);
         let carrier_path = photo_sidecar_path(photo_path, &self.collateral)?;
         let carrier = carrier_path.clone();
-        let step = tokio::task::spawn_blocking(move || {
-            append_carrier_step(&carrier, input, mask_assets, auto)
+        let (opening, step) = tokio::task::spawn_blocking(move || {
+            append_carrier_step(&carrier, input, mask_assets, auto, opened)
         })
         .await
         .map_err(|error| CatalogError::Invalid(format!("history write task failed: {error}")))??;
         Ok(NativeHistoryAppend {
+            opening,
             step,
             carrier_path,
             asset_id: ids.map(|(asset_id, _)| asset_id),
@@ -257,8 +269,8 @@ impl Store {
         let (appended, failure) = tokio::task::spawn_blocking(move || {
             let mut appended = Vec::with_capacity(work.len());
             for (carrier, ids, input) in work {
-                match append_carrier_step(&carrier, input, Vec::new(), None) {
-                    Ok(step) => appended.push((ids, step)),
+                match append_carrier_step(&carrier, input, Vec::new(), None, None) {
+                    Ok((_, step)) => appended.push((ids, step)),
                     Err(error) => return (appended, Some(error)),
                 }
             }
@@ -289,16 +301,18 @@ impl Store {
         let (Some(asset_id), Some(variant_id)) = (append.asset_id, append.variant_id) else {
             return Ok(false);
         };
-        let mut tx = self.pool.begin().await?;
-        insert_projection_rows(
-            &mut tx,
-            &[ProjectionRow {
+        let rows: Vec<ProjectionRow<'_>> = append
+            .opening
+            .iter()
+            .chain([&append.step])
+            .map(|step| ProjectionRow {
                 asset_id,
                 variant_id,
-                step: &append.step,
-            }],
-        )
-        .await?;
+                step,
+            })
+            .collect();
+        let mut tx = self.pool.begin().await?;
+        insert_projection_rows(&mut tx, &rows).await?;
         tx.commit().await?;
         Ok(true)
     }
@@ -498,21 +512,35 @@ fn history_input(
     (ids, input)
 }
 
-/// Appends the step after the carrier's latest step of its variant. Blocking.
+/// Appends the step after the carrier's latest step of its variant, and before
+/// it the `opened` develop, when it is another one and the variant has no step
+/// yet: that one is returned first. Blocking.
 fn append_carrier_step(
     carrier: &Path,
     mut input: HistoryStepInput,
     mask_assets: Vec<String>,
     auto: Option<AutoStamp>,
-) -> Result<HistoryStep> {
+    opened: Option<DevelopSettings>,
+) -> Result<(Option<HistoryStep>, HistoryStep)> {
     let latest = latest_history_step(carrier, &input.variant.key)?;
-    input.parent_step_id = latest.as_ref().map(|step| step.step_id.clone());
-    input.sequence = latest.map_or(0, |step| step.sequence.saturating_add(1));
+    let opening = opened
+        .filter(|opened| latest.is_none() && *opened != input.adjustments)
+        .map(|adjustments| {
+            HistoryStep::from_input(HistoryStepInput {
+                adjustments,
+                ..input.clone()
+            })
+        })
+        .transpose()?;
+    let previous = opening.as_ref().or(latest.as_ref());
+    input.parent_step_id = previous.map(|step| step.step_id.clone());
+    input.sequence = previous.map_or(0, |step| step.sequence.saturating_add(1));
     let mut step = HistoryStep::from_input(input)?;
     step.mask_assets = mask_assets;
     step.auto = auto;
-    append_history_steps(carrier, std::slice::from_ref(&step))?;
-    Ok(step)
+    let steps: Vec<HistoryStep> = opening.iter().chain([&step]).cloned().collect();
+    append_history_steps(carrier, &steps)?;
+    Ok((opening, step))
 }
 
 fn asset_ref(row: &IdentityRow) -> HistoryAssetRef {

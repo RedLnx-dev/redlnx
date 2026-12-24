@@ -40,6 +40,8 @@ use std::path::{Path, PathBuf};
 use crate::error::{CatalogError, Result};
 
 pub const COLLATERAL_FILE_EXT: &str = "redlnx";
+/// The extension of a catalog folder, `<Name>.redlnxcatalog`.
+pub const CATALOG_DIR_EXT: &str = "redlnxcatalog";
 
 const BESIDE_DIR_PREFIX: &str = "redlnx-edits-";
 const BESIDE_DIR_UNNAMED: &str = "redlnx-edits";
@@ -155,6 +157,15 @@ pub fn in_beside_collateral(path: &Path) -> bool {
     path.ancestors().skip(1).any(|dir| {
         dir.file_name()
             .is_some_and(|name| name.to_string_lossy().starts_with(BESIDE_DIR_UNNAMED))
+    })
+}
+
+/// Whether `path` lies inside a catalog folder, whose previews and files are
+/// the catalog's own and never photos.
+pub fn in_catalog_folder(path: &Path) -> bool {
+    path.ancestors().skip(1).any(|dir| {
+        dir.extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case(CATALOG_DIR_EXT))
     })
 }
 

@@ -53,7 +53,7 @@ use geometry::*;
 use masks::*;
 use native::*;
 
-use redlnx_common::{DevelopSettings, Result, masking::Mask};
+use redlnx_common::{DevelopSettings, FilmSimulation, Result, masking::Mask};
 use std::path::Path;
 
 // Public so a negative-clarity sweep renders what the import produces.
@@ -87,6 +87,11 @@ pub fn saved_render_version(path: &Path) -> Option<u32> {
     extract::extract_string_value(&content, crate::xmp_writer::RENDER_VERSION_ATTR)?
         .parse()
         .ok()
+}
+
+/// The film simulation a sidecar's content names, in any form the parser reads.
+pub(crate) fn film_simulation_of(content: &str) -> Option<FilmSimulation> {
+    parse_film_simulation(&XmpDoc::parse(content))
 }
 
 /// Parse XMP content from a string.

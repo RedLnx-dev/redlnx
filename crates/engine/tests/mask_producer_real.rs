@@ -67,7 +67,7 @@ fn init_ort_with_cuda() {
 }
 
 #[test]
-fn birefnet_producer_real_model_cuda() {
+fn birefnet_producer_real_model_cuda_ort() {
     if std::env::var("REDLNX_BIREFNET_TEST").is_err() {
         return;
     }

@@ -21,7 +21,7 @@
 //    A. Gramsci
 //
 
-// The library shows an edited photo as edited. Saves mark the backend session
+// The library shows an edited photo as edited. Edits mark the backend session
 // dirty and leaving the photo publishes it. Here the first settled frame of an
 // opened photo asks the backend whether its stored previews already are its
 // develop; when not, the session is marked too (a purge, a first run, a photo

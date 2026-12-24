@@ -116,7 +116,7 @@ fn difference(a: &LinearImage, b: &LinearImage) -> f32 {
 }
 
 #[test]
-fn dcp_bytes_reach_preview_export_and_each_component_changes_pixels() {
+fn dcp_bytes_reach_preview_export_and_each_component_changes_pixels_gpu() {
     #[cfg(feature = "gpu")]
     assert!(
         redlnx_render::gpu::context::current().is_none(),

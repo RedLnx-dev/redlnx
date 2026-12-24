@@ -53,7 +53,7 @@ mod base_selection;
 mod interaction;
 
 #[path = "render_session_open.rs"]
-mod opening;
+pub(crate) mod opening;
 
 #[path = "render_session_prebuild.rs"]
 mod prebuild;
@@ -455,27 +455,39 @@ pub fn set_render_state(
     // A zoom request is a quality escalation, not a render tier: publish the
     // 2048 snapshot first and let the actor's full-res refine follow, so a
     // slider release while zoomed does not block the first preview on native work.
+    let edited = edit_state.refine_eligible && !edit_state.baseline_hold;
     let edit_state = normalize_interactive_state(edit_state);
     // Remember the latest snapshot: out-of-band session mutations (the
     // semantic-mask producer binding rasters) re-publish it to repaint the
     // open photo without waiting for the next user input.
+    let mut awaits_frame = false;
     if !edit_state.baseline_hold
         && let Ok(mut last) = state.last_develop_state.lock()
     {
+        awaits_frame = last.as_ref().is_none_or(|last| {
+            last.crop_tool != edit_state.crop_tool || last.adjustments != edit_state.adjustments
+        });
         *last = Some(edit_state.clone());
     }
     crate::tauri_commands::mask_producer::invalidate_geometry_for_edit(
         &state,
         &edit_state.adjustments,
     )?;
-    let initial_provisional = state
-        .manual_edit
-        .0
-        .lock()
-        .map_err(|_| "manual-edit session lock poisoned")?
-        .as_mut()
-        .ok_or_else(|| "no photo loaded — open a render session first".to_string())?
-        .take_initial_provisional();
+    let initial_provisional = {
+        let mut guard = state
+            .manual_edit
+            .0
+            .lock()
+            .map_err(|_| "manual-edit session lock poisoned")?;
+        let session = guard
+            .as_mut()
+            .ok_or_else(|| "no photo loaded — open a render session first".to_string())?;
+        // Marked at the edit, not at its save: a photo left before the autosave
+        // is saved once its session is gone.
+        session.preview_dirty |= edited;
+        session.preview_settled &= !awaits_frame;
+        session.take_initial_provisional()
+    };
     let guard = state
         .render_session
         .lock()

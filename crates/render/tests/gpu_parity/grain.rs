@@ -40,6 +40,14 @@ const GRAIN_GPU_GOLDEN: [[f32; 3]; 4] = [
     [0.08127049, 0.0812734, 0.08128203],
     [0.07734461, 0.07734774, 0.07735696],
 ];
+/// Metal in IEEE math: within 4e-8 of the CPU arm's golden at site 0, where the
+/// shared golden, captured on an RTX 4070, sits 4e-5 from it.
+const GRAIN_METAL_GPU_GOLDEN: [[f32; 3]; 4] = [
+    [0.018189564, 0.018193439, 0.018204782],
+    [0.10483876, 0.1048402, 0.10484455],
+    [0.081269115, 0.08127207, 0.08128071],
+    [0.07735308, 0.07735623, 0.07736548],
+];
 /// The CPU arm's golden.
 const GRAIN_GOLDEN: [[f32; 3]; 4] = [
     [0.018189598, 0.018193455, 0.01820479],
@@ -90,7 +98,11 @@ fn grain_gpu_absolute_golden() {
     grain_gpu::apply_linear(require_gpu(), &mut gpu, &golden_settings()).expect("gpu grain golden");
     let measured = golden_sites(&gpu);
     println!("[gpu-grain-golden] gpu={measured:?}");
-    for (site, (actual, expected)) in measured.into_iter().zip(GRAIN_GPU_GOLDEN).enumerate() {
+    let golden = super::harness::golden_for(
+        GRAIN_GPU_GOLDEN,
+        &[(wgpu::Backend::Metal, GRAIN_METAL_GPU_GOLDEN)],
+    );
+    for (site, (actual, expected)) in measured.into_iter().zip(golden).enumerate() {
         for channel in 0..3 {
             let delta = (actual[channel] - expected[channel]).abs();
             assert!(

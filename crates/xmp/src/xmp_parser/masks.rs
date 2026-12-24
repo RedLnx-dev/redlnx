@@ -180,6 +180,17 @@ fn redlnx_bool(attrs: &str, desc: &str, name: &str) -> Option<bool> {
     redlnx_common::utils::parse_bool_str(&redlnx_value(attrs, desc, name)?)
 }
 
+/// `"left top right bottom"`.
+fn parse_bounds(value: &str) -> Option<[f32; 4]> {
+    let mut edges = value.split_whitespace().map(str::parse::<f32>);
+    Some([
+        edges.next()?.ok()?,
+        edges.next()?.ok()?,
+        edges.next()?.ok()?,
+        edges.next()?.ok()?,
+    ])
+}
+
 /// `crs:ReferencePoint="x y"`.
 fn reference_point(attrs: &str) -> Option<[f32; 2]> {
     let raw = extract_string_value(attrs, "crs:ReferencePoint")?;
@@ -371,10 +382,17 @@ fn parse_mask_item_at_depth(
         || what_lower.contains("people")
         || legacy_subtype == Some(1)
     {
-        let reference = reference_point(attrs).map(|point| PersonReference {
-            point: Some(point),
-            bounds: None,
-        });
+        let point = reference_point(attrs);
+        let bounds = extract_string_value(attrs, "redlnx:ReferenceBounds")
+            .and_then(|value| parse_bounds(&value));
+        let reference =
+            (point.is_some() || bounds.is_some()).then_some(PersonReference { point, bounds });
+        let selection =
+            if extract_string_value(attrs, "redlnx:Selection").as_deref() == Some("People") {
+                SubjectSelection::People
+            } else {
+                object_prompt(desc).map_or_else(Default::default, SubjectSelection::Object)
+            };
         Some(Mask::Subject(SubjectMask {
             id: id(),
             name: if name.trim().is_empty() {
@@ -402,7 +420,7 @@ fn parse_mask_item_at_depth(
                     .unwrap_or(0.7),
                 ..PeopleMaskOptions::default()
             },
-            selection: Default::default(),
+            selection,
             adjustments: subject_adjustments(adj),
         }))
     } else if image_mask == Some(CrsImageMask::Background)
@@ -600,7 +618,8 @@ fn parse_brush_mask_with_parent_mode(
         },
         enabled,
         strokes,
-        density: 100.0,
+        density: extract_float_value(mask_item_attributes(desc), "redlnx:MaskFlow")
+            .unwrap_or(100.0),
         auto_mask: extract_bool_value(desc, "crs:AutoMask").unwrap_or(false),
         show_overlay: true,
         adjustments: adj,
@@ -702,13 +721,25 @@ pub(crate) fn parse_range_mask(
         });
     }
 
+    let assumed = ColorRange::default();
+    let own = |name: &str, default: f32| {
+        extract_float_value(desc, &format!("redlnx:{name}")).unwrap_or(default)
+    };
     let color_range = ColorRange {
         enabled: type_id == Some(1) || !point_models.is_empty(),
         color_amount,
         sample_type,
         point_models,
         invert,
-        ..Default::default()
+        sampled_color: extract_string_value(desc, "redlnx:SampledColor")
+            .and_then(|value| parse_rgb(&value))
+            .unwrap_or(assumed.sampled_color),
+        hue_center: own("HueCenter", assumed.hue_center),
+        hue_width: own("HueWidth", assumed.hue_width),
+        hue_feather: own("HueFeather", assumed.hue_feather),
+        sat_min: own("SatMin", assumed.sat_min),
+        sat_max: own("SatMax", assumed.sat_max),
+        sat_feather: own("SatFeather", assumed.sat_feather),
     };
 
     let mut luminance_range = LuminanceRange::default();
@@ -736,8 +767,8 @@ pub(crate) fn parse_range_mask(
         enabled,
         color_range,
         luminance_range,
-        smoothness: 50.0,
-        refinement: 50.0,
+        smoothness: own("Smoothness", 50.0),
+        refinement: own("Refinement", 50.0),
         show_overlay: true,
         raw: redlnx_common::masking::RangeMaskPayload {
             type_id,
@@ -746,6 +777,16 @@ pub(crate) fn parse_range_mask(
         },
         adjustments: adj,
     })
+}
+
+/// `"r g b"`.
+fn parse_rgb(value: &str) -> Option<[u8; 3]> {
+    let mut channels = value.split_whitespace().map(str::parse::<u8>);
+    Some([
+        channels.next()?.ok()?,
+        channels.next()?.ok()?,
+        channels.next()?.ok()?,
+    ])
 }
 
 fn is_redlnx_depth_ref(value: &str) -> bool {

@@ -203,45 +203,74 @@ impl BucketGranularity {
 /// offset); video/other are display-only and stay out of it.
 pub(crate) const PHOTO_KINDS_SQL: &str = "('raw','dng','jpeg')";
 
+/// The assets the grid never shows, their primary file not being a photo: few,
+/// so a count takes them off instead of joining every member to its file.
+fn not_photos_cte() -> String {
+    format!(
+        "not_photo AS MATERIALIZED (\
+           SELECT id FROM asset WHERE primary_file_id IS NULL \
+              OR primary_file_id IN (SELECT id FROM file WHERE kind NOT IN {PHOTO_KINDS_SQL}))"
+    )
+}
+
 /// `SELECT … FROM` for `CollectionCard`, shared by the browse list and the
 /// search head so the two cannot drift; the caller appends WHERE and ORDER BY.
 /// The aggregate walks `collection_closure` once for all cards and returns the
 /// ordered preview strip with the count, keeping covers consistent with the
-/// `collection_id` facet used by the opened grid.
+/// `collection_id` facet used by the opened grid: photos only, and a stack
+/// whose top is in the collection counts as that top.
+///
+/// One sort serves the count and the covers: a photo in two collections of a
+/// subtree takes one rank, so the last rank is the number of photos. A stack is
+/// matched from its own few photos, not from every member against every other.
 fn collection_card_source() -> String {
     format!(
-        "WITH collection_assets AS (\
-           SELECT DISTINCT cc.ancestor AS collection_id, a.id AS asset_id, \
-                  a.capture_ts, a.created_ts, f.path \
+        "WITH {not_photos}, under_top AS MATERIALIZED (\
+           SELECT DISTINCT mc.ancestor AS collection_id, sm.asset_id \
+           FROM stack s \
+           JOIN stack_member sm ON sm.stack_id = s.id AND sm.asset_id <> s.pick_asset_id \
+           JOIN collection_member m ON m.asset_id = sm.asset_id \
+           JOIN collection_closure mc ON mc.descendant = m.collection_id \
+           JOIN collection_member top ON top.asset_id = s.pick_asset_id \
+           JOIN collection_closure tc ON tc.descendant = top.collection_id \
+                AND tc.ancestor = mc.ancestor \
+           WHERE s.pick_asset_id NOT IN (SELECT id FROM not_photo)\
+         ), ranked AS (\
+           SELECT cc.ancestor AS collection_id, a.id AS asset_id, a.capture_ts, a.created_ts, \
+                  dense_rank() OVER (\
+                    PARTITION BY cc.ancestor \
+                    ORDER BY a.capture_ts DESC NULLS LAST, a.id DESC\
+                  ) AS preview_rank \
            FROM collection_closure cc \
            JOIN collection_member cm ON cm.collection_id = cc.descendant \
            JOIN asset a ON a.id = cm.asset_id \
-           JOIN file f ON f.id = a.primary_file_id \
-           WHERE f.kind IN {PHOTO_KINDS_SQL}\
-         ), ranked AS (\
-           SELECT collection_assets.*, row_number() OVER (\
-                    PARTITION BY collection_id \
-                    ORDER BY capture_ts DESC NULLS LAST, asset_id DESC\
-                  ) AS preview_rank \
-           FROM collection_assets\
+           WHERE a.id NOT IN (SELECT id FROM not_photo) \
+             AND NOT EXISTS (SELECT 1 FROM under_top u \
+                  WHERE u.collection_id = cc.ancestor AND u.asset_id = cm.asset_id)\
          ), collection_card_agg AS (\
-           SELECT collection_id, count(*) AS count, \
+           SELECT collection_id, max(preview_rank) AS count, \
                   max(capture_ts) AS latest_capture_ts, \
                   max(created_ts) AS latest_import_ts, \
-                  array_agg(asset_id ORDER BY capture_ts DESC NULLS LAST, asset_id DESC) \
-                    FILTER (WHERE preview_rank <= 4) AS preview_asset_ids, \
-                  array_agg(path ORDER BY capture_ts DESC NULLS LAST, asset_id DESC) \
-                    FILTER (WHERE preview_rank <= 4) AS preview_paths \
+                  array_agg(asset_id) FILTER (WHERE preview_rank <= 4) AS cover_ids, \
+                  array_agg(preview_rank) FILTER (WHERE preview_rank <= 4) AS cover_ranks \
            FROM ranked \
            GROUP BY collection_id\
          ) \
          SELECT c.id, c.parent_id, c.name, c.origin, c.kind, c.query, c.train_include, \
                 COALESCE(agg.count, 0) AS count, agg.latest_capture_ts, agg.latest_import_ts, \
-                COALESCE(c.cover_asset_id, (agg.preview_asset_ids)[1]) AS cover_asset_id, \
-                COALESCE(agg.preview_asset_ids, ARRAY[]::uuid[]) AS preview_asset_ids, \
-                COALESCE(agg.preview_paths, ARRAY[]::text[]) AS preview_paths \
+                COALESCE(c.cover_asset_id, (covers.asset_ids)[1]) AS cover_asset_id, \
+                COALESCE(covers.asset_ids, ARRAY[]::uuid[]) AS preview_asset_ids, \
+                COALESCE(covers.paths, ARRAY[]::text[]) AS preview_paths \
          FROM collection c \
-         LEFT JOIN collection_card_agg agg ON agg.collection_id = c.id"
+         LEFT JOIN collection_card_agg agg ON agg.collection_id = c.id \
+         LEFT JOIN LATERAL (\
+           SELECT array_agg(a.id ORDER BY cover.rank) AS asset_ids, \
+                  array_agg(f.path ORDER BY cover.rank) AS paths \
+           FROM (SELECT DISTINCT * FROM unnest(agg.cover_ids, agg.cover_ranks) AS u(id, rank)) cover \
+           JOIN asset a ON a.id = cover.id \
+           JOIN file f ON f.id = a.primary_file_id\
+         ) covers ON true",
+        not_photos = not_photos_cte()
     )
 }
 
@@ -976,7 +1005,7 @@ impl Store {
         push_bucket_facet_joins(&mut qb, facets);
         qb.push(" WHERE f.kind IN ").push(PHOTO_KINDS_SQL);
         push_facet_conditions(&mut qb, facets, "a.id");
-        push_stacked_exclusion(&mut qb, facets, "a.id");
+        push_stacked_exclusion(&mut qb, facets, "a.id", None);
         qb.push(" GROUP BY 1 ORDER BY (min(a.capture_ts) IS NULL), 1 ");
         qb.push(if direction == SortDir::Asc {
             "ASC"
@@ -1008,7 +1037,7 @@ impl Store {
         push_bucket_facet_joins(&mut qb, facets);
         qb.push(" WHERE f.kind IN ").push(PHOTO_KINDS_SQL);
         push_facet_conditions(&mut qb, facets, "a.id");
-        push_stacked_exclusion(&mut qb, facets, "a.id");
+        push_stacked_exclusion(&mut qb, facets, "a.id", None);
 
         match time_bucket_bounds_utc(bucket) {
             Some((start, end)) => {
@@ -1107,20 +1136,35 @@ impl Store {
         Ok(rows)
     }
 
-    /// Flat collection list with per-node DIRECT member counts; the UI builds
-    /// the tree and subtree sums. Ordered by the manual `sort_index` with the
-    /// name as tie-break, so a catalog whose indexes are all 0 is alphabetical.
+    /// Flat collection list with per-node DIRECT photo counts, the photos its
+    /// own grid shows: the members, less what the grid leaves out of them. The
+    /// UI builds the tree and subtree sums. Ordered by the manual `sort_index`
+    /// with the name as tie-break, so a catalog whose indexes are all 0 is
+    /// alphabetical.
     pub async fn collection_tree(&self) -> Result<Vec<CollectionNode>> {
-        let mut rows = sqlx::query_as::<_, CollectionNode>(
-            "SELECT c.id, c.parent_id, c.name, c.origin, c.train_include, \
+        let mut rows = sqlx::query_as::<_, CollectionNode>(sqlx::AssertSqlSafe(format!(
+            "WITH {not_photos}, hidden AS (\
+                 SELECT cm.collection_id, cm.asset_id FROM not_photo n \
+                 JOIN collection_member cm ON cm.asset_id = n.id \
+                 UNION \
+                 SELECT m.collection_id, m.asset_id FROM stack s \
+                 JOIN stack_member sm ON sm.stack_id = s.id AND sm.asset_id <> s.pick_asset_id \
+                 JOIN collection_member m ON m.asset_id = sm.asset_id \
+                 JOIN collection_member top ON top.asset_id = s.pick_asset_id \
+                      AND top.collection_id = m.collection_id \
+                 WHERE s.pick_asset_id NOT IN (SELECT id FROM not_photo)\
+             ) \
+             SELECT c.id, c.parent_id, c.name, c.origin, c.train_include, \
                     c.sort_index, c.pinned, c.color, c.icon, c.kind, c.query, \
-                    count(cm.asset_id) AS direct_count \
+                    COALESCE(m.count, 0) - COALESCE(h.count, 0) AS direct_count \
              FROM collection c \
-             LEFT JOIN collection_member cm ON cm.collection_id = c.id \
-             GROUP BY c.id, c.parent_id, c.name, c.origin, c.train_include, \
-                      c.sort_index, c.pinned, c.color, c.icon, c.kind, c.query \
+             LEFT JOIN (SELECT collection_id, count(*) AS count FROM collection_member \
+                  GROUP BY collection_id) m ON m.collection_id = c.id \
+             LEFT JOIN (SELECT collection_id, count(*) AS count FROM hidden \
+                  GROUP BY collection_id) h ON h.collection_id = c.id \
              ORDER BY c.sort_index, c.name",
-        )
+            not_photos = not_photos_cte()
+        )))
         .fetch_all(&self.pool)
         .await?;
         for row in rows.iter_mut().filter(|row| row.kind == "smart") {
@@ -1272,7 +1316,7 @@ impl Store {
         builder.push(model_literal(model_id));
         push_facet_conditions(&mut builder, facets, "e.asset_id");
         // Same photos as the relational executor: a stack shows its top only.
-        push_stacked_exclusion(&mut builder, facets, "e.asset_id");
+        push_stacked_exclusion(&mut builder, facets, "e.asset_id", asset_ids);
         if let Some(asset_ids) = asset_ids {
             builder.push(" AND e.asset_id = ANY(").push_bind(asset_ids);
             builder.push(")");
@@ -1344,7 +1388,7 @@ impl Store {
         builder.push(" WHERE f.kind IN ");
         builder.push(PHOTO_KINDS_SQL);
         push_facet_conditions(&mut builder, facets, "a.id");
-        push_stacked_exclusion(&mut builder, facets, "a.id");
+        push_stacked_exclusion(&mut builder, facets, "a.id", asset_ids);
         if let Some(asset_ids) = asset_ids {
             builder.push(" AND a.id = ANY(").push_bind(asset_ids);
             builder.push(")");
@@ -1380,7 +1424,7 @@ impl Store {
         builder.push(" WHERE f.kind IN ");
         builder.push(PHOTO_KINDS_SQL);
         push_facet_conditions(&mut builder, facets, "a.id");
-        push_stacked_exclusion(&mut builder, facets, "a.id");
+        push_stacked_exclusion(&mut builder, facets, "a.id", None);
         builder.push(") ranked WHERE id = (SELECT asset_id FROM file WHERE path = ");
         builder.push_bind(crate::path_text::canonical_path_of(path));
         builder.push(" LIMIT 1)");
@@ -1420,7 +1464,7 @@ impl Store {
         builder.push(" WHERE f.kind IN ");
         builder.push(PHOTO_KINDS_SQL);
         push_facet_conditions(&mut builder, facets, "a.id");
-        push_stacked_exclusion(&mut builder, facets, "a.id");
+        push_stacked_exclusion(&mut builder, facets, "a.id", asset_ids);
         if let Some(asset_ids) = asset_ids {
             builder.push(" AND a.id = ANY(").push_bind(asset_ids);
             builder.push(")");
@@ -1482,14 +1526,21 @@ impl Store {
         let Some((escaped, exact)) = escaped_search_needle(needle) else {
             return Ok(Vec::new());
         };
+        // One suggestion per name, as the keyword filter goes by name. Its photos
+        // are those of the subtrees, and a name that finds none is not suggested.
         let rows = sqlx::query_as::<_, KeywordCount>(sqlx::AssertSqlSafe(format!(
-            "SELECT k.name, count(DISTINCT f.asset_id) AS count \
-             FROM keyword k \
-             LEFT JOIN asset_keyword ak ON ak.keyword_id = k.id \
-             LEFT JOIN asset a ON a.id = ak.asset_id \
-             LEFT JOIN file f ON f.id = a.primary_file_id AND f.kind IN {PHOTO_KINDS_SQL} \
-             WHERE LOWER(k.name) ~ $4 \
-             GROUP BY k.id, k.name \
+            "WITH RECURSIVE named AS ( \
+                 SELECT id, name, LOWER(name) AS key FROM keyword WHERE LOWER(name) ~ $4), \
+             subtree (key, id) AS ( \
+                 SELECT key, id FROM named \
+                 UNION SELECT s.key, c.id FROM subtree s JOIN keyword c ON c.parent_id = s.id) \
+             SELECT k.name, count(DISTINCT f.asset_id) AS count \
+             FROM subtree s \
+             JOIN (SELECT key, min(name) AS name FROM named GROUP BY key) k ON k.key = s.key \
+             JOIN asset_keyword ak ON ak.keyword_id = s.id \
+             JOIN asset a ON a.id = ak.asset_id \
+             JOIN file f ON f.id = a.primary_file_id AND f.kind IN {PHOTO_KINDS_SQL} \
+             GROUP BY k.name \
              ORDER BY (LOWER(k.name) = $2) DESC, \
                       (LOWER(k.name) LIKE $1 || '%' ESCAPE '#') DESC, \
                       k.name \
@@ -1647,7 +1698,8 @@ fn push_flag_condition(
 /// A stacked photo is left out of a view that also shows the photo on top of
 /// its stack (a merge result, an lrcat stack's top, a stack made here): the
 /// top stands for the stack, and its badge lists the rest. Unstacked, they
-/// show as any photo.
+/// show as any photo. A view restricted to `shown` ids shows a top only when
+/// it is one of them.
 ///
 /// Probed per candidate through `stack_member_asset_idx`: an uncorrelated
 /// `NOT IN` builds the whole catalog's stacked set on every query.
@@ -1655,6 +1707,7 @@ pub(crate) fn push_stacked_exclusion(
     builder: &mut QueryBuilder<Postgres>,
     facets: &FacetFilter,
     asset_id_expr: &str,
+    shown: Option<&[Uuid]>,
 ) {
     builder.push(" AND NOT EXISTS (SELECT 1 FROM stack_member sm WHERE sm.asset_id = ");
     builder.push(asset_id_expr);
@@ -1667,6 +1720,10 @@ pub(crate) fn push_stacked_exclusion(
     builder.push(" WHERE s.id = sm.stack_id AND s.pick_asset_id <> sm.asset_id AND f.kind IN ");
     builder.push(PHOTO_KINDS_SQL);
     push_facet_conditions(builder, facets, "a.id");
+    if let Some(shown) = shown {
+        builder.push(" AND a.id = ANY(").push_bind(shown);
+        builder.push(")");
+    }
     builder.push("))");
 }
 
@@ -1766,11 +1823,19 @@ pub(crate) fn push_facet_conditions(
         });
     }
     if let Some(keyword) = &facets.keyword {
-        builder.push(" AND EXISTS (SELECT 1 FROM asset_keyword ak JOIN keyword k ON k.id = ak.keyword_id WHERE ak.asset_id = ");
+        // A keyword stands for its whole subtree, read once as an array: the
+        // photos then come from the keyword index, not from every tag.
+        builder.push(" AND EXISTS (SELECT 1 FROM asset_keyword ak WHERE ak.asset_id = ");
         builder.push(asset_id_expr);
-        builder.push(" AND LOWER(k.name) = ");
+        builder.push(
+            " AND ak.keyword_id = ANY(ARRAY(WITH RECURSIVE subtree AS (\
+             SELECT id FROM keyword WHERE LOWER(name) = ",
+        );
         builder.push_bind(keyword.to_lowercase());
-        builder.push(")");
+        builder.push(
+            " UNION SELECT k.id FROM keyword k JOIN subtree s ON k.parent_id = s.id) \
+             SELECT id FROM subtree)))",
+        );
     }
     if let Some(person_id) = facets.person_id {
         builder.push(
@@ -1840,6 +1905,8 @@ pub(crate) fn push_facet_conditions(
             .replace('_', "#_");
         builder.push(" AND EXISTS (SELECT 1 FROM file fb WHERE fb.asset_id = ");
         builder.push(asset_id_expr);
+        builder.push(" AND fb.kind IN ");
+        builder.push(PHOTO_KINDS_SQL);
         builder.push(" AND LOWER(regexp_replace(fb.path, '.*[/\\\\]', '')) LIKE ");
         builder.push_bind(format!("%{escaped}%"));
         builder.push(" ESCAPE '#')");

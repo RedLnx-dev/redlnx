@@ -159,7 +159,8 @@ pub(crate) fn parse_film_simulation(content: &XmpDoc<'_>) -> Option<FilmSimulati
         .or_else(|| extract_string_value(content, "crs:FilmSimulation"));
 
     if let Some(sim_str) = film_sim_str {
-        let sim_lower = sim_str.to_lowercase();
+        // `PRO Neg. Hi` is written with its dot.
+        let sim_lower = sim_str.to_lowercase().replace('.', "");
 
         Some(match () {
             _ if sim_lower.contains("provia") || sim_lower.contains("standard") => {

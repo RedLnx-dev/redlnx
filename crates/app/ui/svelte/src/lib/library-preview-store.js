@@ -21,26 +21,30 @@
 //    A. Gramsci
 //
 
-use super::*;
+// The stored-preview entries of a library photo: their keys, and what happens
+// to the ones on screen when an edited photo's files are rewritten.
 
-fn broken(dir: &str, name: &str, state: BrokenState) -> (Uuid, String, BrokenState) {
-    (Uuid::now_v7(), format!("{dir}/{name}"), state)
-}
+import { reloadStoredPreview } from '../../shared/previews.js';
 
-#[test]
-fn a_partial_relocate_leaves_exactly_the_unmatched_remainder() {
-    let kept = broken("/moved", "kept.arw", BrokenState::Missing);
-    let done_a = broken("/moved", "done-a.arw", BrokenState::Missing);
-    let done_b = broken("/gone", "done-b.arw", BrokenState::Missing);
-    *MISSING_GROUPS.write().unwrap() =
-        group_broken(&[kept.clone(), done_a.clone(), done_b.clone()]);
+export const previewVariantId = (asset) =>
+  asset?.variant_id && asset?.variant_kind && asset.variant_kind !== 'master'
+    ? String(asset.variant_id)
+    : null;
 
-    forget_missing(&[done_a.0, done_b.0]);
+export const libraryPreviewKey = (assetId, tier, variantId = null) =>
+  variantId ? `library:${assetId}:${variantId}:${tier}` : `library:${assetId}:${tier}`;
 
-    let groups = MISSING_GROUPS.read().unwrap().clone();
-    assert_eq!(groups.len(), 1, "an emptied folder leaves the review");
-    assert_eq!(groups[0].directory, "/moved");
-    assert_eq!(groups[0].count, 1);
-    assert_eq!(groups[0].asset_ids, vec![kept.0]);
-    MISSING_GROUPS.write().unwrap().clear();
-}
+/// The zoom frame is the preview embedded in the file, which never holds an
+/// edit: a photo with a saved develop, or a virtual copy, whose develop is its
+/// own, keeps the rendition on screen.
+export const usesFileForZoom = (item) => !item?.developed && !previewVariantId(item);
+
+/// After the develop rendition replaced an asset's (or virtual copy's) stored
+/// files, swap the grid and viewer URLs already on screen.
+export const reloadLibraryPreviews = (assetId, variantId = null) => {
+  const args = variantId ? { assetId, variantId } : { assetId };
+  return Promise.all([
+    reloadStoredPreview(libraryPreviewKey(assetId, 'grid', variantId), 'library_thumbnail', args),
+    reloadStoredPreview(libraryPreviewKey(assetId, 'viewer', variantId), 'library_preview_large', args),
+  ]);
+};

@@ -41,4 +41,5 @@ redlnx-app-commands-develop = { path = "../app-commands-develop", default-featur
 
 [dev-dependencies]
 tempfile = "3.14"
+rawler = "0.8"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "json"] }

@@ -27,6 +27,8 @@ use serde_json::Value;
 
 /// The bundle folder's extension, and the manifest's `format`.
 pub const BACKUP_EXT: &str = "redlnxbackup";
+/// Up to schema 4, the bundle folder's name and the manifest's `format`.
+pub const NAME_BEFORE_SCHEMA_5: &str = ".RedLnxCatalog";
 pub const BUNDLE_SCHEMA_VERSION: u32 = 7;
 pub const MANIFEST_FILE: &str = "manifest.json";
 pub const DATA_FILE: &str = "catalog.json";

@@ -40,7 +40,7 @@ struct TransferState {
     total_files: usize,
 }
 
-pub(super) struct TransferProgress {
+pub(crate) struct TransferProgress {
     app: tauri::AppHandle,
     /// The state, its last emission, and when the current phase started.
     state: Mutex<(TransferState, Instant, Instant)>,

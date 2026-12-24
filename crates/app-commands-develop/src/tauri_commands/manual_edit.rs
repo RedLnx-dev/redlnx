@@ -209,9 +209,12 @@ pub struct EditSession {
     /// developed for: the strip's further requests only apply LUTs to it.
     #[cfg(not(feature = "gpu"))]
     pub(crate) look_thumb_develop: Option<(u64, std::sync::Arc<redlnx_render::LinearImage>)>,
-    /// A save landed since the library last got this photo's develop: the
+    /// An edit was made since the library last got this photo's develop: the
     /// stored previews are republished once, when the session is left.
     pub preview_dirty: bool,
+    /// `settled_display` shows the newest edit and was not published yet: the
+    /// one frame worth publishing when the session is left.
+    pub preview_settled: bool,
     /// The open found a catalog develop for this photo (an lrcat import or a
     /// RedLnx save): an edit even with no XMP and no RedLnx history.
     pub catalog_develop: bool,
@@ -1211,6 +1214,7 @@ pub(crate) fn build_edit_session(
         #[cfg(not(feature = "gpu"))]
         look_thumb_develop: None,
         preview_dirty: false,
+        preview_settled: false,
         catalog_develop: false,
         sharpening_native: Default::default(),
         checkpoint_warm_wanted: false,
@@ -2248,7 +2252,7 @@ pub async fn record_auto_develop(
             return Ok(());
         }
         let mask_assets = bound_mask_assets(&state, &photo_path).await?;
-        master_develop_store(&state, &photo_path)
+        master_develop_store(&state, super::library::library_pool(), &photo_path)
             .await?
             .append_auto_history(
                 &photo_path,
@@ -2412,8 +2416,9 @@ pub async fn save_xmp_sidecar(
     // Tauri builds a command's future on the IPC thread, the main thread on
     // Windows with its 1 MB stack; the autosave's measured 360 KB there and
     // overflowed it after a slider edit. It lives on the heap.
-    let xmp_path = Box::pin(save_xmp_sidecar_boxed(
-        state,
+    let xmp_path = Box::pin(save_develop(
+        &state,
+        super::library::library_pool,
         adjustments,
         expected_photo_path,
     ))
@@ -2424,11 +2429,17 @@ pub async fn save_xmp_sidecar(
     Ok(xmp_path)
 }
 
-async fn save_xmp_sidecar_boxed(
-    state: State<'_, AppState>,
+/// [`save_xmp_sidecar`] without the Tauri shell: `catalog` gives the pool of the
+/// catalog the save writes, asked for only when a step needs it.
+pub(crate) async fn save_develop<C>(
+    state: &AppState,
+    catalog: impl Fn() -> C,
     adjustments: DevelopSettings,
     expected_photo_path: Option<String>,
-) -> Result<String, String> {
+) -> Result<String, String>
+where
+    C: Future<Output = Result<redlnx_catalog::PgPool, String>>,
+{
     let started_at = std::time::Instant::now();
     let (session_id, photo_path, baseline, mask_assets) =
         match save_scope(&state.manual_edit, expected_photo_path.as_deref())? {
@@ -2436,7 +2447,7 @@ async fn save_xmp_sidecar_boxed(
                 if snapshot.owner.is_some() {
                     return Err("the active copy cannot save the master XMP".into());
                 }
-                let mask_assets = persist_save_masks(&state, &snapshot, &adjustments, false).await;
+                let mask_assets = persist_save_masks(state, &snapshot, &adjustments, false).await;
                 (
                     Some(snapshot.session_id),
                     snapshot.photo_path,
@@ -2447,19 +2458,20 @@ async fn save_xmp_sidecar_boxed(
             SaveScope::Elsewhere(photo_path) => {
                 let baseline = sidecar_baseline(&photo_path).await?;
                 if let Some(xmp_path) =
-                    save_unlisted_master(&state, &photo_path, &adjustments, &baseline).await?
+                    save_unlisted_master(state, catalog(), &photo_path, &adjustments, &baseline)
+                        .await?
                 {
                     return Ok(xmp_path);
                 }
-                let mask_assets = bound_mask_assets(&state, &photo_path).await?;
+                let mask_assets = bound_mask_assets(state, &photo_path).await?;
                 (None, photo_path, baseline, mask_assets)
             }
         };
     // Marked as the save starts, not when it lands: the save a navigation
     // flushes is still writing when the next open checks the flag.
-    super::develop_preview::mark_dirty(&state, &photo_path);
+    super::develop_preview::mark_dirty(state, &photo_path);
     let saved_at = chrono::Utc::now();
-    let store = master_develop_store(&state, &photo_path).await?;
+    let store = master_develop_store(state, catalog(), &photo_path).await?;
     let path = photo_path.to_string_lossy().into_owned();
     let writing = sidecar_writes().lock().await;
     // The catalog first: the photo opens on it, and a folder that takes no
@@ -2475,8 +2487,16 @@ async fn save_xmp_sidecar_boxed(
         .await
         .map_err(|error| format!("failed to save the develop in the catalog: {error}"))?
         > 0;
+    // Only an open photo knows what it opened on.
+    let opened = session_id.is_some().then(|| baseline.clone());
     let history = store
-        .append_user_history_citing(&photo_path, adjustments.clone(), saved_at, mask_assets)
+        .append_user_history_citing(
+            &photo_path,
+            adjustments.clone(),
+            saved_at,
+            mask_assets,
+            opened,
+        )
         .await;
     let xmp_photo_path = photo_path.clone();
     let xmp_adjustments = adjustments.clone();
@@ -2507,7 +2527,7 @@ async fn save_xmp_sidecar_boxed(
                 .await
                 .map_err(|error| format!("XMP saved, but its stamp was not kept: {error}"))?;
         }
-        sweep_save_temps(&state, &photo_path);
+        sweep_save_temps(state, &photo_path);
     }
     match &history {
         Ok(history) => {
@@ -2568,6 +2588,11 @@ pub struct DevelopHistoryStep {
 pub async fn develop_history(
     state: State<'_, AppState>,
 ) -> Result<Vec<DevelopHistoryStep>, String> {
+    history_steps(&state).await
+}
+
+/// [`develop_history`] without the Tauri shell.
+pub(crate) async fn history_steps(state: &AppState) -> Result<Vec<DevelopHistoryStep>, String> {
     let snapshot = snapshot_xmp_save(&state.manual_edit)?;
     let photo_path = snapshot.photo_path.clone();
     let placement = state.collateral_placement()?;
@@ -2786,6 +2811,8 @@ pub async fn activate_photo_variant(
         session.checkpoint.clear();
         session.economic.clear();
         session.tonescale.clear();
+        session.settled_display = None;
+        session.preview_settled = false;
         session.sharpening_native.clear();
         session.point_color_source = None;
         if let Some(latest) = latest.as_mut() {
@@ -3193,11 +3220,12 @@ async fn bound_mask_assets(state: &AppState, photo_path: &Path) -> Result<Vec<St
 /// photo without copies.
 async fn save_unlisted_master(
     state: &AppState,
+    catalog: impl Future<Output = Result<redlnx_catalog::PgPool, String>>,
     photo_path: &Path,
     adjustments: &DevelopSettings,
     baseline: &DevelopSettings,
 ) -> Result<Option<String>, String> {
-    let pool = super::library::library_pool()
+    let pool = catalog
         .await
         .map_err(|error| format!("photo variant catalog could not start: {error}"))?;
     let store =
@@ -3451,9 +3479,10 @@ pub(crate) async fn persist_session_masks(state: &AppState, photo_path: &Path) {
 
 async fn master_develop_store(
     state: &AppState,
+    catalog: impl Future<Output = Result<redlnx_catalog::PgPool, String>>,
     photo_path: &std::path::Path,
 ) -> Result<redlnx_catalog::Store, String> {
-    let pool = super::library::library_pool()
+    let pool = catalog
         .await
         .map_err(|error| format!("native history persistence could not start: {error}"))?;
     let store =

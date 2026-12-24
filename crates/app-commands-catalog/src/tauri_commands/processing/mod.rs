@@ -422,7 +422,7 @@ fn flush_owed_beside(written: &[String]) {
 /// a photo the catalog has never seen, only the file can hold it.
 ///
 /// Returns the save and the photos whose sidecar was written.
-async fn save_gradings(
+pub(crate) async fn save_gradings(
     items: Vec<CullRatingUpdate>,
     store: Option<&redlnx_catalog::Store>,
 ) -> Result<(GradingSave, Vec<String>), String> {

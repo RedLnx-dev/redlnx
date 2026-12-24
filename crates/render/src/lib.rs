@@ -461,17 +461,26 @@ pub fn resolve_sidecar_adjustments(
             raw = %raw_path.display(),
             "no XMP sidecar found — rendering with the default Standard base (no user develop adjustments applied)"
         );
-        return Ok(
-            if nonraw::is_nonraw_render_extension(
-                raw_path.extension().and_then(|e| e.to_str()).unwrap_or(""),
-            ) {
-                nonraw::fresh_rendered_adjustments()
-            } else {
-                neutral_baseline_adjustments()
-            },
-        );
+        return Ok(undeveloped_adjustments(raw_path));
     };
-    redlnx_xmp::parse_xmp(path).map_err(|e| RenderError::XmpParse(e.to_string()))
+    // A sidecar named by the caller must be there: `load_xmp` reads a missing
+    // one as absent.
+    std::fs::metadata(path).map_err(|e| RenderError::XmpParse(e.to_string()))?;
+    match redlnx_xmp::load_xmp(path) {
+        redlnx_xmp::XmpLoadState::Parsed(adjustments) => Ok(*adjustments),
+        redlnx_xmp::XmpLoadState::Absent => Ok(undeveloped_adjustments(raw_path)),
+        redlnx_xmp::XmpLoadState::Invalid(error) => Err(RenderError::XmpParse(error.to_string())),
+    }
+}
+
+/// The develop of a photo nobody has developed.
+fn undeveloped_adjustments(raw_path: &Path) -> DevelopSettings {
+    let extension = raw_path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    if nonraw::is_nonraw_render_extension(extension) {
+        nonraw::fresh_rendered_adjustments()
+    } else {
+        neutral_baseline_adjustments()
+    }
 }
 
 /// Render a RAW to an encoded image on disk with an already-resolved

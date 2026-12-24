@@ -104,12 +104,12 @@ fn cpu_after_a_failed_accelerator_is_reported_and_a_clean_run_is_not() {
 /// Runs on the in-repo YuNet model (310 KB, CPU EP): small enough for the
 /// default suite, a real convolutional graph with something to fuse.
 #[test]
-fn optimization_level_and_the_cached_graph_leave_the_output_alone() {
+fn optimization_level_and_the_cached_graph_leave_the_output_alone_ort() {
     let Some(dylib) = test_ort_dylib() else {
         // The dylib is a build artefact, not a repo file: without it the
         // test reports a skip.
         println!(
-            "SKIPPED optimization_level_and_the_cached_graph_leave_the_output_alone: no ONNX Runtime dylib"
+            "SKIPPED optimization_level_and_the_cached_graph_leave_the_output_alone_ort: no ONNX Runtime dylib"
         );
         return;
     };
@@ -132,33 +132,43 @@ fn optimization_level_and_the_cached_graph_leave_the_output_alone() {
         &mut build_probe_session(&model, GraphOptimizationLevel::Level1, None),
         &input,
     );
+    // CPU sessions keep no cached graph on macOS: its ORT build cannot save one.
+    let caches_the_graph = !cfg!(target_os = "macos");
     let level3 = run_probe(
-        &mut build_probe_session(&model, GraphOptimizationLevel::Level3, Some(&serialized)),
+        &mut build_probe_session(
+            &model,
+            GraphOptimizationLevel::Level3,
+            caches_the_graph.then_some(serialized.as_path()),
+        ),
         &input,
     );
-    assert!(
-        serialized.is_file(),
-        "ORT did not serialize the optimized graph to {}",
-        serialized.display()
-    );
-    // What a cache hit does: load the stored graph with optimization off.
-    let cached = run_probe(
-        &mut commit_session(
-            configure_builder(
-                &model,
-                "cull_face_detector",
-                ProviderChoice::Cpu,
-                probe_policy(),
-                None,
+    let mut comparisons = vec![("Level1 vs Level3", level1)];
+    if caches_the_graph {
+        assert!(
+            serialized.is_file(),
+            "ORT did not serialize the optimized graph to {}",
+            serialized.display()
+        );
+        // What a cache hit does: load the stored graph with optimization off.
+        let cached = run_probe(
+            &mut commit_session(
+                configure_builder(
+                    &model,
+                    "cull_face_detector",
+                    ProviderChoice::Cpu,
+                    probe_policy(),
+                    None,
+                )
+                .expect("builder"),
+                GraphOptimizationLevel::Disable,
+                &serialized,
             )
-            .expect("builder"),
-            GraphOptimizationLevel::Disable,
-            &serialized,
-        )
-        .expect("session from the serialized graph"),
-        &input,
-    );
-    let _ = std::fs::remove_file(&serialized);
+            .expect("session from the serialized graph"),
+            &input,
+        );
+        comparisons.push(("cached vs Level3", cached));
+        let _ = std::fs::remove_file(&serialized);
+    }
 
     // A vacuous pass (all-zero or NaN outputs would compare equal) is not
     // a pass.
@@ -177,7 +187,7 @@ fn optimization_level_and_the_cached_graph_leave_the_output_alone() {
     // is bit-identical (0), and Level1 vs Level3 stays at ~1e-6 — the
     // float reassociation a fusion is allowed to cause. Two orders of
     // margin over that, so the gate fires on a real shift, not on noise.
-    for (label, other) in [("Level1 vs Level3", &level1), ("cached vs Level3", &cached)] {
+    for (label, other) in &comparisons {
         assert_eq!(
             other.keys().collect::<Vec<_>>(),
             level3.keys().collect::<Vec<_>>(),

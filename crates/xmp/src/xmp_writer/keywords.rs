@@ -28,7 +28,7 @@ use std::ops::Range;
 use quick_xml::{XmlVersion, events::Event, name::ResolveResult, reader::NsReader};
 use redlnx_common::{PhotoStyleError, Result};
 
-use super::{XmpWriter, embedded_seed, read_existing_xmp};
+use super::{XmpWriter, embedded_seed, read_sidecar};
 use crate::xmp_parser::XmpKeywords;
 
 const RDF: &[u8] = b"http://www.w3.org/1999/02/22-rdf-syntax-ns#";
@@ -340,7 +340,7 @@ impl XmpWriter {
         keywords: &XmpKeywords,
         expected_content: Option<&str>,
     ) -> Result<()> {
-        let original = read_existing_xmp(guard.path())?;
+        let original = read_sidecar(guard.path())?;
         if original.as_deref() != expected_content {
             return Err(PhotoStyleError::Validation("stale keyword sidecar".into()));
         }
@@ -358,7 +358,7 @@ impl XmpWriter {
         }
         let updated = replace(content, &keywords).map_err(PhotoStyleError::XmpParse)?;
         // External editors do not share the process-local canonical lock.
-        if read_existing_xmp(guard.path())? != original {
+        if read_sidecar(guard.path())? != original {
             return Err(PhotoStyleError::Validation("stale keyword sidecar".into()));
         }
         redlnx_common::canonical_io::atomic_write_canonical(guard.path(), updated.as_bytes())

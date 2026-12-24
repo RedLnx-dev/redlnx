@@ -28,6 +28,7 @@
 //! allow-list is derived from the catalog's own folders
 //! ([`crate::store::Store::folder_summary`]), never a blacklist.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -209,6 +210,7 @@ pub fn plan_move(request: MovePlanRequest<'_>) -> Result<FileOpsPlan> {
 
     let mut photos = Vec::new();
     let mut refusals = Vec::new();
+    let mut claimed = HashSet::new();
     for input in request.photos {
         match plan_one(
             input,
@@ -217,7 +219,19 @@ pub fn plan_move(request: MovePlanRequest<'_>) -> Result<FileOpsPlan> {
             request.roots,
             request.placement,
         )? {
-            Ok(plan) => photos.push(plan),
+            Ok(plan) => match clash_with_claimed(&plan, &claimed) {
+                Some(file) => refusals.push(PlanRefusal {
+                    asset_id: Some(plan.asset_id),
+                    reason: RefusalReason::TargetOccupied {
+                        source: file.source.clone(),
+                        target: file.target.clone(),
+                    },
+                }),
+                None => {
+                    claim_targets(&plan, &mut claimed);
+                    photos.push(plan);
+                }
+            },
             Err(refusal) => refusals.push(refusal),
         }
     }
@@ -242,6 +256,23 @@ pub fn plan_move(request: MovePlanRequest<'_>) -> Result<FileOpsPlan> {
     }
 
     Ok(plan_of(destination, photos, refusals, available_bytes))
+}
+
+/// The file of `plan` that would land on a name an earlier photo of the same plan
+/// already takes. The disk does not hold that name yet, so only the plan can see the
+/// clash, and `fs::rename` would overwrite the first file with the second.
+fn clash_with_claimed<'a>(
+    plan: &'a PhotoPlan,
+    claimed: &HashSet<PathBuf>,
+) -> Option<&'a MovedFile> {
+    plan.files
+        .iter()
+        .filter(|file| file.kind != CollateralKind::MaskRaster)
+        .find(|file| claimed.contains(&normalized(&file.target)))
+}
+
+fn claim_targets(plan: &PhotoPlan, claimed: &mut HashSet<PathBuf>) {
+    claimed.extend(plan.files.iter().map(|file| normalized(&file.target)));
 }
 
 fn plan_of(

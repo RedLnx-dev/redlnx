@@ -43,6 +43,7 @@
     libraryAssetAvailability,
     previewVariantId,
   } from '../lib/library-bridge.js';
+  import { usesFileForZoom } from '../lib/library-preview-store.js';
   import { assetAvailability, setAssetAvailability } from '../lib/library/library-availability.svelte.js';
   import { ViewerZoom } from '../lib/library/viewer-zoom.svelte.js';
   import { isEditablePhoto } from '../lib/library/photo-menu.js';
@@ -127,7 +128,7 @@
   });
   const fullSrc = $derived.by(() => {
     void fullRevision;
-    return current ? libraryPreviewFullUrl(current.asset_id) : null;
+    return current && usesFileForZoom(current) ? libraryPreviewFullUrl(current.asset_id) : null;
   });
   const displaySrc = $derived(fullSrc ?? largeSrc ?? placeholder);
   const usingPlaceholder = $derived(!fullSrc && !largeSrc);
@@ -284,7 +285,7 @@
     const scale = zoom.scale;
     if (!open || !current) return;
     untrack(() => {
-      if (scale > FULL_ZOOM_THRESHOLD && !fullSrc && !fullLoading) loadFull(current);
+      if (scale > FULL_ZOOM_THRESHOLD && usesFileForZoom(current) && !fullSrc && !fullLoading) loadFull(current);
     });
   });
 

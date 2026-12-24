@@ -516,6 +516,41 @@ fn unique_target(destination: &Path, relative: &Path, used: &mut HashSet<PathBuf
     unreachable!()
 }
 
+/// One pending manifest item per selected candidate: copied or moved under
+/// `destination` at a [`unique_target`], or left at its own path.
+fn manifest_items(
+    selected: Vec<CachedCandidate>,
+    destination: Option<&Path>,
+    grading: &HashMap<String, ImportGrading>,
+) -> Vec<ImportManifestItem> {
+    let mut used = HashSet::new();
+    let mut items = Vec::new();
+    for candidate in selected {
+        let target = destination
+            .map(|root| unique_target(root, &candidate.target_name, &mut used))
+            .unwrap_or_else(|| PathBuf::from(&candidate.wire.path));
+        items.push(ImportManifestItem {
+            source_removed: false,
+            collaterals: Vec::new(),
+            grading: grading
+                .get(&candidate.wire.path)
+                .cloned()
+                .unwrap_or_default(),
+            source: candidate.wire.path,
+            // The library path of the photo, as registered and as the
+            // apply/cull flows look it up; canonical so the job reports the
+            // same string the store holds.
+            target: redlnx_catalog::canonical_path_of(&target),
+            fingerprint: candidate.fingerprint.as_deref().map(tag_fingerprint),
+            bytes: candidate.wire.bytes,
+            existing_asset_id: candidate.existing_asset_id,
+            state: ImportItemState::Pending,
+            error: None,
+        });
+    }
+    items
+}
+
 #[tauri::command]
 pub async fn library_import_start(
     app: tauri::AppHandle,
@@ -556,33 +591,7 @@ pub async fn library_import_start(
                 .map_err(|error| format!("bad collection id: {error}"))
         })
         .transpose()?;
-    let mut used = HashSet::new();
-    let mut items = Vec::new();
-    for candidate in selected {
-        let target = destination
-            .as_deref()
-            .map(|root| unique_target(root, &candidate.target_name, &mut used))
-            .unwrap_or_else(|| PathBuf::from(&candidate.wire.path));
-        items.push(ImportManifestItem {
-            source_removed: false,
-            collaterals: Vec::new(),
-            grading: request
-                .grading
-                .get(&candidate.wire.path)
-                .cloned()
-                .unwrap_or_default(),
-            source: candidate.wire.path,
-            // The library path of the photo, as registered and as the
-            // apply/cull flows look it up; canonical so the job reports the
-            // same string the store holds.
-            target: redlnx_catalog::canonical_path_of(&target),
-            fingerprint: candidate.fingerprint.as_deref().map(tag_fingerprint),
-            bytes: candidate.wire.bytes,
-            existing_asset_id: candidate.existing_asset_id,
-            state: ImportItemState::Pending,
-            error: None,
-        });
-    }
+    let items = manifest_items(selected, destination.as_deref(), &request.grading);
     if items.is_empty() {
         return Err("selected photos are no longer available".to_string());
     }
@@ -1676,6 +1685,49 @@ fn flush_settled(
     Ok(())
 }
 
+/// The pass of one run over the manifest: a registered Move item gets its
+/// originals released, every pending item is transferred, the batch is
+/// committed when due and once more at the end. `is_paused` is asked before
+/// each pending item; `on_item` hears the source of the one about to be
+/// transferred. `Ok(true)` when it stopped on a pause.
+fn transfer_pending(
+    ctx: &BatchContext<'_>,
+    manifest: &mut ImportManifest,
+    batch: &mut ImportBatch,
+    needed: &HashSet<usize>,
+    reading: &mut ReadAhead,
+    is_paused: impl Fn() -> bool,
+    mut on_item: impl FnMut(&ImportManifest, String),
+) -> Result<bool, String> {
+    let mut paused = false;
+    for index in 0..manifest.items.len() {
+        if manifest.items[index].state == ImportItemState::Registered
+            && matches!(manifest.mode, ImportMode::Move)
+        {
+            finish_import_move(manifest, index)?;
+            continue;
+        }
+        if manifest.items[index].state != ImportItemState::Pending {
+            continue;
+        }
+        if is_paused() {
+            paused = true;
+            break;
+        }
+        if batch.is_due() {
+            commit_batch(ctx, manifest, batch)?;
+        }
+        on_item(manifest, manifest.items[index].source.clone());
+        let fingerprint = reads_ahead(manifest, needed, index)
+            .then(|| reading.take(index))
+            .flatten();
+        let identity_needed = needed.contains(&index);
+        transfer_item(ctx, manifest, batch, index, fingerprint, identity_needed)?;
+    }
+    commit_batch(ctx, manifest, batch)?;
+    Ok(paused)
+}
+
 fn run_worker(
     app: &tauri::AppHandle,
     mut manifest: ImportManifest,
@@ -1719,52 +1771,25 @@ fn run_worker(
         needed.len()
     );
     let mut reading = ReadAhead::spawn(&manifest, &needed, Arc::clone(&workers))?;
-    // `Ok(true)` when paused.
-    let stopped = (|| -> Result<bool, String> {
-        let mut paused = false;
-        for index in 0..manifest.items.len() {
-            if manifest.items[index].state == ImportItemState::Registered
-                && matches!(manifest.mode, ImportMode::Move)
-            {
-                finish_import_move(&mut manifest, index)?;
-                continue;
-            }
-            if manifest.items[index].state != ImportItemState::Pending {
-                continue;
-            }
-            if control().pause.load(Ordering::SeqCst) {
-                paused = true;
-                break;
-            }
-            if batch.is_due() {
-                commit_batch(&ctx, &mut manifest, &mut batch)?;
-            }
-            let current = manifest.items[index].source.clone();
+    let stopped = transfer_pending(
+        &ctx,
+        &mut manifest,
+        &mut batch,
+        &needed,
+        &mut reading,
+        || control().pause.load(Ordering::SeqCst),
+        |manifest, current| {
             cadence.publish(
                 app,
                 progress_from_manifest(
-                    &manifest,
+                    manifest,
                     transfer_phase(manifest.mode),
                     false,
                     Some(current),
                 ),
             );
-            let fingerprint = reads_ahead(&manifest, &needed, index)
-                .then(|| reading.take(index))
-                .flatten();
-            let identity_needed = needed.contains(&index);
-            transfer_item(
-                &ctx,
-                &mut manifest,
-                &mut batch,
-                index,
-                fingerprint,
-                identity_needed,
-            )?;
-        }
-        commit_batch(&ctx, &mut manifest, &mut batch)?;
-        Ok(paused)
-    })();
+        },
+    );
     // What the batches settled reaches the collection and the journal even
     // when the job stopped on an error.
     let flushed = flush_settled(&ctx, &mut manifest, &mut batch.settling);

@@ -23,10 +23,10 @@
 
 //! Mask encoders and the merge of RedLnx's flat `<crs:Mask>` block.
 
-use super::{document::*, format::*};
+use super::{document::*, format::*, mask_groups::gesture_block};
 use redlnx_common::{
-    BackgroundMask, BrushMask, CombinedMask, DepthRangeMask, DevelopSettings, LinearMask,
-    RadialMask, RangeMask, SkyMask, SubjectMask,
+    BackgroundMask, BrushMask, ColorRange, CombinedMask, DepthRangeMask, DevelopSettings,
+    LinearMask, RadialMask, RangeMask, SkyMask, SubjectMask, SubjectSelection,
     mask_codec::{CRS_BACKGROUND_CATEGORY, mask_id},
     masking::{
         BrushStroke, LEGACY_SKY_RASTER_SHORT_SIDE, LEGACY_SUBJECT_RASTER_SHORT_SIDE, Mask,
@@ -410,8 +410,37 @@ pub(crate) fn encode_subject_mask(mask: &SubjectMask) -> String {
             ));
         }
     }
+    // What the selection is of: without it the item reads as the main subject.
+    if let Some(reference) = &mask.people_options.reference {
+        if let Some(point) = reference.point {
+            attrs.push(("crs:ReferencePoint", format!("{} {}", point[0], point[1])));
+        }
+        if let Some([left, top, right, bottom]) = reference.bounds {
+            attrs.push(("xmlns:redlnx", super::REDLNX_NATIVE_NS.to_string()));
+            attrs.push((
+                "redlnx:ReferenceBounds",
+                format!("{left} {top} {right} {bottom}"),
+            ));
+        }
+    }
+    let mut blocks = encode_mask_adjustment_blocks(&mask.adjustments);
+    match &mask.selection {
+        SubjectSelection::Subject => {}
+        SubjectSelection::People => {
+            attrs.push(("xmlns:redlnx", super::REDLNX_NATIVE_NS.to_string()));
+            attrs.push(("redlnx:Selection", "People".to_string()));
+        }
+        SubjectSelection::Object(prompt) => blocks.push(gesture_block(prompt)),
+    }
+    // One namespace declaration an item, however many of the above asked.
+    let mut declared = false;
+    attrs.retain(|(key, _)| {
+        let again = *key == "xmlns:redlnx" && declared;
+        declared |= *key == "xmlns:redlnx";
+        !again
+    });
     attrs.extend(encode_mask_adjustment_attrs(&mask.adjustments));
-    encode_mask_item(attrs, encode_mask_adjustment_blocks(&mask.adjustments))
+    encode_mask_item(attrs, blocks)
 }
 
 pub(crate) fn encode_background_mask(mask: &BackgroundMask) -> String {
@@ -482,6 +511,10 @@ pub(crate) fn encode_brush_mask(mask: &BrushMask) -> String {
         ("crs:MaskFlow", format!("{:.2}", mask.density)),
         ("crs:AutoMask", bool_to_xmp(mask.auto_mask)),
     ];
+    if mask.density != 100.0 {
+        attrs.push(("xmlns:redlnx", super::REDLNX_NATIVE_NS.to_string()));
+        attrs.push(("redlnx:MaskFlow", format!("{:.2}", mask.density)));
+    }
     if !mask.strokes.is_empty() && mask.strokes.iter().all(|stroke| stroke.eraser) {
         attrs.push(("crs:MaskBlendMode", "1".to_string()));
     }
@@ -558,6 +591,44 @@ pub(crate) fn encode_depth_range_mask(mask: &DepthRangeMask) -> String {
     encode_mask_item(attrs, encode_mask_adjustment_blocks(&mask.adjustments))
 }
 
+/// What a range mask selects that `crs:` has no field for, where it differs
+/// from what the parser assumes without it.
+pub(crate) fn redlnx_range_attrs(mask: &RangeMask) -> Vec<(&'static str, String)> {
+    let mut attrs = Vec::new();
+    let (color, assumed) = (&mask.color_range, ColorRange::default());
+    if color.enabled {
+        let [r, g, b] = color.sampled_color;
+        if color.sampled_color != assumed.sampled_color {
+            attrs.push(("redlnx:SampledColor", format!("{r} {g} {b}")));
+        }
+        for (key, value, default) in [
+            ("redlnx:HueCenter", color.hue_center, assumed.hue_center),
+            ("redlnx:HueWidth", color.hue_width, assumed.hue_width),
+            ("redlnx:HueFeather", color.hue_feather, assumed.hue_feather),
+            ("redlnx:SatMin", color.sat_min, assumed.sat_min),
+            ("redlnx:SatMax", color.sat_max, assumed.sat_max),
+            ("redlnx:SatFeather", color.sat_feather, assumed.sat_feather),
+        ] {
+            if value != default {
+                attrs.push((key, value.to_string()));
+            }
+        }
+    }
+    let assumed = RangeMask::default();
+    for (key, value, default) in [
+        ("redlnx:Smoothness", mask.smoothness, assumed.smoothness),
+        ("redlnx:Refinement", mask.refinement, assumed.refinement),
+    ] {
+        if value != default {
+            attrs.push((key, value.to_string()));
+        }
+    }
+    if !attrs.is_empty() {
+        attrs.insert(0, ("xmlns:redlnx", super::REDLNX_NATIVE_NS.to_string()));
+    }
+    attrs
+}
+
 pub(crate) fn encode_range_mask(mask: &RangeMask) -> String {
     let color = &mask.color_range;
     let luma = &mask.luminance_range;
@@ -614,6 +685,7 @@ pub(crate) fn encode_range_mask(mask: &RangeMask) -> String {
             attrs.push(("crs:LuminanceDepthSampleInfo", depth.clone()));
         }
     }
+    attrs.extend(redlnx_range_attrs(mask));
     attrs.extend(encode_mask_adjustment_attrs(&mask.adjustments));
     let mut blocks = encode_mask_adjustment_blocks(&mask.adjustments);
     if color.enabled && !color.point_models.is_empty() {

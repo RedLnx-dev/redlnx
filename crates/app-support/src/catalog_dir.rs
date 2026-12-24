@@ -42,7 +42,7 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
-pub const CATALOG_EXT: &str = "redlnxcatalog";
+pub const CATALOG_EXT: &str = redlnx_catalog::collateral_path::CATALOG_DIR_EXT;
 
 /// What "New catalog" brings over from the catalog open: the user's looks and
 /// export setup, never the photos or the index.
@@ -70,20 +70,27 @@ fn pointer_path() -> PathBuf {
 }
 
 fn read_pointer() -> Pointer {
-    std::fs::read_to_string(pointer_path())
+    read_pointer_at(&pointer_path())
+}
+
+fn read_pointer_at(at: &Path) -> Pointer {
+    std::fs::read_to_string(at)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
 }
 
 fn write_pointer(pointer: &Pointer) -> Result<(), String> {
+    write_pointer_at(&pointer_path(), pointer)
+}
+
+fn write_pointer_at(at: &Path, pointer: &Pointer) -> Result<(), String> {
     let json = serde_json::to_vec_pretty(pointer).map_err(|error| error.to_string())?;
-    let path = pointer_path();
-    if let Some(parent) = path.parent() {
+    if let Some(parent) = at.parent() {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    redlnx_common::canonical_io::atomic_write_canonical(&path, &json)
-        .map_err(|error| format!("{}: {error}", path.display()))
+    redlnx_common::canonical_io::atomic_write_canonical(at, &json)
+        .map_err(|error| format!("{}: {error}", at.display()))
 }
 
 /// This process's catalog folder; `None` when the pointer names none, or a
@@ -246,7 +253,11 @@ pub fn default_parent() -> PathBuf {
 /// The store's database and its lock need a disk of this machine: a catalog
 /// on a network share is refused, whichever way it would get there.
 fn refuse_network(path: &Path) -> Result<(), String> {
-    if on_network(&existing_ancestor(path)) {
+    refuse_if(path, &|path| on_network(&existing_ancestor(path)))
+}
+
+fn refuse_if(path: &Path, is_network: &dyn Fn(&Path) -> bool) -> Result<(), String> {
+    if is_network(path) {
         return Err(format!(
             "a catalog cannot live on a network share: {}",
             path.display()
@@ -527,15 +538,35 @@ pub struct MoveProgress {
 /// is the catalog of the next start.
 pub fn move_into(parent: &Path, progress: &mut dyn FnMut(MoveProgress)) -> Result<PathBuf, String> {
     let from = root().ok_or("no catalog is open")?;
+    move_catalog(
+        &pointer_path(),
+        &from,
+        parent,
+        &|from, to| std::fs::rename(from, to),
+        &|path| on_network(&existing_ancestor(path)),
+        progress,
+    )
+}
+
+/// [`move_into`] of the catalog `from`, with the pointer file, the rename and the
+/// network check given.
+fn move_catalog(
+    pointer: &Path,
+    from: &Path,
+    parent: &Path,
+    rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
+    is_network: &dyn Fn(&Path) -> bool,
+    progress: &mut dyn FnMut(MoveProgress),
+) -> Result<PathBuf, String> {
     let name = from.file_name().ok_or("the catalog folder has no name")?;
     let to = parent.join(name);
     if to.exists() {
         return Err(format!("{} already exists", to.display()));
     }
-    if parent.starts_with(&from) {
+    if parent.starts_with(from) {
         return Err("a catalog cannot move inside itself".to_string());
     }
-    refuse_network(parent)?;
+    refuse_if(parent, is_network)?;
     // The store's server may outlive its grace period, and a copy of a live
     // database is unusable: refuse. The next start reclaims the server, and
     // the move can be retried.
@@ -549,39 +580,50 @@ pub fn move_into(parent: &Path, progress: &mut dyn FnMut(MoveProgress)) -> Resul
             "the catalog's database is still running: restart RedLnx, then move it".to_string(),
         );
     }
-    if std::fs::rename(&from, &to).is_ok() {
-        write_pointer(&Pointer {
-            path: Some(to.to_string_lossy().into_owned()),
-            left_behind: None,
-        })?;
+    if rename(from, &to).is_ok() {
+        write_pointer_at(
+            pointer,
+            &Pointer {
+                path: Some(to.to_string_lossy().into_owned()),
+                left_behind: None,
+            },
+        )?;
         return Ok(to);
     }
-    let total = tree_size(&from)?;
+    let total = tree_size(from)?;
     let mut done = 0;
-    let copied = copy_tree(&from, &to, &mut |bytes| {
+    let copied = copy_tree(from, &to, &mut |bytes| {
         done += bytes;
         progress(MoveProgress { done, total });
     })
-    .and_then(|()| same_tree(&from, &to));
+    .and_then(|()| same_tree(from, &to));
     if let Err(error) = copied {
         let _ = std::fs::remove_dir_all(&to);
         return Err(error);
     }
-    write_pointer(&Pointer {
-        path: Some(to.to_string_lossy().into_owned()),
-        left_behind: Some(from.to_string_lossy().into_owned()),
-    })?;
+    write_pointer_at(
+        pointer,
+        &Pointer {
+            path: Some(to.to_string_lossy().into_owned()),
+            left_behind: Some(from.to_string_lossy().into_owned()),
+        },
+    )?;
     Ok(to)
 }
 
 /// After the catalog opened: the folder a move copied it from goes. Only a
 /// catalog folder is ever removed, and never the one open.
 pub fn remove_left_behind() {
-    let mut pointer = read_pointer();
+    remove_left_behind_at(&pointer_path(), root().as_deref());
+}
+
+/// [`remove_left_behind`] with the pointer file and the catalog open given.
+fn remove_left_behind_at(pointer_file: &Path, open: Option<&Path>) {
+    let mut pointer = read_pointer_at(pointer_file);
     let Some(old) = pointer.left_behind.take().map(PathBuf::from) else {
         return;
     };
-    if is_catalog(&old) && root().is_some_and(|root| root != old) {
+    if is_catalog(&old) && open.is_some_and(|open| open != old) {
         match std::fs::remove_dir_all(&old) {
             Ok(()) => tracing::info!("moved catalog: removed {}", old.display()),
             Err(error) => {
@@ -590,7 +632,7 @@ pub fn remove_left_behind() {
             }
         }
     }
-    if let Err(error) = write_pointer(&pointer) {
+    if let Err(error) = write_pointer_at(pointer_file, &pointer) {
         tracing::warn!("catalog pointer: {error}");
     }
 }

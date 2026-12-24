@@ -31,6 +31,7 @@
 //! and the search offers the folder or the collection beside its results.
 
 use chrono::{DateTime, TimeZone, Utc};
+use redlnx_common::media::{RAW_EXTENSIONS, RENDERED_EXTENSIONS};
 
 use super::QueryIr;
 use super::vocab::{FacetVocab, VocabCategory};
@@ -46,11 +47,6 @@ const TELEPHOTO_MIN_MM: f32 = 85.0;
 
 const WIDE_WORDS: [&str; 4] = ["grandangolo", "grandangolare", "wide", "wide-angle"];
 const TELE_WORDS: [&str; 4] = ["tele", "teleobiettivo", "telephoto", "teleobiettivi"];
-
-/// Extensions accepted as an explicit "this token is a file" marker.
-const PHOTO_EXTENSIONS: [&str; 12] = [
-    "raf", "nef", "cr2", "cr3", "arw", "orf", "rw2", "dng", "jpg", "jpeg", "tif", "tiff",
-];
 
 const MONTHS: [(&str, u32); 24] = [
     ("gennaio", 1),
@@ -398,7 +394,9 @@ fn parse_filenames(lower: &[String], consumed: &mut [bool], facets: &mut FacetFi
         if facets.filename.is_some() {
             return;
         }
-        if consumed[index] {
+        // The number of an `iso 800` left as text is not a file number.
+        let follows_iso = index > 0 && lower[index - 1] == "iso";
+        if consumed[index] || (follows_iso && lower[index].parse::<i32>().is_ok()) {
             continue;
         }
         if let Some(stem) = filename_stem(&lower[index]) {
@@ -423,9 +421,13 @@ fn filename_stem(token: &str) -> Option<String> {
         return None;
     }
     if let Some(extension) = extension {
-        return PHOTO_EXTENSIONS
-            .contains(&extension)
+        // Every extension the catalog imports marks the token as a file.
+        return (RAW_EXTENSIONS.contains(&extension) || RENDERED_EXTENSIONS.contains(&extension))
             .then(|| stem.to_string());
+    }
+    // A second focal length, ISO, aperture or date finds its filter taken: it stays text.
+    if is_measure(stem) {
+        return None;
     }
     let letters = stem.chars().filter(|c| c.is_alphabetic()).count();
     let digits = stem.chars().filter(|c| c.is_ascii_digit()).count();
@@ -461,6 +463,18 @@ fn parse_focal(token: &str) -> Option<f32> {
     let value = token.strip_suffix("mm")?;
     let focal: f32 = value.parse().ok()?;
     (focal > 0.0 && focal < 10_000.0).then_some(focal)
+}
+
+/// A focal length, an ISO, an aperture, a year or a year with a month written as
+/// one word: `50mm`, `iso800`, `f11`, `2024`, `2024-03`.
+fn is_measure(word: &str) -> bool {
+    parse_focal(word).is_some()
+        || parse_aperture(word).is_some()
+        || parse_year(word).is_some()
+        || parse_year_month(word).is_some()
+        || word
+            .strip_prefix("iso")
+            .is_some_and(|value| value.parse::<i32>().is_ok())
 }
 
 fn apply_iso(rest: &str, facets: &mut FacetFilter) -> bool {

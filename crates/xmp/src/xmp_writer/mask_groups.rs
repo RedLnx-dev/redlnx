@@ -36,7 +36,7 @@ use super::{
     format::*,
     masks::{
         as_loaded, encode_mask_adjustment_attrs, encode_mask_adjustment_blocks, encode_mask_item,
-        legacy_feather, payload_masks, upsert_flat_block,
+        legacy_feather, payload_masks, redlnx_range_attrs, upsert_flat_block,
     },
 };
 use crate::xmp_parser::masks::{
@@ -141,7 +141,7 @@ fn person_instance_blocks([left, top, right, bottom]: [f32; 4]) -> Vec<String> {
 }
 
 /// An Objects item's brush gesture: its radius, then its dab centres.
-fn gesture_block(prompt: &ObjectPrompt) -> String {
+pub(crate) fn gesture_block(prompt: &ObjectPrompt) -> String {
     let dabs = std::iter::once(format!("r {}", prompt.radius))
         .chain(prompt.points.iter().map(|[x, y]| format!("d {x} {y}")))
         .map(|dab| format!("              <rdf:li>{dab}</rdf:li>"))
@@ -437,10 +437,9 @@ fn leaf_items(mask: &Mask, join: Join, fit: Fit, out: &mut Vec<String>) -> Optio
             }
             range_block
                 .push_str("\n         </rdf:Description>\n        </crs:CorrectionRangeMask>");
-            out.push(encode_mask_item(
-                item_attrs("Mask/RangeMask", &range.name, join, false, &range.id),
-                vec![range_block],
-            ));
+            let mut attrs = item_attrs("Mask/RangeMask", &range.name, join, false, &range.id);
+            attrs.extend(redlnx_range_attrs(range));
+            out.push(encode_mask_item(attrs, vec![range_block]));
         }
         Mask::DepthRange(_) | Mask::Combined(_) => return None,
     }

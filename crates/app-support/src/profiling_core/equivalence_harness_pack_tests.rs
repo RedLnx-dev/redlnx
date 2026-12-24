@@ -137,7 +137,7 @@ impl PackHarness {
 const PACK_ID: &str = "pack-harness";
 
 #[test]
-fn golden_05_failure_before_commit_writes_nothing() {
+fn golden_05_failure_before_commit_writes_nothing_ort() {
     let harness = setup(
         "pack-failure",
         &[HarnessShoot {
@@ -185,7 +185,7 @@ fn golden_05_failure_before_commit_writes_nothing() {
     );
 }
 #[test]
-fn golden_09_join_on_a_legacy_pack_is_refused() {
+fn golden_09_join_on_a_legacy_pack_is_refused_ort() {
     let harness = setup(
         "pack-legacy",
         &[HarnessShoot {

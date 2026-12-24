@@ -101,7 +101,3 @@ fn quarantine_checkpoint(data_dir: &Path) -> Result<()> {
     tracing::warn!(path = %quarantine.display(), "quarantined malformed unused replication-origin checkpoint");
     Ok(())
 }
-
-#[cfg(test)]
-#[path = "cluster_recovery_tests.rs"]
-mod tests;

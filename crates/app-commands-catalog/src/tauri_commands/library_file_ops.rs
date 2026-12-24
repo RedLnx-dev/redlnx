@@ -29,7 +29,8 @@ use std::sync::{LazyLock, RwLock, mpsc};
 use chrono::{DateTime, Utc};
 use redlnx_app::volume_kind::{VolumeKind, classify, classify_unlisted};
 use redlnx_catalog::availability::{
-    VOLUME_PROBE_TIMEOUT, VolumeProbe, VolumeState, availability_volume, volume_root,
+    VOLUME_PROBE_TIMEOUT, VolumeProbe, VolumeState, availability_volume, photos_per_volume,
+    volume_root,
 };
 use redlnx_catalog::media_watcher::VolumeInfo;
 use redlnx_catalog::{
@@ -425,64 +426,25 @@ pub async fn library_missing_scan_start(app: tauri::AppHandle) -> Result<(), Str
                 .acquire_blocking(redlnx_app::governor::JobKind::MissingScan);
             let mut progress = MissingScanProgress::started(rows.len());
             let timeless = timeless_mounts();
-            let mut folders: BTreeMap<String, Vec<&CatalogFilePath>> = BTreeMap::new();
-            for row in &rows {
-                let dir = Path::new(&row.path)
-                    .parent()
-                    .map(|dir| dir.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                folders.entry(dir).or_default().push(row);
-            }
-            let mut volumes = VolumeProbe::default();
-            let mut unavailable: Vec<(Uuid, String, BrokenState)> = Vec::new();
-            let mut checked: Vec<FolderChecked> = Vec::new();
-            let mut next_emit = MISSING_SCAN_BATCH;
-
-            for (dir, files) in &folders {
-                if control.cancel_requested() {
-                    break;
-                }
-                let state = volumes.state_of(Path::new(&files[0].path));
-                let unavailable_as = match state {
-                    VolumeState::Online => None,
-                    VolumeState::Offline => {
-                        progress.offline += files.len();
-                        Some(BrokenState::Offline)
-                    }
-                    VolumeState::Unreachable => {
-                        progress.unreachable += files.len();
-                        Some(BrokenState::Unreachable)
-                    }
-                };
-                if let Some(broken) = unavailable_as {
-                    unavailable.extend(
-                        files
-                            .iter()
-                            .map(|file| (file.asset_id, file.path.clone(), broken)),
-                    );
-                } else if let Some(folder) = check_folder(
-                    dir,
-                    files,
-                    known_times.get(dir),
-                    !timeless
-                        .iter()
-                        .any(|mount| Path::new(dir).starts_with(mount)),
-                ) {
-                    progress.missing += folder.missing.len();
-                    checked.push(folder);
-                }
-                progress.checked += files.len();
-                if progress.checked >= next_emit {
-                    next_emit = progress.checked + MISSING_SCAN_BATCH;
+            let FolderScan {
+                checked,
+                unavailable,
+                catalog_dirs,
+            } = scan_folders(
+                &rows,
+                &known_times,
+                &timeless,
+                &mut progress,
+                || control.cancel_requested(),
+                |progress| {
                     control.set_last(progress.clone());
-                    let _ = app.emit(MISSING_SCAN_EVENT, &progress);
-                }
-            }
+                    let _ = app.emit(MISSING_SCAN_EVENT, progress);
+                },
+            );
 
             // Kept on cancel: the reached folders are answered, `phase` marks
             // it partial, unreached folders keep the last run's answer.
             let cancelled = control.cancel_requested();
-            let catalog_dirs: Vec<String> = folders.keys().cloned().collect();
             let store = Store::new(pool);
             let kept = tauri::async_runtime::block_on(async {
                 store
@@ -510,6 +472,88 @@ pub async fn library_missing_scan_start(app: tauri::AppHandle) -> Result<(), Str
             format!("missing scan thread: {error}")
         })?;
     Ok(())
+}
+
+/// What one pass over the catalog's folders found.
+struct FolderScan {
+    /// The folders that were listed, with what the listing held.
+    checked: Vec<FolderChecked>,
+    /// Photos on a volume that did not answer, with why: not missing.
+    unavailable: Vec<(Uuid, String, BrokenState)>,
+    /// Every folder the catalog holds a photo in.
+    catalog_dirs: Vec<String>,
+}
+
+/// One pass over the folders of `rows`, each volume asked once. A folder on a
+/// volume that is not mounted or does not answer is not listed: its photos are
+/// `unavailable`, never missing. `progress` counts as it goes and `on_batch`
+/// sees it every [`MISSING_SCAN_BATCH`] photos; a stop request ends the pass at
+/// the next folder.
+fn scan_folders(
+    rows: &[CatalogFilePath],
+    known_times: &HashMap<String, DateTime<Utc>>,
+    timeless: &[PathBuf],
+    progress: &mut MissingScanProgress,
+    cancel_requested: impl Fn() -> bool,
+    mut on_batch: impl FnMut(&MissingScanProgress),
+) -> FolderScan {
+    let mut folders: BTreeMap<String, Vec<&CatalogFilePath>> = BTreeMap::new();
+    for row in rows {
+        let dir = Path::new(&row.path)
+            .parent()
+            .map(|dir| dir.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        folders.entry(dir).or_default().push(row);
+    }
+    let mut volumes = VolumeProbe::default();
+    let mut unavailable: Vec<(Uuid, String, BrokenState)> = Vec::new();
+    let mut checked: Vec<FolderChecked> = Vec::new();
+    let mut next_emit = MISSING_SCAN_BATCH;
+
+    for (dir, files) in &folders {
+        if cancel_requested() {
+            break;
+        }
+        let state = volumes.state_of(Path::new(&files[0].path));
+        let unavailable_as = match state {
+            VolumeState::Online => None,
+            VolumeState::Offline => {
+                progress.offline += files.len();
+                Some(BrokenState::Offline)
+            }
+            VolumeState::Unreachable => {
+                progress.unreachable += files.len();
+                Some(BrokenState::Unreachable)
+            }
+        };
+        if let Some(broken) = unavailable_as {
+            unavailable.extend(
+                files
+                    .iter()
+                    .map(|file| (file.asset_id, file.path.clone(), broken)),
+            );
+        } else if let Some(folder) = check_folder(
+            dir,
+            files,
+            known_times.get(dir),
+            !timeless
+                .iter()
+                .any(|mount| Path::new(dir).starts_with(mount)),
+        ) {
+            progress.missing += folder.missing.len();
+            checked.push(folder);
+        }
+        progress.checked += files.len();
+        if progress.checked >= next_emit {
+            next_emit = progress.checked + MISSING_SCAN_BATCH;
+            on_batch(progress);
+        }
+    }
+    FolderScan {
+        checked,
+        unavailable,
+        catalog_dirs: folders.into_keys().collect(),
+    }
 }
 
 /// Mount points whose file system does not keep folder modification times
@@ -659,12 +703,7 @@ pub async fn library_volume_availability() -> Result<Vec<VolumeAvailability>, St
         .await
         .map_err(|error| error.to_string())?;
     tauri::async_runtime::spawn_blocking(move || {
-        let mut counts = BTreeMap::<String, i64>::new();
-        for folder in folders {
-            let volume = availability_volume(Path::new(&folder.dir));
-            *counts.entry(volume).or_default() += folder.count;
-        }
-        counts
+        photos_per_volume(&folders)
             .into_iter()
             .map(|(volume, photo_count)| VolumeAvailability {
                 online: volume_root(&volume).try_exists().unwrap_or(false),
@@ -1179,7 +1218,3 @@ pub async fn library_remove_from_catalog(
         changed,
     })
 }
-
-#[cfg(test)]
-#[path = "library_file_ops_tests.rs"]
-mod tests;

@@ -230,6 +230,18 @@ mod harness {
         [first / count as f64, second / count as f64]
     }
 
+    /// The golden of the backend running the test: `shared`, unless a measured
+    /// difference on that backend is declared in `overrides`. A shared golden
+    /// also proves that the adapters agree, so it stays the default; an
+    /// override is captured only after `just parity` was read on that backend.
+    pub fn golden_for<T: Copy>(shared: T, overrides: &[(wgpu::Backend, T)]) -> T {
+        let backend = require_gpu().adapter_info.backend;
+        overrides
+            .iter()
+            .find(|(candidate, _)| *candidate == backend)
+            .map_or(shared, |(_, golden)| *golden)
+    }
+
     /// [`GPU_GOLDEN_REL`] for one sampled value of a site golden.
     pub fn gpu_site_tolerance(want: f32) -> f32 {
         (GPU_GOLDEN_REL * f64::from(want.abs()).max(1e-3)) as f32
@@ -482,7 +494,11 @@ fn danger_zone_inputs() -> [(&'static str, LinearImage); 4] {
 #[test]
 fn synthetic_danger_zone_gpu_golden() {
     let ctx = harness::require_gpu();
-    for ((label, input), golden) in danger_zone_inputs().iter().zip(DANGER_ZONE_GPU_GOLDEN) {
+    let goldens = harness::golden_for(
+        DANGER_ZONE_GPU_GOLDEN,
+        &[(wgpu::Backend::Metal, DANGER_ZONE_METAL_GPU_GOLDEN)],
+    );
+    for ((label, input), golden) in danger_zone_inputs().iter().zip(goldens) {
         let mut values = Vec::new();
         for (texture, clarity) in COMBOS {
             let mut gpu = input.clone();
@@ -504,6 +520,15 @@ const DANGER_ZONE_GPU_GOLDEN: [[f64; 2]; 4] = [
     [0.6716684358239996, 0.3496984441104101],
     [0.6729234658969809, 0.30415273780071755],
     [0.6786927148728922, 0.3258566650216087],
+];
+
+// The maze plane amplifies the float differences by `1/eps` (see SYNTH_TOL_P99).
+// Metal, in IEEE math, moves it 1.4e-5 from the CPU, far below the 8-bit quantum.
+const DANGER_ZONE_METAL_GPU_GOLDEN: [[f64; 2]; 4] = [
+    DANGER_ZONE_GPU_GOLDEN[0],
+    DANGER_ZONE_GPU_GOLDEN[1],
+    DANGER_ZONE_GPU_GOLDEN[2],
+    [0.678690863170968, 0.32585197345652556],
 ];
 
 #[test]
@@ -985,8 +1010,10 @@ fn chain_tail_sharpen_synthetic_gpu_golden() {
         ("maze 128x128", maze_pattern(128, 128)),
     ]
     .iter()
-    .zip(CHAIN_TAIL_SHARPEN_GPU_GOLDEN)
-    {
+    .zip(harness::golden_for(
+        CHAIN_TAIL_SHARPEN_GPU_GOLDEN,
+        &[(wgpu::Backend::Metal, CHAIN_TAIL_SHARPEN_METAL_GPU_GOLDEN)],
+    )) {
         let (gpu, _) = chain_tail_sharpen_gpu(ctx, label, input, &adj);
         harness::assert_gpu_golden(label, harness::image_values(&gpu), golden);
     }
@@ -995,6 +1022,12 @@ fn chain_tail_sharpen_synthetic_gpu_golden() {
 const CHAIN_TAIL_SHARPEN_GPU_GOLDEN: [[f64; 2]; 2] = [
     [0.6125558294080755, 1.4133800217282255],
     [0.9486367486999864, 0.7697815620792686],
+];
+
+// The same stiff plane; Metal, in IEEE math, moves it 7e-5 from the shared golden.
+const CHAIN_TAIL_SHARPEN_METAL_GPU_GOLDEN: [[f64; 2]; 2] = [
+    CHAIN_TAIL_SHARPEN_GPU_GOLDEN[0],
+    [0.9487035487608265, 0.7698364842225875],
 ];
 
 #[test]

@@ -5529,6 +5529,7 @@ dependencies = [
  "fs4",
  "hex",
  "image",
+ "rawler",
  "rayon",
  "redlnx-app-commands-develop",
  "redlnx-app-support",

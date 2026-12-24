@@ -210,10 +210,12 @@ impl XmpWriter {
     ) -> Result<()> {
         let _guard = redlnx_common::canonical_io::lock_canonical_path(path)?;
         let existing = read_existing_xmp(path)?;
+        // A new sidecar holds the grading alone: no develop the user did not make.
         let mut xmp_content = match &existing {
             Some(existing) => existing.clone(),
-            None => embedded_seed(path)
-                .unwrap_or_else(|| self.generate_xmp(&DevelopSettings::default())),
+            None => {
+                embedded_seed(path).unwrap_or_else(|| keywords::EMPTY_METADATA_PACKET.to_string())
+            }
         };
 
         if rating.is_some() || label.is_some() || pick_status.is_some() {
@@ -252,10 +254,9 @@ impl XmpWriter {
         cumulative_shift_seconds: i64,
     ) -> Result<()> {
         let _guard = redlnx_common::canonical_io::lock_canonical_path(path)?;
-        let mut xmp_content = match read_existing_xmp(path)?.or_else(|| embedded_seed(path)) {
-            Some(existing) => existing,
-            None => self.generate_xmp(&DevelopSettings::default()),
-        };
+        let mut xmp_content = read_existing_xmp(path)?
+            .or_else(|| embedded_seed(path))
+            .unwrap_or_else(|| keywords::EMPTY_METADATA_PACKET.to_string());
         xmp_content =
             set_description_attr(&xmp_content, "xmlns:exif", "http://ns.adobe.com/exif/1.0/");
         xmp_content = set_description_attr(&xmp_content, "xmlns:redlnx", REDLNX_NATIVE_NS);
@@ -494,6 +495,30 @@ impl XmpWriter {
             merged = remove_description_attr(&merged, "crs:Tint");
         }
 
+        match &adj.film_simulation {
+            Some(simulation) => {
+                merged = set_description_attr(
+                    &merged,
+                    "crs:FilmMode",
+                    &film_simulation_to_string(simulation),
+                );
+            }
+            // A sidecar whose simulation RedLnx reads loses every spelling the
+            // reader takes, whatever the others name. One RedLnx does not read
+            // is another application's and stays as it is.
+            None if crate::xmp_parser::film_simulation_of(existing).is_some() => {
+                for name in [
+                    "crs:FilmMode",
+                    "fuji:FilmMode",
+                    "crs:FilmSimulation",
+                    "FilmSimulation",
+                ] {
+                    merged = remove_simple_property(&merged, name);
+                }
+            }
+            None => {}
+        }
+
         // UprightMode behaves like the Crop* attributes: an existing value is
         // the photo's own geometry and survives the merge; the style's value
         // fills only a document that has none.
@@ -659,8 +684,13 @@ pub fn export_packet(packet: &[u8]) -> std::result::Result<Vec<u8>, String> {
 }
 
 fn read_existing_xmp(path: &Path) -> Result<Option<String>> {
+    Ok(read_sidecar(path)?.map(editable_sidecar))
+}
+
+/// The sidecar exactly as it is on disk; `None` when there is none.
+fn read_sidecar(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
-        Ok(content) => Ok(Some(editable_sidecar(content))),
+        Ok(content) => Ok(Some(content)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(redlnx_common::PhotoStyleError::Io(error)),
     }

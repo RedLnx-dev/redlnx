@@ -40,7 +40,8 @@ pub use model::{
 };
 
 use model::{
-    COLLECTIONS_DIR, CatalogBackupData, DATA_FILE, MANIFEST_FILE, STYLE_LIBRARY_FILE, STYLES_DIR,
+    COLLECTIONS_DIR, CatalogBackupData, DATA_FILE, MANIFEST_FILE, NAME_BEFORE_SCHEMA_5,
+    STYLE_LIBRARY_FILE, STYLES_DIR,
 };
 
 #[derive(Debug, Clone)]
@@ -177,14 +178,25 @@ fn catalog_migration_version() -> u32 {
 
 pub fn inspect_backup(selected: &Path) -> Result<BackupManifest> {
     let manifest = read_backup_manifest(selected)?;
-    let _: CatalogBackupData = read_json(&selected.join(DATA_FILE))?;
+    let _: CatalogBackupData = read_json(&located_bundle(selected).join(DATA_FILE))?;
     Ok(manifest)
+}
+
+/// An older bundle is a hidden folder a file dialog does not show, so the user
+/// chooses the folder holding it.
+fn located_bundle(selected: &Path) -> PathBuf {
+    let older = selected.join(NAME_BEFORE_SCHEMA_5);
+    if older.is_dir() {
+        older
+    } else {
+        selected.to_path_buf()
+    }
 }
 
 /// A bundle's manifest alone, without parsing its data: what tells when it
 /// was made.
 pub fn read_backup_manifest(selected: &Path) -> Result<BackupManifest> {
-    let manifest: BackupManifest = read_json(&selected.join(MANIFEST_FILE))?;
+    let manifest: BackupManifest = read_json(&located_bundle(selected).join(MANIFEST_FILE))?;
     validate_manifest(&manifest)?;
     Ok(manifest)
 }
@@ -195,7 +207,7 @@ pub async fn restore_backup(
     destinations: &BackupSources,
     mode: RestoreMode,
 ) -> Result<RestoreReport> {
-    let bundle = selected.to_path_buf();
+    let bundle = located_bundle(selected);
     let manifest: BackupManifest = read_json(&bundle.join(MANIFEST_FILE))?;
     validate_manifest(&manifest)?;
     let data: CatalogBackupData = read_json(&bundle.join(DATA_FILE))?;
@@ -228,7 +240,7 @@ pub async fn restore_backup(
 }
 
 fn validate_manifest(manifest: &BackupManifest) -> Result<()> {
-    if manifest.format != BACKUP_EXT {
+    if manifest.format != BACKUP_EXT && manifest.format != NAME_BEFORE_SCHEMA_5 {
         return Err(CatalogError::Invalid(format!(
             "not a RedLnx catalog backup: {}",
             manifest.format
@@ -280,7 +292,3 @@ fn write_json<T: serde::Serialize>(path: &Path, value: &T) -> Result<()> {
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     Ok(serde_json::from_slice(&std::fs::read(path)?)?)
 }
-
-#[cfg(test)]
-#[path = "mod_tests.rs"]
-mod tests;

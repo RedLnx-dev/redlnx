@@ -1518,6 +1518,9 @@ fn build_graph_session(
         // ORT refuses to serialize a graph holding compiled nodes and fails
         // the whole session build instead.
         ProviderChoice::MiGraphX => None,
+        // The macOS build of ORT 1.31.1 refuses the same save on a CPU session,
+        // and saving as `.ort` moves the saving session's own output.
+        ProviderChoice::Cpu if cfg!(target_os = "macos") => None,
         _ => optimized_graph_cache::lookup(model_path, provider.label(), &level_label),
     };
     if let Some(reclaimed) = cache.as_ref().map(|cached| cached.reclaim_superseded())

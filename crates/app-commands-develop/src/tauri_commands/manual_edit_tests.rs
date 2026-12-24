@@ -170,6 +170,7 @@ pub(in crate::tauri_commands) fn session_all_slots(budget: usize) -> (EditSessio
         #[cfg(not(feature = "gpu"))]
         look_thumb_develop: None,
         preview_dirty: false,
+        preview_settled: false,
         catalog_develop: false,
         sharpening_native: Default::default(),
         checkpoint_warm_wanted: false,

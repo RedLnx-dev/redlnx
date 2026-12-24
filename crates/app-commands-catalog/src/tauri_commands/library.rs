@@ -894,17 +894,37 @@ pub(super) async fn semantic_query_ids(
     restricted_ids: Option<&[uuid::Uuid]>,
 ) -> Result<Vec<(uuid::Uuid, f64)>, String> {
     let model = search_model();
-    let query = query_text_embedding(app, model, request_id, &ir.residual_text).await?;
-    let semantic = if let Some(asset_ids) = restricted_ids {
-        store
-            .hybrid_nearest_for_assets(&ir.facets, model, &query, ir.limit, asset_ids)
-            .await
-    } else {
-        store
-            .hybrid_nearest(&ir.facets, model, &query, ir.limit)
-            .await
-    }
-    .map_err(|error| error.to_string())?;
+    let embedding = query_text_embedding(app, model, request_id, &ir.residual_text).await;
+    rank_candidates(store, ir, restricted_ids, model, embedding).await
+}
+
+/// The candidates of a text search, given the embedding of its text or why
+/// there is none. A text that is only a keyword name needs none: its tagged
+/// photos answer it.
+async fn rank_candidates(
+    store: &Store,
+    ir: &QueryIr,
+    restricted_ids: Option<&[uuid::Uuid]>,
+    model: &'static str,
+    embedding: Result<Vec<f32>, String>,
+) -> Result<Vec<(uuid::Uuid, f64)>, String> {
+    let semantic = match embedding {
+        Ok(query) => if let Some(asset_ids) = restricted_ids {
+            store
+                .hybrid_nearest_for_assets(&ir.facets, model, &query, ir.limit, asset_ids)
+                .await
+        } else {
+            store
+                .hybrid_nearest(&ir.facets, model, &query, ir.limit)
+                .await
+        }
+        .map_err(|error| error.to_string())?,
+        Err(error) if is_keyword_name(ir) => {
+            tracing::warn!(%error, "search without the semantic model: tagged photos only");
+            Vec::new()
+        }
+        Err(error) => return Err(error),
+    };
     let Some(keyword) = ir.keyword_boost.as_deref() else {
         return Ok(semantic);
     };
@@ -940,6 +960,13 @@ pub(super) async fn semantic_query_ids(
         )
         .take(limit)
         .collect())
+}
+
+/// The whole text left for the semantic model is the name of a keyword.
+fn is_keyword_name(ir: &QueryIr) -> bool {
+    ir.keyword_boost
+        .as_deref()
+        .is_some_and(|name| name.to_lowercase() == ir.residual_text.trim().to_lowercase())
 }
 
 fn basename_lower(path: &str) -> String {
@@ -1339,6 +1366,16 @@ fn restore_sidecars(backups: &[(PathBuf, Option<Vec<u8>>)]) {
 pub async fn library_capture_time_apply(
     request: CaptureTimeApplyRequest,
 ) -> Result<CaptureTimeApplyResult, String> {
+    let (ids, offset) = checked_capture_time(&request)?;
+    let pool = library_pool().await?;
+    apply_capture_time(&Store::new(pool), &ids, offset, &request).await
+}
+
+/// The photos and the time zone of a shift, refused before the catalog is
+/// asked for.
+fn checked_capture_time(
+    request: &CaptureTimeApplyRequest,
+) -> Result<(Vec<uuid::Uuid>, FixedOffset), String> {
     if request.asset_ids.is_empty() {
         return Err("select at least one photo".into());
     }
@@ -1346,36 +1383,84 @@ pub async fn library_capture_time_apply(
     let offset = FixedOffset::east_opt(request.timezone_offset_minutes.saturating_mul(60))
         .filter(|_| (-840..=840).contains(&request.timezone_offset_minutes))
         .ok_or_else(|| "timezone offset must be within ±14 hours".to_string())?;
-    let pool = library_pool().await?;
-    let store = Store::new(pool);
+    Ok((ids, offset))
+}
+
+/// What a shift does to one photo, settled before any file is written.
+struct PlannedShift {
+    asset_id: uuid::Uuid,
+    before: chrono::DateTime<chrono::Utc>,
+    after: chrono::DateTime<chrono::Utc>,
+    cumulative: i64,
+    xmp_path: PathBuf,
+    /// The sidecar as it is now, to put back if the shift does not land.
+    prior: Option<Vec<u8>>,
+}
+
+fn planned_shift(
+    target: &redlnx_catalog::CaptureTimeTarget,
+    shift_seconds: i64,
+) -> Result<PlannedShift, String> {
+    let before = target
+        .capture_ts
+        .ok_or_else(|| format!("{} has no capture time", target.path))?;
+    let after =
+        redlnx_catalog::shifted_time(before, shift_seconds).map_err(|error| error.to_string())?;
+    let cumulative = target
+        .total_shift_seconds
+        .checked_add(shift_seconds)
+        .ok_or_else(|| "cumulative capture-time shift overflow".to_string())?;
+    let xmp_path = redlnx_core::files::get_xmp_path(std::path::Path::new(&target.path));
+    let prior = if xmp_path.exists() {
+        Some(std::fs::read(&xmp_path).map_err(|error| error.to_string())?)
+    } else {
+        None
+    };
+    Ok(PlannedShift {
+        asset_id: target.asset_id,
+        before,
+        after,
+        cumulative,
+        xmp_path,
+        prior,
+    })
+}
+
+/// [`library_capture_time_apply`] without the Tauri shell: each photo's sidecar
+/// takes the new time, then the catalog does. Every photo is checked before the
+/// first sidecar is written, so a refused selection is left as it was.
+async fn apply_capture_time(
+    store: &Store,
+    ids: &[uuid::Uuid],
+    offset: FixedOffset,
+    request: &CaptureTimeApplyRequest,
+) -> Result<CaptureTimeApplyResult, String> {
     let targets = store
-        .capture_time_targets(&ids)
+        .capture_time_targets(ids)
         .await
         .map_err(|error| error.to_string())?;
     if targets.len() != ids.len() {
         return Err("one or more selected assets no longer exist".into());
     }
 
-    let mut corrections = Vec::with_capacity(targets.len());
-    let mut backups = Vec::with_capacity(targets.len());
-    for target in &targets {
-        let before = target
-            .capture_ts
-            .ok_or_else(|| format!("{} has no capture time", target.path))?;
-        let after = redlnx_catalog::shifted_time(before, request.shift_seconds)
-            .map_err(|error| error.to_string())?;
-        let xmp_path = redlnx_core::files::get_xmp_path(std::path::Path::new(&target.path));
-        let prior = if xmp_path.exists() {
-            Some(std::fs::read(&xmp_path).map_err(|error| error.to_string())?)
-        } else {
-            None
-        };
+    let planned = targets
+        .iter()
+        .map(|target| planned_shift(target, request.shift_seconds))
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let mut corrections = Vec::with_capacity(planned.len());
+    let mut backups = Vec::with_capacity(planned.len());
+    for PlannedShift {
+        asset_id,
+        before,
+        after,
+        cumulative,
+        xmp_path,
+        prior,
+    } in planned
+    {
         backups.push((xmp_path.clone(), prior));
         let local = after.with_timezone(&offset);
-        let cumulative = target
-            .total_shift_seconds
-            .checked_add(request.shift_seconds)
-            .ok_or_else(|| "cumulative capture-time shift overflow".to_string())?;
         if let Err(error) = redlnx_xmp::XmpWriter::new().write_capture_time(
             &xmp_path,
             &local.to_rfc3339_opts(SecondsFormat::Secs, false),
@@ -1401,7 +1486,7 @@ pub async fn library_capture_time_apply(
             &xmp_path,
         );
         corrections.push(redlnx_catalog::CaptureTimeCorrection {
-            asset_id: target.asset_id,
+            asset_id,
             before,
             after,
             applied_shift_seconds: request.shift_seconds,

@@ -25,7 +25,7 @@
 
 <script>
   import { formatShutter } from '../manual-edit-photo-info.js';
-  import { basename } from '../../shared/path.js';
+  import { basename, parentDir } from '../../shared/path.js';
   import { tick } from 'svelte';
   import Button from '../atoms/Button.svelte';
   import CloseButton from '../atoms/CloseButton.svelte';
@@ -193,6 +193,12 @@
   }
 
   const shownName = $derived(renamedName || fileName);
+  // The path after a rename: the folder stays, so the old path never shows.
+  const shownPath = $derived.by(() => {
+    if (!renamedName) return details?.path;
+    const folder = parentDir(details.path);
+    return `${folder}${details.path.charAt(folder.length)}${renamedName}`;
+  });
   const nameStem = $derived(splitName(shownName)[0]);
   const nameExt = $derived(splitName(shownName)[1]);
 
@@ -321,7 +327,7 @@
 
   async function copyPath() {
     try {
-      await navigator.clipboard.writeText(details.path);
+      await navigator.clipboard.writeText(shownPath);
       showToast(t('catalog.infoPathCopied'), 'success');
     } catch (_) {
       showToast(t('catalog.infoPathCopyFailed'), 'error');
@@ -329,7 +335,7 @@
   }
 
   function openInFileManager() {
-    revealInFileManager(details.path);
+    revealInFileManager(shownPath);
   }
 
   const hasClassification = $derived(
@@ -416,7 +422,7 @@
           aria-label={t('catalog.infoPathCopy')}
           onclick={copyPath}
         >
-          {details.path}
+          {shownPath}
         </button>
         <button
           type="button"

@@ -399,15 +399,13 @@ async fn adjusted(photos: Vec<String>) -> Result<Vec<String>, String> {
         let adjusted = redlnx_engine::photo_threads::map(photos.len(), |index| {
             let path = Path::new(&photos[index]);
             let imported = develops.get(&redlnx_catalog::canonical_path_text(&photos[index]));
-            develop_of(path, imported).map_or(Ok(false), |develop| overwrites(path, &develop))
+            develop_of(path, imported).is_some_and(|develop| overwrites(path, &develop))
         });
-        let mut kept = Vec::new();
-        for (path, adjusted) in photos.into_iter().zip(adjusted) {
-            if adjusted? {
-                kept.push(path);
-            }
-        }
-        Ok(kept)
+        Ok(photos
+            .into_iter()
+            .zip(adjusted)
+            .filter_map(|(path, adjusted)| adjusted.then_some(path))
+            .collect())
     })
     .await
     .map_err(|error| format!("adjusted photos task panicked: {error}"))?
@@ -420,27 +418,15 @@ async fn adjusted(photos: Vec<String>) -> Result<Vec<String>, String> {
 /// develop holding only what is the photo's own, or nothing past that cold
 /// start, has nothing to lose. A develop that cannot be started over is one
 /// the plan leaves as it is.
-pub fn overwrites(raw_path: &Path, develop: &DevelopSettings) -> Result<bool, String> {
+pub fn overwrites(raw_path: &Path, develop: &DevelopSettings) -> bool {
     let exif = redlnx_core::RawProcessor::new().extract_exif_metadata(raw_path);
     let cold_start = redlnx_app_commands_develop::tauri_commands::manual_edit::cold_start_develop(
         raw_path, &exif,
     );
     let Ok(reset) = redlnx_engine::settings_paste::reset_develop(develop, &cold_start) else {
-        return Ok(false);
+        return false;
     };
-    // Both as a sidecar keeps them: a develop read back from its XMP and one
-    // held as written differ in spelling (an identity curve as points, an
-    // effect's amount while it is off), not in look.
-    let kept = |develop: &DevelopSettings| {
-        redlnx_xmp::xmp_parser::parse_xmp_content(
-            &redlnx_xmp::XmpWriter::new().generate_xmp(&develop.render_view()),
-        )
-        .map_err(|error| error.to_string())
-    };
-    Ok(!redlnx_catalog::same_develop(
-        &kept(develop)?,
-        &kept(&reset)?,
-    ))
+    !redlnx_catalog::same_develop(&develop.render_view(), &reset.render_view())
 }
 
 /// The photos of the job `scope` declares that the photographer is asked to

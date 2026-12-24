@@ -145,36 +145,38 @@ impl Store {
         Ok(requeued)
     }
 
-    /// The volumes, spelled as the queues group them, of the photos whose
-    /// `stage` gave up on them as missing: the ones to ask whether they came
-    /// back.
+    /// One photo path per volume among the photos whose `stage` gave up on
+    /// them as missing: what to ask whether the volume came back.
     pub async fn missing_failure_volumes(&self, stage: &str) -> Result<Vec<String>> {
         let volume = crate::ingest::VOLUME_SQL;
-        let volumes: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT DISTINCT {volume} FROM ingest_status s \
+        // The grouping key is lower case and ends in a separator: it names the
+        // volume to SQL, not to the file system.
+        let paths: Vec<(String,)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT DISTINCT ON ({volume}) f.path FROM ingest_status s \
              JOIN asset a ON a.id = s.asset_id JOIN file f ON f.id = a.primary_file_id \
              WHERE s.stage = $1 AND s.state = 'failed:missing'"
         )))
         .bind(stage)
         .fetch_all(&self.pool)
         .await?;
-        Ok(volumes.into_iter().map(|(volume,)| volume).collect())
+        Ok(paths.into_iter().map(|(path,)| path).collect())
     }
 
     /// Puts back in `stage`'s queue the photos it gave up on as missing that
-    /// live on `volumes`. Returns how many.
-    pub async fn requeue_missing_on_volumes(&self, stage: &str, volumes: &[String]) -> Result<u64> {
-        if volumes.is_empty() {
+    /// share a volume with one of the `paths`. Returns how many.
+    pub async fn requeue_missing_on_volumes(&self, stage: &str, paths: &[String]) -> Result<u64> {
+        if paths.is_empty() {
             return Ok(0);
         }
         let volume = crate::ingest::VOLUME_SQL;
         let requeued = sqlx::query(sqlx::AssertSqlSafe(format!(
             "DELETE FROM ingest_status s USING asset a, file f \
              WHERE a.id = s.asset_id AND f.id = a.primary_file_id \
-               AND s.stage = $1 AND s.state = 'failed:missing' AND {volume} = ANY($2)"
+               AND s.stage = $1 AND s.state = 'failed:missing' \
+               AND {volume} IN (SELECT {volume} FROM unnest($2::text[]) AS f(path))"
         )))
         .bind(stage)
-        .bind(volumes)
+        .bind(paths)
         .execute(&self.pool)
         .await?
         .rows_affected();

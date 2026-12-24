@@ -54,6 +54,12 @@ use redlnx_catalog::store::MetadataInput;
 
 /// Everything the catalog can learn about `path` without reading its pixels.
 pub(crate) fn probe_photo(path: &Path) -> PhotoMeta {
+    probe_photo_with_gps(path, redlnx_app::privacy::gps_indexing_enabled())
+}
+
+/// [`probe_photo`] with the GPS decision made by the caller: off, no
+/// coordinates leave this function.
+fn probe_photo_with_gps(path: &Path, gps_allowed: bool) -> PhotoMeta {
     let exif = redlnx_core::RawProcessor::new().extract_exif_metadata_diagnostics(path);
     let dimensions = redlnx_core::image_dimensions::probe_dimensions(path);
     let sidecar = sidecar_content(path);
@@ -65,7 +71,6 @@ pub(crate) fn probe_photo(path: &Path) -> PhotoMeta {
         .unwrap_or_default();
     let has_metadata = exif.has_any_data();
     let exif = exif.metadata;
-    let gps_allowed = redlnx_app::privacy::gps_indexing_enabled();
     let sidecar_gps = if gps_allowed {
         sidecar
             .as_deref()

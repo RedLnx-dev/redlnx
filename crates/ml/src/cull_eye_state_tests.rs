@@ -33,14 +33,14 @@ fn repo_model() -> std::path::PathBuf {
 /// featureless patch reads closed, the `[closed, open]` order; and a
 /// malformed or non-finite output never becomes a probability.
 #[test]
-fn eye_state_model_contract_and_class_order() {
+fn eye_state_model_contract_and_class_order_ort() {
     assert_eq!(parse_open_probability(&[0.9, 0.1]).ok(), Some(0.1));
     assert!(parse_open_probability(&[f32::NAN, 1.0]).is_err());
     assert!(parse_open_probability(&[0.9]).is_err());
     assert!(parse_open_probability(&[0.3, 0.3, 0.4]).is_err());
 
     let Some(dylib) = crate::runtime::test_ort_dylib() else {
-        println!("SKIPPED eye_state_model_contract_and_class_order: no ONNX Runtime dylib");
+        println!("SKIPPED eye_state_model_contract_and_class_order_ort: no ONNX Runtime dylib");
         return;
     };
     crate::runtime::initialize_onnxruntime(Some(&dylib)).expect("initialize ORT");

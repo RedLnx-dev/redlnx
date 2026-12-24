@@ -27,9 +27,11 @@ use super::DevelopBackend;
 use super::events::{emit_session_event, emit_terminal_cost};
 use crate::state::AppState;
 use crate::tauri_commands::manual_edit::{
-    EditPhotoMetadata, build_edit_session, prepare_edit_source,
+    EditPhotoMetadata, PreparedEditSource, build_edit_session, prepare_edit_source,
 };
 use crate::tauri_commands::{library, library_file_ops, mask_producer};
+use redlnx_catalog::PgPool;
+use redlnx_core::RawLinearFrame;
 use redlnx_engine::render_session::RenderSession;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -43,17 +45,7 @@ pub(super) async fn open(
     let opened_at = std::time::Instant::now();
     let path_buf = std::path::PathBuf::from(&path);
     redlnx_common::trace::switch_begin(&path_buf);
-    if !path_buf.is_file() {
-        return Err(library_file_ops::source_missing_error(&path_buf));
-    }
-    // Develop would load and autosave the RAW's sidecar. The UI matches the
-    // code to tell the photographer which file to open.
-    if redlnx_core::photo_files::RawSidecarOwners::default().owns_sidecar_of(&path_buf) {
-        return Err(format!(
-            "RAW_TWIN_SIDECAR: a RAW beside {} owns its XMP sidecar",
-            path_buf.display()
-        ));
-    }
+    check_openable(&path_buf)?;
     #[cfg(feature = "gpu")]
     state.native_preview.begin_photo(&path);
     #[cfg(feature = "gpu")]
@@ -86,77 +78,13 @@ pub(super) async fn open(
     }
 
     let source_at = std::time::Instant::now();
-    let decode = async {
-        let decode_at = std::time::Instant::now();
-        let (frame, frame_source, source_fingerprint) =
-            match state.develop_prefetch.take_after_decode(&path_buf).await {
-                Some((frame, source)) => (frame, "prefetch", source),
-                None => {
-                    let decode_path = path_buf.clone();
-                    let (frame, source) = tauri::async_runtime::spawn_blocking(move || {
-                        let source = mask_producer::MaskSourceIdentity::for_decoded(&decode_path)?;
-                        let frame = redlnx_render::nonraw::decode_photo_frame(
-                            &decode_path,
-                            None,
-                            Default::default(),
-                        )
-                        .map_err(|e| e.to_string())?;
-                        source.validate(&decode_path)?;
-                        Ok::<_, String>((frame, source))
-                    })
-                    .await
-                    .map_err(|error| format!("RAW decode task panicked: {error}"))?
-                    .map_err(|error| format!("failed to decode RAW: {error}"))?;
-                    (frame, "decode", source)
-                }
-            };
-        let decode_ms = decode_at.elapsed().as_millis() as u64;
-        redlnx_common::trace_event!(
-            "switch",
-            "stage=decoded source={frame_source} decode_ms={decode_ms}"
-        );
-        Ok::<_, String>((frame, frame_source, source_fingerprint, decode_ms))
-    };
-    let metadata = async {
-        let metadata_at = std::time::Instant::now();
-        let catalog_at = std::time::Instant::now();
-        let imported_fallback = {
-            let pool = library::develop_open_pool().await?;
-            redlnx_catalog::Store::new(pool)
-                .imported_master_develop_for_path(&path)
-                .await
-                .map_err(|error| error.to_string())?
-        };
-        let catalog_ms = catalog_at.elapsed().as_millis() as u64;
-        let catalog_develop = imported_fallback.is_some();
-        let metadata_path = path_buf.clone();
-        let mut prepared = tauri::async_runtime::spawn_blocking(move || {
-            prepare_edit_source(&metadata_path, imported_fallback)
-        })
-        .await
-        .map_err(|error| format!("source metadata task panicked: {error}"))?;
-        // A sidecar changed elsewhere after a RedLnx save enters the history
-        // before the panel reads it; the photo stays on its RedLnx version.
-        use redlnx_catalog::SidecarChange;
-        match std::mem::replace(&mut prepared.external, SidecarChange::Unchanged) {
-            SidecarChange::External(adjustments, changed_at) => {
-                record_external_edit(&state, &path_buf, *adjustments, changed_at).await;
-            }
-            SidecarChange::Restamp(stamp) => restamp_sidecar(&path_buf, stamp).await,
-            SidecarChange::Unchanged => {}
-        }
-        Ok::<_, String>((
-            prepared,
-            catalog_develop,
-            catalog_ms,
-            metadata_at.elapsed().as_millis() as u64,
-        ))
-    };
     // The job's kept scene scores key the look with the photo's own: read
     // with the source, whether a look is loaded now or later in the session,
     // so a photo's key never depends on which read lands first.
     let job_scores = crate::tauri_commands::mood_look::read_job_scores(&path);
-    let (decoded, prepared, job_scores) = tokio::join!(decode, metadata, job_scores);
+    // The open's own pool: library indexing can hold the shared one.
+    let source = read_edit_source(&state, library::develop_open_pool(), &path);
+    let ((decoded, prepared), job_scores) = tokio::join!(source, job_scores);
     // Both source readers finish before their inputs can become a session.
     if navigation.is_stale() {
         // The decode is done: a step back to this photo takes it instead of
@@ -240,6 +168,110 @@ pub(super) async fn open(
     Ok(Some(metadata))
 }
 
+/// Refuses a path Develop must not open.
+pub(crate) fn check_openable(path_buf: &std::path::Path) -> Result<(), String> {
+    if !path_buf.is_file() {
+        return Err(library_file_ops::source_missing_error(path_buf));
+    }
+    // Develop would load and autosave the RAW's sidecar. The UI matches the
+    // code to tell the photographer which file to open.
+    if redlnx_core::photo_files::RawSidecarOwners::default().owns_sidecar_of(path_buf) {
+        return Err(format!(
+            "RAW_TWIN_SIDECAR: a RAW beside {} owns its XMP sidecar",
+            path_buf.display()
+        ));
+    }
+    Ok(())
+}
+
+/// What the decode of a photo gives the session: the frame, where it came
+/// from, the identity of the file and the time it took.
+pub(crate) type DecodedSource = (
+    RawLinearFrame,
+    &'static str,
+    mask_producer::MaskSourceFingerprint,
+    u64,
+);
+
+/// What the catalog, the sidecar and the EXIF say of a photo: the prepared
+/// source, whether the catalog holds a develop, the catalog and total times.
+pub(crate) type ReadMetadata = (PreparedEditSource, bool, u64, u64);
+
+/// Reads a photo's pixels and, beside them, what is saved about it. A sidecar
+/// changed elsewhere since the last save enters the history on the way.
+pub(crate) async fn read_edit_source(
+    state: &AppState,
+    catalog: impl Future<Output = Result<PgPool, String>>,
+    path: &str,
+) -> (Result<DecodedSource, String>, Result<ReadMetadata, String>) {
+    let path_buf = std::path::PathBuf::from(path);
+    let decode = async {
+        let decode_at = std::time::Instant::now();
+        let (frame, frame_source, source_fingerprint) =
+            match state.develop_prefetch.take_after_decode(&path_buf).await {
+                Some((frame, source)) => (frame, "prefetch", source),
+                None => {
+                    let decode_path = path_buf.clone();
+                    let (frame, source) = tauri::async_runtime::spawn_blocking(move || {
+                        let source = mask_producer::MaskSourceIdentity::for_decoded(&decode_path)?;
+                        let frame = redlnx_render::nonraw::decode_photo_frame(
+                            &decode_path,
+                            None,
+                            Default::default(),
+                        )
+                        .map_err(|e| e.to_string())?;
+                        source.validate(&decode_path)?;
+                        Ok::<_, String>((frame, source))
+                    })
+                    .await
+                    .map_err(|error| format!("RAW decode task panicked: {error}"))?
+                    .map_err(|error| format!("failed to decode RAW: {error}"))?;
+                    (frame, "decode", source)
+                }
+            };
+        let decode_ms = decode_at.elapsed().as_millis() as u64;
+        redlnx_common::trace_event!(
+            "switch",
+            "stage=decoded source={frame_source} decode_ms={decode_ms}"
+        );
+        Ok::<_, String>((frame, frame_source, source_fingerprint, decode_ms))
+    };
+    let metadata = async {
+        let metadata_at = std::time::Instant::now();
+        let catalog_at = std::time::Instant::now();
+        let pool = catalog.await;
+        let imported_fallback = redlnx_catalog::Store::new(pool.clone()?)
+            .imported_master_develop_for_path(path)
+            .await
+            .map_err(|error| error.to_string())?;
+        let catalog_ms = catalog_at.elapsed().as_millis() as u64;
+        let catalog_develop = imported_fallback.is_some();
+        let metadata_path = path_buf.clone();
+        let mut prepared = tauri::async_runtime::spawn_blocking(move || {
+            prepare_edit_source(&metadata_path, imported_fallback)
+        })
+        .await
+        .map_err(|error| format!("source metadata task panicked: {error}"))?;
+        // A sidecar changed elsewhere after a RedLnx save enters the history
+        // before the panel reads it; the photo stays on its RedLnx version.
+        use redlnx_catalog::SidecarChange;
+        match std::mem::replace(&mut prepared.external, SidecarChange::Unchanged) {
+            SidecarChange::External(adjustments, changed_at) => {
+                record_external_edit(state, pool?, &path_buf, *adjustments, changed_at).await;
+            }
+            SidecarChange::Restamp(stamp) => restamp_sidecar(pool?, &path_buf, stamp).await,
+            SidecarChange::Unchanged => {}
+        }
+        Ok::<_, String>((
+            prepared,
+            catalog_develop,
+            catalog_ms,
+            metadata_at.elapsed().as_millis() as u64,
+        ))
+    };
+    tokio::join!(decode, metadata)
+}
+
 /// The Auto's face detector is being prepared.
 static PREPARING_AUTO_FACES: AtomicBool = AtomicBool::new(false);
 
@@ -294,13 +326,13 @@ fn superseded_open(path: &std::path::Path, before: &str) -> Option<EditPhotoMeta
 /// leaves the photo opening as it would anyway.
 async fn record_external_edit(
     state: &AppState,
+    pool: PgPool,
     photo: &std::path::Path,
     adjustments: redlnx_common::DevelopSettings,
     changed_at: chrono::DateTime<chrono::Utc>,
 ) {
     let recorded = async {
-        // The open's own pool: library indexing can hold the shared one.
-        let store = redlnx_catalog::Store::new(library::develop_open_pool().await?)
+        let store = redlnx_catalog::Store::new(pool)
             .with_collateral_placement(state.collateral_placement()?);
         store
             .append_external_history(photo, adjustments, changed_at)
@@ -323,9 +355,9 @@ async fn record_external_edit(
 
 /// An XMP rewritten without a develop change (rating, keywords): its new
 /// stamp is kept, so later opens stat it instead of parsing it again.
-async fn restamp_sidecar(photo: &std::path::Path, stamp: redlnx_catalog::XmpStamp) {
+async fn restamp_sidecar(pool: PgPool, photo: &std::path::Path, stamp: redlnx_catalog::XmpStamp) {
     let recorded = async {
-        redlnx_catalog::Store::new(library::develop_open_pool().await?)
+        redlnx_catalog::Store::new(pool)
             .record_xmp_stamp(&photo.to_string_lossy(), stamp)
             .await
             .map_err(|error| error.to_string())

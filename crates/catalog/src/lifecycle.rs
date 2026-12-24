@@ -171,11 +171,22 @@ impl Catalog {
         }
         let mut postgres = PostgreSQL::new(settings);
 
-        reclaim_orphaned_cluster(&postgres)?;
-        if ownership.is_some() {
-            cluster_recovery::prepare(&postgres)?;
+        let started = async {
+            reclaim_orphaned_cluster(&postgres)?;
+            if ownership.is_some() {
+                cluster_recovery::prepare(&postgres)?;
+            }
+            start_postgres(&mut postgres).await
         }
-        start_postgres(&mut postgres).await?;
+        .await;
+        if let Err(error) = started {
+            // `Drop` takes any pid file for its own server and stops the one it
+            // names: a value that started nothing must not be dropped then.
+            if holds_copied_pid_file(&postgres.settings().data_dir) {
+                std::mem::forget(postgres);
+            }
+            return Err(error);
+        }
 
         let existed = postgres.database_exists(APP_DATABASE).await?;
         if !existed {
@@ -373,6 +384,12 @@ fn pid_file_names_data_dir(pid_file: &str, data_dir: &Path) -> bool {
         .lines()
         .nth(1)
         .is_some_and(|line| normalize(line) == normalize(&data_dir.to_string_lossy()))
+}
+
+/// A `postmaster.pid` copied with the data directory from another cluster.
+fn holds_copied_pid_file(data_dir: &Path) -> bool {
+    std::fs::read(data_dir.join("postmaster.pid"))
+        .is_ok_and(|bytes| !pid_file_names_data_dir(&pid_file_text(&bytes), data_dir))
 }
 
 /// `postmaster.pid` as text. PostgreSQL writes the data directory in it as it

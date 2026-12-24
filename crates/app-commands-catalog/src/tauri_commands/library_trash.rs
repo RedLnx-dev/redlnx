@@ -430,8 +430,28 @@ pub async fn library_trash_restore(
     super::library::invalidate_facet_vocab();
 
     let collections = super::library_collections::collections_dir();
+    let targets = find_restored(pool, &photos, &placement, &collections).await?;
+    let dir = journal_dir();
+    let journal = restore_journal(restore_records(&targets, &placement));
+    write_journal(&dir, &journal).map_err(|error| error.to_string())?;
+
+    Ok(TrashRestoreReport {
+        restored_files: restored.len(),
+        registered_photos: targets.len(),
+        collisions,
+    })
+}
+
+/// The catalog half of a restore, once the photos are registered again: their
+/// rows, and the collection memberships they held when they were deleted.
+async fn find_restored(
+    pool: redlnx_catalog::PgPool,
+    photos: &[PathBuf],
+    placement: &redlnx_catalog::CollateralPlacement,
+    collections: &Path,
+) -> Result<Vec<CatalogFileTarget>, String> {
     let store = Store::new(pool)
-        .with_collections_dir(Some(collections.clone()))
+        .with_collections_dir(Some(collections.to_path_buf()))
         .with_folder_work(placement.clone());
     let paths: Vec<String> = photos
         .iter()
@@ -454,25 +474,26 @@ pub async fn library_trash_restore(
             .await
             .map_err(|error| error.to_string())?;
         store
-            .emit_collection_files(&collections, &holding)
+            .emit_collection_files(collections, &holding)
             .await
             .map_err(|error| error.to_string())?;
     }
-    let dir = journal_dir();
-    let journal = restore_journal(restore_records(&targets, &placement));
-    write_journal(&dir, &journal).map_err(|error| error.to_string())?;
-
-    Ok(TrashRestoreReport {
-        restored_files: restored.len(),
-        registered_photos: targets.len(),
-        collisions,
-    })
+    Ok(targets)
 }
 
 /// `restore_all` refuses the whole batch when one item's original path is taken
 /// and returns the unrestored items; the colliding one is dropped and the rest
 /// retried, the documented recovery.
 fn restore_items(items: Vec<trash::TrashItem>) -> Result<(Vec<PathBuf>, usize), String> {
+    restore_with(items, os_limited::restore_all)
+}
+
+/// The retry loop of [`restore_items`], with the platform's restore as a
+/// parameter.
+fn restore_with(
+    items: Vec<trash::TrashItem>,
+    restore_all: impl Fn(Vec<trash::TrashItem>) -> Result<(), trash::Error>,
+) -> Result<(Vec<PathBuf>, usize), String> {
     let mut pending = items;
     let mut restored: Vec<PathBuf> = Vec::new();
     let mut collisions = 0usize;
@@ -481,7 +502,7 @@ fn restore_items(items: Vec<trash::TrashItem>) -> Result<(Vec<PathBuf>, usize), 
             return Ok((restored, collisions));
         }
         let attempted: Vec<PathBuf> = pending.iter().map(|item| item.original_path()).collect();
-        match os_limited::restore_all(pending.clone()) {
+        match restore_all(pending.clone()) {
             Ok(()) => {
                 restored.extend(attempted);
                 return Ok((restored, collisions));

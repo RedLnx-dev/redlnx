@@ -145,7 +145,7 @@ fn selected_in_viewport(
         }
     }
     push_facet_conditions(&mut builder, facets, "a.id");
-    push_stacked_exclusion(&mut builder, facets, "a.id");
+    push_stacked_exclusion(&mut builder, facets, "a.id", asset_ids);
     if let Some(ids) = asset_ids {
         builder.push(" AND a.id = ANY(").push_bind(ids).push(")");
     }

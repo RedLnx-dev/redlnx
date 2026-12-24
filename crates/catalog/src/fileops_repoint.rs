@@ -197,19 +197,23 @@ async fn repoint_prefix(
 /// nested under it move. Destination rows are dropped first: `dir` is the
 /// primary key, and a folder moved onto a flagged one stays one flagged folder.
 ///
-/// The folder's own row is rewritten whole, not by prefix: the prefix carries a
-/// trailing separator that the join against `file.path`'s parent never matches.
+/// The folder's own row is matched and rewritten whole, without the trailing
+/// separator: the join against `file.path`'s parent never matches one with it.
 async fn repoint_train_folder(tx: &mut PgConnection, folder: &PathChange) -> Result<u64> {
     let prefix = folder.as_prefix();
+    let (from, to) = (
+        folder.from.trim_end_matches('/'),
+        folder.to.trim_end_matches('/'),
+    );
     sqlx::query("DELETE FROM train_folder WHERE dir = $1 OR left(dir, char_length($2)) = $2")
-        .bind(&folder.to)
+        .bind(to)
         .bind(&prefix.to)
         .execute(&mut *tx)
         .await?;
 
     let moved = sqlx::query("UPDATE train_folder SET dir = $2 WHERE dir = $1")
-        .bind(&folder.from)
-        .bind(&folder.to)
+        .bind(from)
+        .bind(to)
         .execute(&mut *tx)
         .await?
         .rows_affected();

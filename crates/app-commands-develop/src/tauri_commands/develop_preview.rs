@@ -32,12 +32,14 @@
 // background CPU quota. A photo Mood develops without opening it is published
 // the same way from its own tonescale checkpoint (`publish_asset`).
 //
-// Nothing renders while a photo is on screen: a save marks the session dirty,
-// and the previews are written once, when the session is left. Opening an
-// edited photo only checks whether its stored files already are its develop
-// (the `develop_preview` stage mark, then the file dates against the develop
-// history) and, when not, marks the session dirty too, which heals a purged
-// cache, a first run or a lost publish on the next leave.
+// Nothing renders while a photo is on screen: an edit marks the session dirty,
+// and the previews are written once, when the session is left. An edit left
+// before its frame settled is not published: its save is newer than the stored
+// files, so the next open finds them stale. Opening an edited photo only checks
+// whether its stored files already are its develop (the `develop_preview`
+// stage mark, then the file dates against the develop history) and, when not,
+// marks the session dirty too, which heals a purged cache, a first run or a
+// lost publish on the next leave.
 
 use std::sync::OnceLock;
 
@@ -124,6 +126,9 @@ pub(crate) fn publish_if_dirty(state: &AppState) {
                 return;
             };
             session.preview_dirty = false;
+            if !std::mem::take(&mut session.preview_settled) {
+                return;
+            }
             (
                 super::look_thumbs::source_from_session(session, large_dim),
                 session.active_mask_owner,

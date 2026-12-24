@@ -192,6 +192,8 @@ impl FrameLooks {
                 adjustments: (*adjustments).clone(),
                 post_luts,
             });
+            // The crop tool's frame is widened past the crop.
+            session.preview_settled = !edit.crop_tool;
         }
     }
 }

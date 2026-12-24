@@ -36,7 +36,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, SubsecRound, Utc};
 use uuid::Uuid;
 
 use crate::collection_file::{
@@ -258,14 +258,18 @@ impl Store {
         }
         self.ensure_manual_collection(collection_id).await?;
         let _write = collection_write(collection_id).lock().await;
-        self.emit_member_delta(collection_id, asset_ids, true)
+        // One clock for the carried file and the row: two would make the next
+        // write rewrite copies that did not change. Cut to what the column holds.
+        let added_ts = Utc::now().trunc_subsecs(6);
+        self.emit_member_delta(collection_id, asset_ids, Some(added_ts))
             .await?;
         let result = sqlx::query(
-            "INSERT INTO collection_member (collection_id, asset_id) \
-             SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING",
+            "INSERT INTO collection_member (collection_id, asset_id, added_ts) \
+             SELECT $1, unnest($2::uuid[]), $3 ON CONFLICT DO NOTHING",
         )
         .bind(collection_id)
         .bind(asset_ids)
+        .bind(added_ts)
         .execute(&self.pool)
         .await?;
         Ok(result.rows_affected())
@@ -280,7 +284,7 @@ impl Store {
             return Ok(0);
         }
         let _write = collection_write(collection_id).lock().await;
-        self.emit_member_delta(collection_id, asset_ids, false)
+        self.emit_member_delta(collection_id, asset_ids, None)
             .await?;
         let result = sqlx::query(
             "DELETE FROM collection_member WHERE collection_id = $1 AND asset_id = ANY($2)",
@@ -364,7 +368,7 @@ impl Store {
         &self,
         collection_id: Uuid,
         delta_ids: &[Uuid],
-        add: bool,
+        added: Option<DateTime<Utc>>,
     ) -> Result<()> {
         let Some(dir) = self.collections_dir.clone() else {
             return Ok(());
@@ -380,7 +384,7 @@ impl Store {
         .await?;
         let clocks: HashMap<Uuid, DateTime<Utc>> = current.iter().copied().collect();
         let mut new_ids: Vec<Uuid> = current.into_iter().map(|(id, _)| id).collect();
-        if add {
+        if added.is_some() {
             let mut known: HashSet<Uuid> = new_ids.iter().copied().collect();
             for id in delta_ids {
                 if known.insert(*id) {
@@ -391,14 +395,13 @@ impl Store {
             let removed: HashSet<Uuid> = delta_ids.iter().copied().collect();
             new_ids.retain(|id| !removed.contains(id));
         }
-        // A member added by this write is clocked now; the rest keep their row's.
-        let now = Utc::now();
+        // A member added by this write takes its clock; the rest keep their row's.
         let live: Vec<_> = self
             .identified_members_for_assets(&new_ids)
             .await?
             .into_iter()
             .map(|(asset_id, mut member)| {
-                member.added_ts = Some(clocks.get(&asset_id).copied().unwrap_or(now));
+                member.added_ts = clocks.get(&asset_id).copied().or(added);
                 member
             })
             .collect();
