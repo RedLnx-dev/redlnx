@@ -29,11 +29,23 @@
   // develop (its white balance, its camera profile); a click on the style
   // that is on takes it off.
   import AlterEgoLook from '../AlterEgoLook.svelte';
+  import Button from '../atoms/Button.svelte';
   import DropTile from '../atoms/DropTile.svelte';
+  import Input from '../atoms/Input.svelte';
+  import EditDialog from './EditDialog.svelte';
   import MoodGallery from './MoodGallery.svelte';
   import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
   import { activationHasEffect, planEntryOutcome } from '../lib/develop-style.js';
-  import { coreStore, onStylesData, t } from '../lib/styles-bridge.js';
+  import {
+    STYLE_IMPORT_EXTENSIONS,
+    coreStore,
+    importStylePaths,
+    isStylePath,
+    onStylesData,
+    pickStyleImportFiles,
+    saveDevelopPreset,
+    t,
+  } from '../lib/styles-bridge.js';
   import { listen } from '../lib/library-bridge.js';
   import {
     activateImportedStyle,
@@ -61,7 +73,10 @@
   let busy = $state(false);
   let category = $state(null);
   let filmRevision = $state(0);
-  let importingLut = $state(false);
+  let importing = $state(false);
+  // The preset being named, `{ name, group }`.
+  let naming = $state(null);
+  let saving = $state(false);
   let version = $state(0);
 
   $effect(() => onStylesData(() => (version += 1)));
@@ -129,8 +144,9 @@
     if (style.is_imported) {
       const activation = await activateImportedStyle(style.id, intensity, baseAdjustments);
       if (!activationHasEffect(activation)) throw new Error(t('manualEdit.stylePacks.noEffect'));
+      // The preset's develop says its own film; a colour table takes its place.
       if (activation.adjustments) manualEdit.setAdjustments(withCapture(activation.adjustments), { glide: true });
-      manualEdit.setAdjustmentsPaths([['look_pack', null]], HISTORY_KEY);
+      else manualEdit.setAdjustmentsPaths([['look_pack', null]], HISTORY_KEY);
       manualEdit.setActiveLookPack(activation.key || null);
       return activation.key || null;
     }
@@ -213,8 +229,11 @@
     }
   }
 
-  // A LUT dropped on the window while the pane shows becomes a film; the tile
-  // lights up while the drag is over it.
+  // What is dropped on the window while the pane shows: one LUT becomes the
+  // photo's film, any other set of LUTs, presets and preset folders is
+  // imported whole. An XMP dropped with its photo is a sidecar, not a preset.
+  // The tile lights up while the drag is over it.
+  const isLut = (path) => /\.cube$/i.test(path);
   let dragging = $state(false);
   $effect(() => {
     if (!active || typeof listen !== 'function') return;
@@ -223,10 +242,13 @@
       'tauri://drag-leave': () => (dragging = false),
       'tauri://drag-drop': (event) => {
         dragging = false;
-        const lut = (event?.payload?.paths || []).find((path) => /\.cube$/i.test(path));
-        if (lut) {
+        const dropped = event?.payload?.paths || [];
+        const paths = dropped.every(isStylePath) ? dropped : dropped.filter(isLut);
+        if (paths.length === 1 && isLut(paths[0])) {
           category = 'films';
-          void importLut(lut);
+          void importLut(paths[0]);
+        } else if (paths.length) {
+          void importStyles(paths);
         }
       },
     };
@@ -246,8 +268,8 @@
   });
 
   async function importLut(path = null) {
-    if (busy || importingLut) return;
-    importingLut = true;
+    if (busy || importing) return;
+    importing = true;
     try {
       const imported = await importCubeLut(path);
       if (!imported) return;
@@ -258,7 +280,57 @@
     } catch (error) {
       showToast(t('manualEdit.lookCarousel.importFailed', { reason: String(error) }), 'error');
     } finally {
-      importingLut = false;
+      importing = false;
+    }
+  }
+
+  async function importStyles(paths) {
+    if (importing || !paths.length) return;
+    importing = true;
+    try {
+      const rows = await importStylePaths(paths);
+      const failed = rows.filter((row) => row.status === 'error');
+      const summary = [
+        ['imported', 'styles.importOutcomeImported'],
+        ['updated', 'styles.importOutcomeUpdated'],
+        ['duplicate', 'styles.importOutcomeDuplicate'],
+      ]
+        .map(([status, key]) => [t(key), rows.filter((row) => row.status === status).length])
+        .filter(([, count]) => count)
+        .map(([label, count]) => `${label}: ${count}`);
+      if (summary.length) {
+        category = paths.every(isLut) ? 'films' : 'community';
+        showToast(summary.join(', '), 'success');
+      }
+      if (failed.length) {
+        const [first] = failed;
+        showToast(`${t('styles.importOutcomeError')}: ${failed.length}. ${first.file}: ${first.error}`, 'error');
+      }
+    } finally {
+      importing = false;
+    }
+  }
+
+  async function chooseStyles() {
+    await importStyles(await pickStyleImportFiles([...STYLE_IMPORT_EXTENSIONS, 'cube']));
+  }
+
+  async function savePreset(event) {
+    event?.preventDefault();
+    const name = naming?.name.trim();
+    if (!name || saving) return;
+    saving = true;
+    try {
+      const duplicate = await saveDevelopPreset(
+        name, naming.group.trim() || null, $state.snapshot(manualEdit.getState().adjustments),
+      );
+      naming = null;
+      category = 'community';
+      showToast(t(duplicate ? 'manualEdit.stylePacks.presetExists' : 'manualEdit.stylePacks.presetSaved', { name }), duplicate ? 'info' : 'success');
+    } catch (error) {
+      showToast(String(error), 'error');
+    } finally {
+      saving = false;
     }
   }
 </script>
@@ -280,16 +352,53 @@
     {#snippet detail(shown)}
       {#if shown === 'films'}
         <div class="style-detail">
-          <DropTile label={t('manualEdit.lookCarousel.importLut')} armed={dragging} disabled={busy || importingLut} onclick={() => importLut()} />
+          <DropTile label={t('manualEdit.lookCarousel.importLut')} armed={dragging} disabled={busy || importing} onclick={() => importLut()} />
         </div>
-      {:else if shown === 'alterego' && active}
+      {:else}
+        {#if shown === 'alterego' && active}
+          <div class="style-detail">
+            <AlterEgoLook showLabel={false} />
+          </div>
+        {:else if shown === 'community'}
+          <div class="style-detail">
+            <DropTile label={t('styles.importTitle')} armed={dragging} disabled={importing} onclick={chooseStyles} />
+          </div>
+        {/if}
         <div class="style-detail">
-          <AlterEgoLook showLabel={false} />
+          <!-- A colour table on the photo is no part of its develop: a preset would lose it. -->
+          <Button
+            variant="secondary"
+            size="sm"
+            block
+            disabled={busy || !hasPhoto || Boolean($manualEditStore.activeLookPack)}
+            onclick={() => (naming = { name: '', group: '' })}
+          >
+            <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
+              <path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.6" />
+            </svg>
+            {t('manualEdit.stylePacks.savePreset')}
+          </Button>
         </div>
       {/if}
     {/snippet}
   </MoodGallery>
 </div>
+
+{#if naming}
+  <EditDialog open compact title={t('manualEdit.stylePacks.savePreset')} onclose={() => (naming = null)}>
+    <form class="preset-form" onsubmit={savePreset}>
+      <Input label={t('manualEdit.stylePacks.presetName')} bind:value={naming.name} autofocus />
+      <Input label={t('manualEdit.stylePacks.presetGroup')} bind:value={naming.group} />
+      <!-- Enter in either field submits. -->
+      <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
+    </form>
+    {#snippet footer()}
+      <Button variant="primary" size="sm" disabled={saving || !naming?.name.trim()} onclick={savePreset}>
+        {t('manualEdit.stylePacks.savePreset')}
+      </Button>
+    {/snippet}
+  </EditDialog>
+{/if}
 
 <style>
   /* Sizes to the gallery inside the Classic accordion while the slab list caps its own height. */
@@ -305,5 +414,9 @@
   .style-detail {
     flex: none;
     min-width: 0;
+  }
+  .preset-form {
+    display: grid;
+    gap: var(--space-md);
   }
 </style>

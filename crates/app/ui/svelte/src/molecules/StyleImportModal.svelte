@@ -29,12 +29,8 @@
   import { listen } from '../lib/library-bridge.js';
   import {
     STYLE_IMPORT_EXTENSIONS,
-    basename,
-    extension,
-    importCubeLut,
     importLrPresetFolder,
-    importLrPresetFolderAt,
-    importStyleFiles,
+    importStylePaths,
     pickStyleImportFiles,
     t,
   } from '../lib/styles-bridge.js';
@@ -77,28 +73,7 @@
   }
 
   function importPaths(paths) {
-    return run(async () => {
-      const rows = [];
-      const styles = paths.filter((path) => STYLE_IMPORT_EXTENSIONS.includes(extension(path)));
-      if (styles.length) rows.push(...(await importStyleFiles(styles)));
-      for (const path of paths) {
-        const kind = extension(path);
-        if (STYLE_IMPORT_EXTENSIONS.includes(kind)) continue;
-        try {
-          if (kind === 'cube') {
-            const lut = await importCubeLut(path);
-            rows.push({ file: basename(path), name: lut.label, status: lut.duplicate ? 'duplicate' : 'imported' });
-          } else if (!kind) {
-            rows.push(...((await importLrPresetFolderAt(path)) || []));
-          } else {
-            rows.push({ file: basename(path), status: 'error', error: t('styles.importUnknown') });
-          }
-        } catch (error) {
-          rows.push({ file: basename(path), status: 'error', error: String(error) });
-        }
-      }
-      return rows;
-    });
+    return run(() => importStylePaths(paths));
   }
 
   async function chooseFiles() {

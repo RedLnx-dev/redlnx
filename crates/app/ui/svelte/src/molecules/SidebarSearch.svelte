@@ -26,11 +26,11 @@
 <script>
   import Input from '../atoms/Input.svelte';
 
-  let { value = $bindable(''), placeholder = '' } = $props();
+  let { value = $bindable(''), placeholder = '', autofocus = false } = $props();
 </script>
 
 <div class="sidebar-search">
-  <Input type="search" bind:value {placeholder} aria-label={placeholder} />
+  <Input type="search" bind:value {placeholder} {autofocus} aria-label={placeholder} />
   <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
     <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4" />
     <path d="M10.5 10.5 14.5 14.5" fill="none" stroke="currentColor" stroke-width="1.4" />

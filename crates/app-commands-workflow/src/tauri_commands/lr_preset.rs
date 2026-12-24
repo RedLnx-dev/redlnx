@@ -25,10 +25,15 @@ use std::path::{Path, PathBuf};
 
 use chrono::Utc;
 use redlnx_catalog::{Store, StyleManifest};
+use redlnx_common::DevelopSettings;
+use redlnx_engine::settings_paste::{PHOTO_OWN_GROUPS, merge_settings, paste_controls};
 use redlnx_xmp::xmp_parser::LrPreset;
 use serde::Serialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
+
+/// The group of a preset that names none.
+const UNGROUPED: &str = "User Presets";
 
 /// Import outcome for the UI door: the manifest plus whether the index already
 /// held this content hash (upsert returned an existing id — a duplicate).
@@ -86,7 +91,7 @@ pub async fn import_lr_preset_folder(path: String) -> Result<Vec<LrPresetRow>, S
                 .group
                 .clone()
                 .or(folder)
-                .or_else(|| Some("User Presets".to_string()));
+                .or_else(|| Some(UNGROUPED.to_string()));
             write_lr_preset_style(&preset, &file, group, &styles_root())
         });
         let file_name = file
@@ -122,6 +127,52 @@ pub async fn import_lr_preset_folder(path: String) -> Result<Vec<LrPresetRow>, S
         });
     }
     Ok(rows)
+}
+
+/// Save `adjustments`, the develop of the open photo, as a preset beside the
+/// imported ones. It carries the whole look, film included, and nothing that
+/// belongs to the photo ([`PHOTO_OWN_GROUPS`]); without a group it joins the
+/// presets that name none.
+#[tauri::command]
+pub async fn save_develop_preset(
+    name: String,
+    group: Option<String>,
+    adjustments: DevelopSettings,
+) -> Result<LrPresetImportOutcome, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("a preset needs a name".into());
+    }
+    let group = group
+        .map(|group| group.trim().to_string())
+        .filter(|group| !group.is_empty())
+        .unwrap_or_else(|| UNGROUPED.to_string());
+    let controls: Vec<String> = paste_controls()
+        .into_iter()
+        .filter(|control| {
+            !PHOTO_OWN_GROUPS
+                .iter()
+                .any(|own| *own == control.group || *own == control.key)
+        })
+        .map(|control| control.key)
+        .collect();
+    let mut preset = merge_settings(&DevelopSettings::default(), &adjustments, &controls)?;
+    preset.look_pack = adjustments.look_pack;
+    preset.look_pack_amount = adjustments.look_pack_amount;
+    let provenance = json!({
+        "kind": "saved-preset",
+        "saved_at": Utc::now(),
+        "group": group,
+        "controls": controls,
+    });
+    store(write_preset_style(
+        name,
+        "authored",
+        &preset,
+        &provenance,
+        &styles_root(),
+    )?)
+    .await
 }
 
 fn styles_root() -> PathBuf {
@@ -241,18 +292,6 @@ fn write_lr_preset_style(
             format!("no RedLnx control for {}", preset.fields.join(", "))
         });
     }
-    std::fs::create_dir_all(styles_root)
-        .map_err(|error| format!("create {}: {error}", styles_root.display()))?;
-    let slug = unique_slug(styles_root, &preset.name);
-    let style_dir = styles_root.join(&slug);
-    std::fs::create_dir_all(&style_dir)
-        .map_err(|error| format!("create {}: {error}", style_dir.display()))?;
-
-    let parametric = json!({"fixed_adjustments": preset.adjustments});
-    write_json(&style_dir.join("parametric.json"), &parametric)?;
-    let layers = json!({"parametric": "parametric.json"});
-    let content_hash = redlnx_catalog::hash_style_layers(&style_dir, &layers)?;
-    let id = Uuid::now_v7();
     let provenance = json!({
         "kind": "imported-lr-preset",
         "source_file": source_file.to_string_lossy(),
@@ -265,12 +304,41 @@ fn write_lr_preset_style(
         "fields": preset.fields,
         "approximations": approximations(preset, &controls),
     });
+    write_preset_style(
+        &preset.name,
+        "lr_preset",
+        &preset.adjustments,
+        &provenance,
+        styles_root,
+    )
+}
+
+/// A style folder of fixed settings, as the styles scan reads it.
+fn write_preset_style(
+    name: &str,
+    kind: &str,
+    adjustments: &DevelopSettings,
+    provenance: &Value,
+    styles_root: &Path,
+) -> Result<StyleManifest, String> {
+    std::fs::create_dir_all(styles_root)
+        .map_err(|error| format!("create {}: {error}", styles_root.display()))?;
+    let slug = unique_slug(styles_root, name);
+    let style_dir = styles_root.join(&slug);
+    std::fs::create_dir_all(&style_dir)
+        .map_err(|error| format!("create {}: {error}", style_dir.display()))?;
+
+    let parametric = json!({"fixed_adjustments": adjustments});
+    write_json(&style_dir.join("parametric.json"), &parametric)?;
+    let layers = json!({"parametric": "parametric.json"});
+    let content_hash = redlnx_catalog::hash_style_layers(&style_dir, &layers)?;
+    let id = Uuid::now_v7();
     let manifest_json = json!({
         "format_version": 1,
         "id": id,
-        "name": preset.name,
+        "name": name,
         "slug": slug,
-        "kind": "lr_preset",
+        "kind": kind,
         "provenance": provenance,
         "license": "proprietary-user",
         "version": 1,

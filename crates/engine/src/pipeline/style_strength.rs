@@ -61,8 +61,12 @@ impl ProcessingPipeline {
             return;
         }
         let neutral = DevelopSettings::default();
-        let baseline = base.unwrap_or(&neutral);
+        Self::attenuate_creative(adjustments, base.unwrap_or(&neutral), s);
+    }
 
+    /// Bring the creative half of `adjustments` to `s` of the way from
+    /// `baseline`.
+    fn attenuate_creative(adjustments: &mut DevelopSettings, baseline: &DevelopSettings, s: f32) {
         let mix_i = |from: i32, to: i32| -> i32 { blend_i32_value(from, to, s) };
 
         // Presence (creative)
@@ -257,4 +261,125 @@ impl ProcessingPipeline {
             Err(error) => tracing::warn!("style colour kept in Classic: {error:?}"),
         }
     }
+}
+
+/// Settings [`ProcessingPipeline::attenuate_creative`] and [`preset_at_strength`] have no halfway
+/// for: a preset brings them from half strength up.
+const STEPPED: [&str; 25] = [
+    "camera_profile_source",
+    "tonal_zones",
+    "hl_recon_mode",
+    "hdr",
+    "capture_sharpen",
+    "ai_denoise",
+    "output_sharpening",
+    "clarity_mode",
+    "clarity_lr_translated",
+    "anamorphic",
+    "dark_orton",
+    "crisp",
+    "light_wrap",
+    "bleach_bypass",
+    "split_toning",
+    "colorize",
+    "dynamic_range",
+    "highlight_tone",
+    "shadow_tone",
+    "film_color",
+    "film_sharpness",
+    "film_noise_reduction",
+    "monochrome_settings",
+    "convert_to_grayscale",
+    "colorize_grayscale",
+];
+
+/// `preset`, a develop a preset was laid on, at `strength` (`0..=1`) of the way
+/// from `base`, the develop under it. Unlike a trained style, whose tone lands
+/// whole so the photo always looks developed, a preset fades out entirely. What
+/// the preset leaves as `base` has it is not touched.
+pub fn preset_at_strength(
+    base: &DevelopSettings,
+    preset: DevelopSettings,
+    strength: f32,
+) -> Result<DevelopSettings, String> {
+    let s = strength.clamp(0.0, 1.0);
+    if s >= 0.999 {
+        return Ok(preset);
+    }
+    if s <= 0.001 {
+        return Ok(base.clone());
+    }
+    let mix_i = |from: i32, to: i32| -> i32 { blend_i32_value(from, to, s) };
+    let mix_f = |from: f32, to: f32| -> f32 { from + (to - from) * s };
+    let mut faded = preset.clone();
+    ProcessingPipeline::attenuate_creative(&mut faded, base, s);
+
+    faded.exposure = (mix_f(base.exposure, preset.exposure) * 100.0).round() / 100.0;
+    faded.contrast = mix_i(base.contrast, preset.contrast);
+    faded.highlights = mix_i(base.highlights, preset.highlights);
+    faded.shadows = mix_i(base.shadows, preset.shadows);
+    faded.whites = mix_i(base.whites, preset.whites);
+    faded.blacks = mix_i(base.blacks, preset.blacks);
+    faded.chroma_contrast = mix_i(base.chroma_contrast, preset.chroma_contrast);
+
+    let (from, to) = (&base.contrast_equalizer, &mut faded.contrast_equalizer);
+    to.fine = mix_i(from.fine, to.fine);
+    to.coarse = mix_i(from.coarse, to.coarse);
+    to.edge = mix_i(from.edge, to.edge);
+    let (from, to) = (&base.sharpening, &mut faded.sharpening);
+    to.amount = mix_i(from.amount, to.amount);
+    to.radius = mix_f(from.radius, to.radius);
+    to.detail = mix_i(from.detail, to.detail);
+    to.masking = mix_i(from.masking, to.masking);
+    let (from, to) = (&base.noise_reduction, &mut faded.noise_reduction);
+    to.luminance = mix_i(from.luminance, to.luminance);
+    to.luminance_detail = mix_i(from.luminance_detail, to.luminance_detail);
+    to.luminance_contrast = mix_i(from.luminance_contrast, to.luminance_contrast);
+    to.smoothness = mix_i(from.smoothness, to.smoothness);
+    let (from, to) = (
+        &base.color_noise_reduction,
+        &mut faded.color_noise_reduction,
+    );
+    to.amount = mix_i(from.amount, to.amount);
+    to.detail = mix_i(from.detail, to.detail);
+    to.smoothness = mix_i(from.smoothness, to.smoothness);
+
+    let mut stepped: Vec<&str> = STEPPED.to_vec();
+    // As Shot (`<= 0`) has no Kelvin here to start from.
+    if base.temperature > 0 && preset.temperature > 0 {
+        faded.temperature = mix_i(base.temperature, preset.temperature);
+        faded.tint = mix_i(base.tint, preset.tint);
+    } else {
+        stepped.extend(["temperature", "tint"]);
+    }
+    match (base.incremental_temperature, preset.incremental_temperature) {
+        (Some(from), Some(to)) => faded.incremental_temperature = Some(mix_f(from, to)),
+        _ => stepped.push("incremental_temperature"),
+    }
+    match (base.incremental_tint, preset.incremental_tint) {
+        (Some(from), Some(to)) => faded.incremental_tint = Some(mix_f(from, to)),
+        _ => stepped.push("incremental_tint"),
+    }
+    let mut kept = unmoved_fields(base, &preset)?;
+    if s < 0.5 {
+        kept.extend(stepped.into_iter().map(str::to_owned));
+    }
+    crate::settings_paste::merge_paths(&faded, base, &kept)
+}
+
+/// The top-level settings `preset` has as `base` does.
+fn unmoved_fields(base: &DevelopSettings, preset: &DevelopSettings) -> Result<Vec<String>, String> {
+    let fields = |develop: &DevelopSettings| match serde_json::to_value(develop) {
+        Ok(serde_json::Value::Object(fields)) => Ok(fields),
+        Ok(_) => Err("develop settings are not an object".to_string()),
+        Err(error) => Err(format!("serialize develop: {error}")),
+    };
+    let base = fields(base)?;
+    let preset = fields(preset)?;
+    Ok(base
+        .keys()
+        .chain(preset.keys())
+        .filter(|field| base.get(*field) == preset.get(*field))
+        .cloned()
+        .collect())
 }

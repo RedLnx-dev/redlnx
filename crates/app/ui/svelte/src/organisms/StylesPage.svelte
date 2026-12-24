@@ -850,7 +850,15 @@
   }
 
   function styleRows(style) {
-    if (!style || style.is_builtin || style.is_imported) return [];
+    if (!style || style.is_builtin) return [];
+    if (style.is_imported) {
+      return [
+        [
+          { id: 'rename', icon: 'rename', label: t('catalog.collectionsRename'), onselect: () => startRename(style) },
+          { id: 'delete', icon: 'remove', label: t('styles.deleteStyle'), onselect: () => (deleteTarget = deletion(style)) },
+        ],
+      ];
+    }
     return [
       [
         { id: 'rename', icon: 'rename', label: t('styles.renameStyle'), onselect: () => startRename(style) },
@@ -1180,6 +1188,7 @@
               cover={builtinCover(style)?.src ?? fileSrc(coverPath(style))}
               onselect={() => (selectedKey = `style:${style.id}`)}
               ontry={() => tryStyle(style)}
+              contextRows={() => styleRows(style)}
             />
           {/each}
         </div>
@@ -1203,15 +1212,29 @@
 
 <StyleImportModal open={importOpen} onclose={() => (importOpen = false)} />
 
-<EditDialog open={Boolean(renameTarget)} compact title={t('styles.renameStyle')} onclose={() => (renameTarget = null)}>
+<EditDialog
+  open={Boolean(renameTarget)}
+  compact
+  title={renameTarget?.is_imported ? renameTarget.name : t('styles.renameStyle')}
+  onclose={() => (renameTarget = null)}
+>
   <label class="styles-field">
-    <span>{t('styles.renameNewName')}</span>
-    <input type="text" bind:value={renameValue} placeholder={t('styles.renamePlaceholder')} />
+    {#if !renameTarget?.is_imported}<span>{t('styles.renameNewName')}</span>{/if}
+    <input
+      type="text"
+      bind:value={renameValue}
+      placeholder={renameTarget?.is_imported ? '' : t('styles.renamePlaceholder')}
+      aria-label={t('styles.renameNewName')}
+    />
   </label>
   {#if renameError}<p class="styles-error">{renameError}</p>{/if}
   {#snippet footer()}
-    <Button size="sm" onclick={() => (renameTarget = null)}>{t('styles.cancel')}</Button>
-    <Button variant="primary" size="sm" disabled={renameBusy} onclick={confirmRename}>{t('styles.save')}</Button>
+    {#if renameTarget?.is_imported}
+      <Button variant="primary" size="sm" disabled={renameBusy} onclick={confirmRename}>{t('catalog.collectionsRename')}</Button>
+    {:else}
+      <Button size="sm" onclick={() => (renameTarget = null)}>{t('styles.cancel')}</Button>
+      <Button variant="primary" size="sm" disabled={renameBusy} onclick={confirmRename}>{t('styles.save')}</Button>
+    {/if}
   {/snippet}
 </EditDialog>
 
@@ -1237,11 +1260,20 @@
   {/if}
 </EditDialog>
 
-<EditDialog open={Boolean(deleteTarget)} compact title={t('styles.deleteTitle', { name: deleteTarget?.name ?? '' })} onclose={() => (deleteTarget = null)}>
-  <p class="styles-copy">{t('styles.deleteBody')}</p>
+<EditDialog
+  open={Boolean(deleteTarget)}
+  compact
+  title={deleteTarget?.is_imported ? deleteTarget.name : t('styles.deleteTitle', { name: deleteTarget?.name ?? '' })}
+  onclose={() => (deleteTarget = null)}
+>
+  {#if !deleteTarget?.is_imported}<p class="styles-copy">{t('styles.deleteBody')}</p>{/if}
   {#snippet footer()}
-    <Button size="sm" disabled={exportBusy} onclick={() => exportStyle(deleteTarget)}>{t('styles.exportPackAction')}</Button>
-    <HoldButton disabled={deleteBusy} onconfirm={confirmDelete}>{t('styles.deleteHold')}</HoldButton>
+    {#if deleteTarget?.is_imported}
+      <Button variant="danger" size="sm" disabled={deleteBusy} onclick={confirmDelete}>{t('styles.deleteStyle')}</Button>
+    {:else}
+      <Button size="sm" disabled={exportBusy} onclick={() => exportStyle(deleteTarget)}>{t('styles.exportPackAction')}</Button>
+      <HoldButton disabled={deleteBusy} onconfirm={confirmDelete}>{t('styles.deleteHold')}</HoldButton>
+    {/if}
   {/snippet}
 </EditDialog>
 

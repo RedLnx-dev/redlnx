@@ -46,15 +46,25 @@
     monochrome ? CATEGORIES.filter(([key]) => key === 'films') : CATEGORIES;
 
   // The styles of the two style categories: the photographer's alter egos, and the essentials
-  // (RedLnx's own and the imported packs).
+  // (RedLnx's own and the imported ones). `packs` holds the essentials pack by pack; the
+  // imported styles that name no pack share one.
   export function galleryStyles(packs) {
     const grouped = groupStylesForPanel(packs || []);
+    const essentials = [
+      { id: 'builtin', labelKey: 'styles.sidebarCommunity', styles: grouped.builtins.map((row) => row.style) },
+    ];
+    const loose = { id: 'imported', labelKey: 'manualEdit.stylePacks.provenanceImported', styles: [] };
+    for (const group of grouped.groups.filter((group) => group.imported)) {
+      if (group.styles.every((style) => style.is_pack_default)) loose.styles.push(...group.styles);
+      else essentials.push({ id: group.id, name: group.name, styles: group.styles });
+    }
+    const shownPacks = [...essentials, loose]
+      .map((pack) => ({ ...pack, styles: pack.styles.filter(canApplyInDevelop) }))
+      .filter((pack) => pack.styles.length);
     return {
       alterego: grouped.groups.filter((group) => !group.imported).flatMap((group) => group.styles).filter(canApplyInDevelop),
-      community: [
-        ...grouped.builtins.map((row) => row.style),
-        ...grouped.groups.filter((group) => group.imported).flatMap((group) => group.styles),
-      ].filter(canApplyInDevelop),
+      community: shownPacks.flatMap((pack) => pack.styles),
+      packs: shownPacks,
     };
   }
 
@@ -80,6 +90,7 @@
   import Tooltip from '../atoms/Tooltip.svelte';
   import { onDestroy } from 'svelte';
   import LookCarousel from '../LookCarousel.svelte';
+  import SidebarSearch from './SidebarSearch.svelte';
   import StyleSignature from './StyleSignature.svelte';
   import Slider from '../Slider.svelte';
   import { adjustedPhotos, applyPhaseLabel, cancelBatchApply, invoke, showToast } from '../lib/batch-bridge.js';
@@ -149,6 +160,31 @@
     monochrome ? 'films' : (category ?? (styles.alterego.length || !($coreStore.packs || []).length ? 'alterego' : 'community')),
   );
 
+  // From this many styles on, a category offers a search.
+  const SEARCH_FROM = 8;
+  let query = $state('');
+  let foldedPacks = $state([]);
+  const needle = $derived(query.trim().toLocaleLowerCase());
+  const searchable = $derived(shown !== 'films' && styles[shown].length >= SEARCH_FROM);
+  const matching = (list, packName = '') =>
+    !needle || !searchable || packName.toLocaleLowerCase().includes(needle)
+      ? list
+      : list.filter((style) => String(style.name || '').toLocaleLowerCase().includes(needle));
+  // What the category lists under its heads, the packs a search leaves empty out.
+  const shownGroups = $derived.by(() => {
+    if (shown === 'films') return [];
+    const groups = shown === 'alterego'
+      ? [{ id: 'alterego', name: t('styles.sidebarAlterEgo'), styles: styles.alterego }]
+      : styles.packs.map((pack) => ({ ...pack, name: pack.name ?? t(pack.labelKey) }));
+    return groups
+      .map((group) => ({ ...group, styles: matching(group.styles, group.id === 'alterego' ? '' : group.name) }))
+      .filter((group) => group.styles.length);
+  });
+
+  function foldPack(id) {
+    foldedPacks = foldedPacks.includes(id) ? foldedPacks.filter((entry) => entry !== id) : [...foldedPacks, id];
+  }
+
   // The film on the photo, named by the carousel that lists the films.
   let film = $state({ key: '', name: '' });
   const filmAmount = $derived(Math.round(($manualEditStore.adjustments?.look_pack_amount ?? 1) * 100));
@@ -188,7 +224,13 @@
   const batchCount = $derived(hasMarkedBatch ? markedAssets.length : trayScope.total);
   const filterOn = $derived(trayFilterActive());
   const hasBatchTarget = $derived(hasMarkedBatch || trayScope.total > 1 || filterOn);
-  const canBatchStyle = $derived(!onFilms && Boolean(activeStyleObj && !activeStyleObj.is_imported) && hasBatchTarget);
+  // An imported style made of a colour table lives in this session alone: no
+  // develop can hold it for the other photos.
+  const isSessionOnly = (style) => style.is_imported && Number(style.collection_variant_count || 0) > 0;
+  const canBatchStyle = $derived(!onFilms && Boolean(activeStyleObj && !isSessionOnly(activeStyleObj)) && hasBatchTarget);
+  // A preset goes on each photo's own develop: nothing to balance first, and
+  // nothing of theirs is started over.
+  const batchesPreset = $derived(Boolean(activeStyleObj?.is_imported));
   const canBatchFilm = $derived(onFilms && Boolean(film.key) && hasBatchTarget);
   const canBatch = $derived(canBatchStyle || canBatchFilm);
   const batchActionLabel = $derived(
@@ -285,7 +327,8 @@
     );
   }
 
-  let uniform = $state(false);
+  let balanceFirst = $state(false);
+  const uniform = $derived(balanceFirst && !batchesPreset);
   let batchBusy = $state(false);
   let batchCancelling = $state(false);
   let batchProgress = $state(null);
@@ -310,7 +353,7 @@
   // photos the batch does not write.
   let adjustedPaths = $state([]);
   $effect(() => {
-    const reading = active && canBatchStyle && !batchBusy;
+    const reading = active && canBatchStyle && !batchesPreset && !batchBusy;
     void batchCount;
     void markedAssets;
     void trayScope.resolveAll;
@@ -492,6 +535,9 @@
       </Button>
     {/each}
   </nav>
+  {#if searchable}
+    <SidebarSearch bind:value={query} placeholder={t('styles.sidebarSearch')} />
+  {/if}
   <section class="mood-gallery-card">
     {#if onFilms}
       <LookCarousel
@@ -508,23 +554,34 @@
         onactive={(active) => (film = active)}
       />
     {:else}
-      {@const list = styles[shown]}
-      <GroupHead label={t(shown === 'alterego' ? 'styles.sidebarAlterEgo' : 'styles.sidebarCommunity')} count={list.length} />
-      <div class="mood-gallery-grid">
-        {#each list as style (style.id)}
-          <StyleSlab
-            shape="wide"
-            name={style.name}
-            cover={styleCover(style, $coreStore.styleCovers)}
-            coverPosition={builtinCover(style)?.position}
-            genre={styleGenreKey(`${style.genre || ''} ${style.name || ''}`)}
-            plain={!style.is_builtin}
-            active={activeStyle?.id === style.id}
-            {disabled}
-            onselect={() => onstyle?.(style, styleIntensity)}
-          />
-        {/each}
-      </div>
+      {#each shownGroups as group (group.id)}
+        {@const open = Boolean(needle) || !foldedPacks.includes(group.id)}
+        <GroupHead
+          label={group.name}
+          count={group.styles.length}
+          {open}
+          ontoggle={shown === 'community' && styles.packs.length > 1 ? () => foldPack(group.id) : null}
+        />
+        {#if open}
+          <div class="mood-gallery-grid">
+            {#each group.styles as style (style.id)}
+              <StyleSlab
+                shape="wide"
+                name={style.name}
+                cover={styleCover(style, $coreStore.styleCovers)}
+                coverPosition={builtinCover(style)?.position}
+                genre={styleGenreKey(`${style.genre || ''} ${style.name || ''}`)}
+                plain={!style.is_builtin}
+                active={activeStyle?.id === style.id}
+                {disabled}
+                onselect={() => onstyle?.(style, styleIntensity)}
+              />
+            {/each}
+          </div>
+        {/if}
+      {:else}
+        {#if needle}<p class="mood-gallery-none">{t('catalog.browseNoMatches')}</p>{/if}
+      {/each}
     {/if}
   </section>
   {#if !onFilms && activeStyleObj}
@@ -582,9 +639,9 @@
       </div>
     {:else if canBatch}
       <div class="mood-gallery-batch">
-        {#if canBatchStyle && batchCount >= 2}
+        {#if canBatchStyle && !batchesPreset && batchCount >= 2}
           <Tooltip text={t('post.exportStyleUniformHint')} placement="top">
-            <Checkbox label={t('post.exportStyleUniform')} checked={uniform} onchange={(event) => (uniform = event.currentTarget.checked)} />
+            <Checkbox label={t('post.exportStyleUniform')} checked={balanceFirst} onchange={(event) => (balanceFirst = event.currentTarget.checked)} />
           </Tooltip>
         {/if}
         {#if canBatchStyle && batchAdjusted}
@@ -676,6 +733,12 @@
   }
   .mood-gallery-grid :global(.slab) {
     width: 100%;
+  }
+  .mood-gallery-none {
+    margin: 0;
+    padding-top: var(--space-xs);
+    color: var(--text-muted);
+    font: 500 var(--fs-xs) / 1.4 var(--mono);
   }
   /* Covers cut low, so a card shows several rows at once. */
   .mood-gallery .mood-gallery-card :global(.slab.wide .slab-frame) {

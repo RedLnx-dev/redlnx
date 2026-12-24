@@ -30,11 +30,11 @@
   import { onMount } from 'svelte';
   import KeyCap from '../atoms/KeyCap.svelte';
   import { KEYBOARD_BLOCKS, KEY_BY_CODE } from '../lib/keyboard-layout.js';
-  import { actionsForShortcut, listActions, subscribeShortcuts } from '../lib/shortcut-bridge.js';
+  import { actionsForShortcut, formatShortcut, listActions, subscribeShortcuts } from '../lib/shortcut-bridge.js';
   import { t } from '../lib/i18n.js';
 
   const LAYERS = [
-    { name: 'ctrl', label: 'Ctrl' },
+    { name: 'ctrl', label: formatShortcut('Ctrl') },
     { name: 'alt', label: 'Alt' },
     { name: 'shift', label: 'Shift' },
   ];

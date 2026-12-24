@@ -58,6 +58,15 @@ export function activeWorkspace() {
   return libraryWorkspace.list.find((workspace) => workspace.id === libraryWorkspace.activeId) || null;
 }
 
+// From this many workspaces on, their lists offer a search.
+export const WORKSPACE_SEARCH_FROM = 6;
+
+export function workspacesNamed(query) {
+  const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return libraryWorkspace.list;
+  return libraryWorkspace.list.filter((workspace) => workspace.name.toLocaleLowerCase().includes(needle));
+}
+
 // The tree nodes a workspace names, as roots: a named folder or collection
 // brings its subtree, anything above it stays out.
 export function scopeTree(roots, keep) {
@@ -255,6 +264,10 @@ async function removeFromWorkspace(id, { folders, collections }) {
   }
 }
 
+// The workspaces a context menu names: the active one, then the first of the
+// list, where the pinned ones are. Organize reaches every other.
+const MENU_WORKSPACES = 5;
+
 // Context-menu rows for folders (`dirs`) or collections (`collectionIds`): add
 // to a workspace missing them; inside one, remove those it names, or watch a
 // single named folder for new photos.
@@ -269,9 +282,11 @@ export function workspaceRows({ dirs = [], collectionIds = [] }) {
   const inActive = active ? named(active) : null;
   const single = dirs.length === 1 && !collectionIds.length ? dirs[0] : null;
   const watched = Boolean(single && active?.auto_import.includes(single));
+  const missing = libraryWorkspace.list.filter((workspace) => count(named(workspace)) < all);
+  const isActive = (workspace) => workspace.id === active?.id;
   return [
-    ...libraryWorkspace.list
-      .filter((workspace) => count(named(workspace)) < all)
+    ...[...missing.filter(isActive), ...missing.filter((workspace) => !isActive(workspace))]
+      .slice(0, MENU_WORKSPACES)
       .map((workspace) => ({
         id: `workspace-add-${workspace.id}`,
         icon: 'collection-add',
@@ -293,6 +308,12 @@ export function workspaceRows({ dirs = [], collectionIds = [] }) {
       icon: 'remove',
       label: t('catalog.workspaceRemove'),
       onselect: () => removeFromWorkspace(active.id, inActive),
+    },
+    !workspaceOrganize.open && libraryWorkspace.list.length > (active ? 1 : 0) && {
+      id: 'workspace-organize',
+      icon: 'folder',
+      label: t('catalog.workspaceOrganize'),
+      onselect: () => startOrganizing(active?.id ?? ''),
     },
   ];
 }

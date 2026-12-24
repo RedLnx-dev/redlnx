@@ -103,6 +103,7 @@
   import {
     WORKSPACE_NEW_KEY,
     WORKSPACE_PREFIX,
+    WORKSPACE_SEARCH_FROM,
     activeWorkspace,
     isEmptyWorkspace,
     libraryWorkspace,
@@ -115,6 +116,7 @@
     workspaceDots,
     workspaceOrganize,
     workspaceRows,
+    workspacesNamed,
   } from '../lib/library/library-workspace.svelte.js';
   import { collectionColorToken } from '../lib/collection-style.js';
   import { reveal } from '../lib/motion-transitions.js';
@@ -179,6 +181,14 @@
     return active && !isEmptyWorkspace(active) && !workspaceOrganize.open ? active : null;
   });
   const dragging = $derived(libraryDrag.kind === 'folder' || libraryDrag.kind === 'collection');
+  let organizeQuery = $state('');
+  let organizeTargets = $state(null);
+  $effect(() => {
+    if (!workspaceOrganize.open) organizeQuery = '';
+    else if (workspaceOrganize.focusId) {
+      void tick().then(() => organizeTargets?.querySelector('.focus')?.scrollIntoView({ block: 'nearest' }));
+    }
+  });
   const folders = $derived(
     workspace
       ? scopeFolderTree(folderBrowse.data, (node) => workspace.folders.includes(node.path))
@@ -689,6 +699,9 @@
         <Button variant="primary" size="sm" onclick={stopOrganizing}>{t('common.done')}</Button>
       </div>
       <p class="lib-sidebar-organize-hint">{t('catalog.workspaceOrganizeHint')}</p>
+      {#if libraryWorkspace.list.length >= WORKSPACE_SEARCH_FROM}
+        <SidebarSearch bind:value={organizeQuery} placeholder={t('catalog.workspaceSearch')} />
+      {/if}
       {@render workspaceTargets()}
     </div>
   {:else if dragging}
@@ -867,17 +880,19 @@
 </aside>
 
 {#snippet workspaceTargets()}
-  {#each libraryWorkspace.list as entry (entry.id)}
-    <div
-      class="lib-sidebar-drop-target"
-      class:over={libraryDrag.overKey === WORKSPACE_PREFIX + entry.id}
-      class:focus={workspaceOrganize.focusId === entry.id}
-      use:dndTarget={{ key: WORKSPACE_PREFIX + entry.id, label: entry.name }}
-    >
-      <span class="lib-sidebar-drop-dot" style:background={collectionColorToken(entry.color)}></span>
-      <span class="lib-sidebar-head">{entry.name}</span>
-    </div>
-  {/each}
+  <div class="lib-sidebar-drop-list" bind:this={organizeTargets}>
+    {#each workspacesNamed(organizeQuery) as entry (entry.id)}
+      <div
+        class="lib-sidebar-drop-target"
+        class:over={libraryDrag.overKey === WORKSPACE_PREFIX + entry.id}
+        class:focus={workspaceOrganize.focusId === entry.id}
+        use:dndTarget={{ key: WORKSPACE_PREFIX + entry.id, label: entry.name }}
+      >
+        <span class="lib-sidebar-drop-dot" style:background={collectionColorToken(entry.color)}></span>
+        <span class="lib-sidebar-head">{entry.name}</span>
+      </div>
+    {/each}
+  </div>
   <div
     class="lib-sidebar-drop-target new"
     class:over={libraryDrag.overKey === WORKSPACE_NEW_KEY}
@@ -1100,8 +1115,18 @@
     box-shadow: var(--brut-shadow);
   }
 
+  /* However many the workspaces, the tree they take from stays in reach. */
+  .lib-sidebar-drop-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3xs);
+    max-height: 30vh;
+    overflow-y: auto;
+  }
+
   .lib-sidebar-drop-target {
     display: flex;
+    flex: none;
     align-items: center;
     gap: var(--space-xs);
     min-height: var(--space-xl);

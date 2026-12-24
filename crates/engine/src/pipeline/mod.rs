@@ -33,6 +33,7 @@ mod merge;
 mod scene;
 mod scene_guidance;
 mod style_strength;
+pub use style_strength::preset_at_strength;
 pub mod white_balance;
 
 use config::scene_classifier_session_count;

@@ -25,6 +25,7 @@ import { invoke, fileSrc as assetSrc } from '../../core/tauri.js';
 import { isCoverImagePath } from '../../features/packs/detail.helpers.js';
 import { basename as pathBasename, extension as pathExtension } from '../../shared/path.js';
 import { loadPhotoPreviews, PreviewPurpose } from '../../shared/previews.js';
+import { t } from './i18n.js';
 
 export { coreStore } from './store-bridge.js';
 export { invoke };
@@ -41,7 +42,7 @@ export function fileSrc(path) {
   return src && revision ? `${src}?v=${revision}` : src;
 }
 
-export { t } from './i18n.js';
+export { t };
 
 export { computeToneBars, styleGenreKey } from '../../features/packs/visuals.js';
 export { displayGenre, isCoverImagePath } from '../../features/packs/detail.helpers.js';
@@ -126,6 +127,45 @@ export async function importLrPresetFolderAt(path) {
     error: row.reason,
     approximations: row.approximations,
   }));
+}
+
+/// Whether a dropped path is one of the kinds [`importStylePaths`] takes; one
+/// without an extension is a folder of presets.
+export function isStylePath(path) {
+  const kind = pathExtension(path);
+  return !kind || kind === 'cube' || STYLE_IMPORT_EXTENSIONS.includes(kind);
+}
+
+/// Exported styles, presets, folders of presets and LUTs, each sent where its
+/// extension says: one row per file.
+export async function importStylePaths(paths) {
+  const rows = await importStyleFiles(paths.filter((path) => STYLE_IMPORT_EXTENSIONS.includes(pathExtension(path))));
+  for (const path of paths) {
+    const kind = pathExtension(path);
+    if (STYLE_IMPORT_EXTENSIONS.includes(kind)) continue;
+    const file = pathBasename(path);
+    try {
+      if (kind === 'cube') {
+        const lut = await importCubeLut(path);
+        rows.push({ file, name: lut.label, status: lut.duplicate ? 'duplicate' : 'imported' });
+      } else if (!kind) {
+        rows.push(...((await importLrPresetFolderAt(path)) || []));
+      } else {
+        rows.push({ file, status: 'error', error: t('styles.importUnknown') });
+      }
+    } catch (error) {
+      rows.push({ file, status: 'error', error: String(error) });
+    }
+  }
+  return rows;
+}
+
+/// Save a develop as a preset beside the imported ones. Resolves to whether
+/// the same settings were there already.
+export async function saveDevelopPreset(name, group, adjustments) {
+  const { duplicate } = await invoke('save_develop_preset', { name, group, adjustments });
+  if (!duplicate) refreshStyles();
+  return duplicate;
 }
 
 export async function exportStyleAsPack(styleId) {

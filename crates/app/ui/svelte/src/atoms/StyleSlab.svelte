@@ -51,7 +51,7 @@
   class:selected
   class:active
   role="option"
-  aria-selected={selected}
+  aria-selected={selected || active}
   {disabled}
   onclick={onselect}
 >
@@ -103,6 +103,7 @@
   }
   .slab.active {
     border-color: var(--success);
+    background: var(--success-bg);
   }
   .slab:disabled {
     cursor: not-allowed;

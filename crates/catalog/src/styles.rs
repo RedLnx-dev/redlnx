@@ -277,6 +277,14 @@ impl Store {
         Ok(result.rows_affected() == 1)
     }
 
+    pub async fn delete_style(&self, id: Uuid) -> Result<()> {
+        sqlx::query("DELETE FROM style WHERE id = $1")
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     pub async fn list_styles(&self) -> Result<Vec<StyleRow>> {
         let rows = sqlx::query_as::<_, StyleRow>(
             "SELECT id, slug, name, kind, provenance, license, version, content_hash, path, \

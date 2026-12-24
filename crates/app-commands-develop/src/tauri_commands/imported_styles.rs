@@ -126,7 +126,12 @@ pub fn activate_imported_style_look(
         return Ok(ImportedStyleActivation {
             key: None,
             label: manifest.name.clone(),
-            adjustments: Some(preset_onto(&manifest, adjustments, current_adjustments)?),
+            adjustments: Some(preset_onto(
+                &manifest,
+                adjustments,
+                current_adjustments,
+                intensity,
+            )?),
         });
     }
     Err(format!(
@@ -162,11 +167,14 @@ pub fn fixed_preset(
 /// preset imported before its fields were recorded reads them again from its
 /// `.xmp` source; one whose fields cannot be read falls back to its controls, and
 /// one with neither is refused rather than replacing the develop. The film look
-/// goes off and the capture's own facts stay, whichever way the preset lands.
+/// becomes the preset's, off for one without, and the capture's own facts stay,
+/// whichever way the preset lands. `intensity` (`0..=100`) is how much of the
+/// way from the photo's develop it goes, a film's amount included.
 pub fn preset_onto(
     manifest: &StyleManifest,
     preset: DevelopSettings,
     current: Option<DevelopSettings>,
+    intensity: Option<f32>,
 ) -> Result<DevelopSettings, String> {
     use redlnx_engine::settings_paste::{
         controls_for_crs_fields, merge_paths, merge_settings, preset_paths,
@@ -189,7 +197,10 @@ pub fn preset_onto(
             .flatten()
             .map(|source| source.fields)
     });
-    let mut merged = match (fields, recorded("controls")) {
+    let film = preset.look_pack.clone();
+    let film_amount = preset.look_pack_amount;
+    let strength = strength_of(intensity);
+    let merged = match (fields, recorded("controls")) {
         (Some(fields), controls) => {
             // Without its record, the controls the import keeps: masks only when
             // the preset carries some, a camera profile only when it renders.
@@ -211,16 +222,25 @@ pub fn preset_onto(
         )),
         (None, None) => Ok(preset),
     }?;
+    let mut merged = redlnx_engine::pipeline::preset_at_strength(&current, merged, strength)?;
     // A preset's levers are a paste's on the develop's record.
     redlnx_engine::develop_record::stamp_moved(&current, &mut merged, redlnx_common::Writer::Paste);
-    merged.look_pack = None;
-    merged.look_pack_amount = None;
+    if strength > 0.0 {
+        merged.look_pack_amount = (film.is_some() && (film_amount.is_some() || strength < 1.0))
+            .then(|| film_amount.unwrap_or(1.0) * strength);
+        merged.look_pack = film;
+    }
     merged.iso = merged.iso.or(current.iso);
     merged.focal_length = merged.focal_length.or(current.focal_length);
     merged.aperture = merged.aperture.or(current.aperture);
     merged.exposure_time = merged.exposure_time.or(current.exposure_time);
     merged.flash_used = merged.flash_used.or(current.flash_used);
     Ok(merged)
+}
+
+/// The Develop's intensity slider (`0..=100`, all of it when absent) as a share.
+fn strength_of(intensity: Option<f32>) -> f32 {
+    intensity.unwrap_or(100.0).clamp(0.0, 100.0) / 100.0
 }
 
 fn styles_root(style_library_path: &Path) -> PathBuf {
@@ -230,13 +250,27 @@ fn styles_root(style_library_path: &Path) -> PathBuf {
         .join("styles")
 }
 
-fn find(style_library_path: &Path, id: Uuid) -> Option<StyleManifest> {
+pub fn find(style_library_path: &Path, id: Uuid) -> Option<StyleManifest> {
     scan(style_library_path)
         .into_iter()
         .find(|manifest| manifest.id == id)
 }
 
-fn style_info(manifest: &StyleManifest) -> StyleInfo {
+/// Write another name in the style's own file, whose other fields stay as read.
+pub fn rename(manifest: &mut StyleManifest, name: String) -> Result<(), String> {
+    let path = manifest.path.join("style.json");
+    let bytes =
+        std::fs::read(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let mut file: Value = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("parse {}: {error}", path.display()))?;
+    file["name"] = Value::from(name.as_str());
+    redlnx_common::canonical_io::atomic_write_json(&path, &file)
+        .map_err(|error| format!("write {}: {error}", path.display()))?;
+    manifest.name = name;
+    Ok(())
+}
+
+pub fn style_info(manifest: &StyleManifest) -> StyleInfo {
     let look_count = look_count(manifest);
     let adjustment_preview = match fixed_adjustment_preview(manifest) {
         Ok(preview) => preview,
@@ -291,13 +325,16 @@ fn style_info(manifest: &StyleManifest) -> StyleInfo {
     }
 }
 
-/// The preset group (or folder) an imported preset belongs to: presets of
-/// one group sit together as one pack in the browser.
+/// The preset group (or folder) an imported or saved preset belongs to: presets
+/// of one group sit together as one pack in the browser.
 fn manifest_preset_group(manifest: &StyleManifest) -> Option<String> {
-    (manifest.provenance.get("kind").and_then(Value::as_str) == Some("imported-lr-preset"))
-        .then(|| manifest.provenance.get("group").and_then(Value::as_str))
-        .flatten()
-        .map(str::to_owned)
+    matches!(
+        manifest.provenance.get("kind").and_then(Value::as_str),
+        Some("imported-lr-preset" | "saved-preset")
+    )
+    .then(|| manifest.provenance.get("group").and_then(Value::as_str))
+    .flatten()
+    .map(str::to_owned)
 }
 
 fn look_count(manifest: &StyleManifest) -> usize {
@@ -508,7 +545,7 @@ fn active_look_from_manifest(
     Ok(crate::tauri_commands::look_packs::ActivePackLook {
         key: format!("imported:{}:{}", manifest.id, look.key),
         lut,
-        intensity: intensity.unwrap_or(100.0).clamp(0.0, 100.0) / 100.0,
+        intensity: strength_of(intensity),
         label: manifest.name.clone(),
         origin: crate::tauri_commands::colour_tables::ColourTableOrigin::ImportedStyle,
         source: safe_layer_path(&manifest.path, &look.file)

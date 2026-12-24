@@ -21,7 +21,7 @@
 //    A. Gramsci
 //
 
-import { basename } from '../../shared/path.js';
+import { basename, extension } from '../../shared/path.js';
 import { showToast } from '../../shared/toast.js';
 import { t } from '../../i18n/index.js';
 import { invoke, listen } from '../../core/tauri.js';
@@ -205,8 +205,12 @@ if (typeof listen === 'function') {
   listen('tauri://drag-drop', (event) => {
     const root = document.getElementById('manual-edit-svelte-root');
     if (!root || root.offsetParent === null) return;
-    // A LUT or a look document is the styles pane's to take, not a photo.
-    const paths = (event?.payload?.paths || []).filter((path) => !/\.(cube|json)$/i.test(path));
+    // A LUT, a look document, a preset or a folder of them is the styles
+    // pane's to take, not a photo.
+    const paths = (event?.payload?.paths || []).filter((path) => {
+      const kind = extension(path);
+      return kind && !['cube', 'json', 'xmp', 'lrtemplate', 'redlnxstyle'].includes(kind);
+    });
     if (!paths.length) return;
     if (paths.length > 1) {
       showToast(t('manualEdit.dropFirstOfMany', { count: paths.length }), 'info');

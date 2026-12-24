@@ -39,6 +39,7 @@ pub fn owns_command(command: &str) -> bool {
             | "log_ui_error"
             | "import_lr_preset"
             | "import_lr_preset_folder"
+            | "save_develop_preset"
             | "preview_style_sample"
             | "get_available_styles"
             | "get_style_detail"
@@ -98,6 +99,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::ui_log::log_ui_error,
         tauri_commands::lr_preset::import_lr_preset,
         tauri_commands::lr_preset::import_lr_preset_folder,
+        tauri_commands::lr_preset::save_develop_preset,
         tauri_commands::batch_bridge::preview_style_sample,
         tauri_commands::style::get_available_styles,
         tauri_commands::style::get_style_detail,

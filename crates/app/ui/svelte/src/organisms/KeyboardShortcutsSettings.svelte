@@ -246,7 +246,11 @@
                 data-shortcut-id={action.id}
                 use:captureWheel={action}
                 aria-label={label('settings.shortcutsRebind', { action: label(action.labelKey) })}
-                onclick={() => begin(action.id, action.context)}
+                onclick={(event) => {
+                  // A click does not focus a button in every webview, and the keys come to the focus.
+                  event.currentTarget.focus();
+                  begin(action.id, action.context);
+                }}
                 onkeydown={(event) => capturing === action.id && capture(event, action)}
                 onpointerdown={(event) => capturing === action.id && event.button === 2 && capture(event, action)}
                 oncontextmenu={(event) => capturing === action.id && event.preventDefault()}

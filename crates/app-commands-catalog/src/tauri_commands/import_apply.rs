@@ -586,7 +586,16 @@ async fn plan_in_job(
                         preset.0.name
                     ));
                 }
-                return plan_imported(app, preset, photos, bases, develops, preview).await;
+                return plan_imported(
+                    app,
+                    preset,
+                    photos,
+                    style_strength,
+                    bases,
+                    develops,
+                    preview,
+                )
+                .await;
             }
         }
     };
@@ -736,12 +745,13 @@ async fn plan_in_job(
 
 /// The plan of an imported preset: each photo's develop, as Manual opens it
 /// ([`super::mood_style::current_develop`]) or from `bases`, with the preset put
-/// on as the Develop puts it ([`imported_styles::preset_onto`]), which has no
+/// on as the Develop puts it ([`imported_styles::preset_onto`]) at the same
 /// strength. A photo whose develop cannot be read abstains.
 async fn plan_imported(
     app: &AppHandle,
     (manifest, preset): (redlnx_catalog::StyleManifest, DevelopSettings),
     photos: Vec<String>,
+    style_strength: Option<f32>,
     bases: HashMap<String, DevelopSettings>,
     develops: HashMap<String, redlnx_catalog::ImportedDevelop>,
     preview: bool,
@@ -776,7 +786,12 @@ async fn plan_imported(
             };
             let (adjustments, confidence, decision) = match current {
                 Ok(current) => (
-                    imported_styles::preset_onto(&manifest, preset.clone(), Some(current))?,
+                    imported_styles::preset_onto(
+                        &manifest,
+                        preset.clone(),
+                        Some(current),
+                        style_strength,
+                    )?,
                     1.0,
                     StyleDecision::Apply,
                 ),

@@ -129,6 +129,8 @@ const actionById = new Map(ACTIONS.map((action) => [action.id, Object.freeze({ .
 const handlers = new Map();
 const subscribers = new Set();
 const held = new Map();
+// The physical key that started each hold: it alone ends it.
+const heldKeys = new Map();
 let overrides = loadOverrides();
 let installed = false;
 let registryRevision = 0;
@@ -158,10 +160,29 @@ function persist() {
   }
 }
 
-function isEditableTarget(target) {
-  return target instanceof Element && Boolean(
-    target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"], [data-shortcut-capture]'),
-  );
+const TEXT_TARGET = 'textarea, select, [contenteditable="true"], [role="textbox"], [data-shortcut-capture]';
+// The input types that take no text, each with the plain keys it keeps. A
+// webview can leave the focus on one of them after a click on something else.
+const INPUT_KEYS = {
+  range: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'],
+  checkbox: ['Space'],
+  radio: ['Space'],
+  button: [],
+  submit: [],
+  reset: [],
+  color: [],
+  file: [],
+};
+
+function isEditableTarget(target, event) {
+  if (!(target instanceof Element)) return false;
+  if (target.closest(TEXT_TARGET)) return true;
+  const input = target.closest('input');
+  if (!input) return false;
+  const keys = INPUT_KEYS[input.type];
+  // A click or a wheel step over a field stays the field's.
+  if (!keys || event.type !== 'keydown') return true;
+  return keys.includes(event.code) && !(event.ctrlKey || event.metaKey || event.altKey);
 }
 
 // A modal dialog on top owns the keyboard: the page and the global actions
@@ -182,13 +203,13 @@ function stackingLayer(node) {
   return layer;
 }
 
-/// The visible modal dialog painted on top: the highest layer, document order
-/// breaking ties as painting does. A dialog opened later under a higher one
-/// is not the top.
-export function topModalDialog() {
+// The visible element painted on top: the highest layer, document order
+// breaking ties as painting does. One opened later under a higher one is not
+// the top.
+function topVisible(selector) {
   let top = null;
   let topLayer = -Infinity;
-  for (const node of document.querySelectorAll(MODAL_DIALOG)) {
+  for (const node of document.querySelectorAll(selector)) {
     if (!node.getClientRects().length || node.closest('[inert]')) continue;
     const layer = stackingLayer(node);
     if (layer >= topLayer) {
@@ -199,13 +220,17 @@ export function topModalDialog() {
   return top;
 }
 
+export function topModalDialog() {
+  return topVisible(MODAL_DIALOG);
+}
+
 // The top modal dialog owns the keyboard, else an element that declares a
 // context via data-shortcut-context. `withOwnerSnapshot` resolves the owner
 // once per synchronous operation instead of one query per guard.
 let ownerSnapshot;
 
 function keyboardOwner() {
-  return topModalDialog() ?? document.querySelector('[data-shortcut-context]');
+  return topModalDialog() ?? topVisible('[data-shortcut-context]');
 }
 
 function withOwnerSnapshot(run) {
@@ -275,14 +300,31 @@ function eventShortcut(event) {
   return [...modifiers, code].join('+');
 }
 
+// Punctuation sits on other keys, or needs another Shift, outside the US
+// layout: there the character typed names the shortcut.
+const TYPED_KEYS = {
+  '\\': ['Backslash'],
+  '-': ['Minus'],
+  '+': ['Shift+Equal', 'Equal'],
+  '[': ['BracketLeft'],
+  ']': ['BracketRight'],
+  '/': ['Slash'],
+  '?': ['Shift+Slash'],
+};
+
+function typedShortcut(shortcut, event) {
+  const modifiers = `${event.ctrlKey || event.metaKey ? 'Ctrl+' : ''}${event.altKey ? 'Alt+' : ''}`;
+  // On the key that carries the character in the US layout the code decides.
+  return (TYPED_KEYS[event.key] ?? []).some((name) =>
+    !(event.code && name.endsWith(event.code)) && shortcut === modifiers + name);
+}
+
 function equivalentShortcut(shortcut, event) {
   if (shortcut === eventShortcut(event)) return true;
   if (/^Numpad[0-9]$/.test(event.code || '') &&
       shortcut === eventShortcut({ ...event, code: event.code.replace('Numpad', 'Digit'),
         ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey })) return true;
-  if (shortcut === 'Shift+Equal' && event.code === 'NumpadAdd' && !event.ctrlKey && !event.altKey && !event.metaKey) return true;
-  if (shortcut === 'Minus' && event.code === 'NumpadSubtract' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) return true;
-  return false;
+  return typedShortcut(shortcut, event);
 }
 
 function answers(action, context, inDialog = false) {
@@ -313,6 +355,7 @@ function runAction(action, phase, event) {
     const result = handler.press?.(event);
     if (result === false) return false;
     held.set(action.id, handler);
+    heldKeys.set(action.id, event?.code || event?.key);
     return true;
   }
   if (phase !== 'press' || (event?.repeat && !action.allowRepeat)) return false;
@@ -320,14 +363,17 @@ function runAction(action, phase, event) {
 }
 
 function onShortcutPress(event) {
-  if (isEditableTarget(event.target)) return;
+  if (isEditableTarget(event.target, event)) return;
   const shortcut = eventShortcut(event);
   if (!shortcut) return;
   withOwnerSnapshot(() => {
     const context = actionContext();
     const inDialog = ownerIsDialog();
-    const action = ACTIONS.filter((candidate) => answers(candidate, context, inDialog) && equivalentShortcut(shortcutFor(candidate), event)).sort((left, right) => Number(right.context === context) - Number(left.context === context))[0];
-    if (!action || !runAction(action, 'press', event)) return;
+    // The context before global, then the physical key before the character.
+    const candidates = ACTIONS.filter((candidate) => answers(candidate, context, inDialog) && equivalentShortcut(shortcutFor(candidate), event))
+      .sort((left, right) => Number(right.context === context) - Number(left.context === context)
+        || Number(shortcutFor(right) === shortcut) - Number(shortcutFor(left) === shortcut));
+    if (!candidates.some((action) => runAction(action, 'press', event))) return;
     event.preventDefault();
     event.stopPropagation();
   });
@@ -335,10 +381,10 @@ function onShortcutPress(event) {
 
 function onKeyUp(event) {
   withOwnerSnapshot(() => {
-    // Precision modifiers may change while a key is held. The physical key
-    // still owns its release, even when the current chord differs.
-    const action = ACTIONS.find((candidate) => candidate.kind === 'hold' && held.has(candidate.id)
-      && equivalentShortcut(shortcutFor(candidate).split('+').at(-1), { code: event.code, key: event.key }));
+    // Precision modifiers may change while a key is held, and with them the
+    // character it types: the physical key still owns its release.
+    const action = ACTIONS.find((candidate) => held.has(candidate.id)
+      && heldKeys.get(candidate.id) === (event.code || event.key));
     if (!action || !runAction(action, 'release', event)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -473,9 +519,13 @@ export function resetAllShortcutOverrides() {
   publish();
 }
 
+// Ctrl and Cmd are one modifier here; each system knows it by its own key.
+const CTRL_LABEL = /Mac/.test(globalThis.navigator?.userAgent ?? '') ? '⌘' : 'Ctrl';
+
 export function formatShortcut(shortcut) {
   if (!shortcut) return '';
   const labels = {
+    Ctrl: CTRL_LABEL,
     Backslash: '\\',
     Equal: '=',
     Escape: 'Esc',

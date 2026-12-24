@@ -690,8 +690,21 @@ pub async fn create_style_variant(
     Ok(style_info_from_profile(&variant, &state, &library, &packs))
 }
 
-/// Rename a user-trained substyle. Built-in presets are intentionally locked:
-/// they are refreshed from app assets at startup and should remain stable.
+/// The imported or saved style `id`; `None` when the library holds it instead.
+fn imported_style(
+    state: &AppState,
+    id: uuid::Uuid,
+) -> Result<Option<redlnx_catalog::StyleManifest>, String> {
+    let library = state.style_library.lock().map_err(|e| e.to_string())?;
+    if library.get_profile(id).is_some() {
+        return Ok(None);
+    }
+    Ok(super::imported_styles::find(&state.style_library_path, id))
+}
+
+/// Rename a substyle the user trained, imported or saved. Built-in presets are
+/// intentionally locked: they are refreshed from app assets at startup and
+/// should remain stable.
 #[tauri::command]
 pub async fn rename_style_bundle(
     style_id: String,
@@ -699,6 +712,18 @@ pub async fn rename_style_bundle(
     state: State<'_, AppState>,
 ) -> Result<StyleInfo, String> {
     let uuid = uuid::Uuid::parse_str(&style_id).map_err(|e| format!("Invalid style ID: {}", e))?;
+    if let Some(mut manifest) = imported_style(&state, uuid)? {
+        let name = {
+            let library = state.style_library.lock().map_err(|e| e.to_string())?;
+            validated_style_name(&library, &new_name, Some(uuid))?
+        };
+        super::imported_styles::rename(&mut manifest, name)?;
+        redlnx_catalog::Store::new(super::library::library_pool().await?)
+            .update_style_by_id(&manifest)
+            .await
+            .map_err(|error| error.to_string())?;
+        return Ok(super::imported_styles::style_info(&manifest));
+    }
     let packs = PackReads::of(&state, pack_of(&state, uuid)?).await;
     let mut library = state.style_library.lock().map_err(|e| e.to_string())?;
     let trimmed_name = validated_style_name(&library, &new_name, Some(uuid))?;
@@ -778,6 +803,17 @@ pub async fn delete_style_bundle(
     app: tauri::AppHandle,
 ) -> Result<Vec<StyleInfo>, String> {
     let uuid = uuid::Uuid::parse_str(&style_id).map_err(|e| format!("Invalid style ID: {}", e))?;
+    if let Some(manifest) = imported_style(&state, uuid)? {
+        // The index row first: left behind, it would refuse the same settings
+        // as already there.
+        redlnx_catalog::Store::new(super::library::library_pool().await?)
+            .delete_style(uuid)
+            .await
+            .map_err(|error| error.to_string())?;
+        std::fs::remove_dir_all(&manifest.path)
+            .map_err(|error| format!("remove {}: {error}", manifest.path.display()))?;
+        return get_available_styles(state).await;
+    }
     let packs = PackReads::of(&state, library_packs(&state)?).await;
     let mut library = state.style_library.lock().map_err(|e| e.to_string())?;
 
