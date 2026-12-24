@@ -55,6 +55,18 @@ export function createCrossfade({ imageEl, ghostEl } = {}) {
     if (!ghostEl) return;
     ghostEl.classList.add('hidden');
     ghostEl.removeAttribute('src');
+    for (const property of ['inset', 'width', 'height']) ghostEl.style[property] = '';
+  }
+
+  // The ghost is out of the flow: percentage sizes resolve against the pane with
+  // its padding, the image against the pane without it. Both offsets start from
+  // the pane, and leave out the zoom transform the ghost copies on its own.
+  function alignGhost() {
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = imageEl;
+    if (!(offsetWidth > 0 && offsetHeight > 0)) return;
+    ghostEl.style.inset = `${offsetTop}px auto auto ${offsetLeft}px`;
+    ghostEl.style.width = `${offsetWidth}px`;
+    ghostEl.style.height = `${offsetHeight}px`;
   }
 
   function swap(url) {
@@ -103,6 +115,7 @@ export function createCrossfade({ imageEl, ghostEl } = {}) {
     }
     ghostUrl = outgoing;
     ghostEl.src = outgoing;
+    alignGhost();
     ghostEl.style.transform = imageEl.style.transform;
     ghostEl.style.transformOrigin = imageEl.style.transformOrigin;
     ghostEl.style.opacity = '1';

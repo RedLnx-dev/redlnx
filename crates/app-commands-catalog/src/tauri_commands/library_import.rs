@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 use rayon::prelude::*;
 use redlnx_catalog::{
     CatalogFileTarget, CatalogRelocation, PhotoMeta, Store, WalkOptions, register_paths,
-    walk_photo_paths,
+    walk_photo_files,
 };
 use redlnx_common::fingerprint::{parse_fingerprint, tag_fingerprint};
 use serde::{Deserialize, Serialize};
@@ -286,7 +286,7 @@ pub async fn library_import_scan(
             emitted = Instant::now();
             let _ = scan_app.emit(SCAN_PROGRESS_EVENT, ImportScanProgress { found, skipped });
         };
-        let walk = walk_photo_paths(
+        let walk = walk_photo_files(
             &inputs,
             WalkOptions {
                 skip_hidden_dirs: true,
@@ -307,8 +307,8 @@ pub async fn library_import_scan(
         let candidates: Vec<_> = walk
             .candidates
             .into_iter()
-            .map(|path| {
-                let stat = std::fs::metadata(&path)
+            .map(|(path, metadata)| {
+                let stat = metadata
                     .and_then(|metadata| {
                         Ok((
                             metadata.len(),

@@ -52,6 +52,7 @@
     libraryCollectionCreate,
     libraryCollectionTree,
     libraryImportDates,
+    libraryImportDeveloped,
     libraryImportDuplicateScan,
     libraryImportInspect,
     libraryImportJobPhotos,
@@ -156,8 +157,8 @@
   let styles = $state([]);
   let applyStyleId = $state(librarySettings.importApplyStyleId);
   let autoCull = $state(false);
-  // Photos of the picked paths that already carry an edit (XMP or RedLnx
-  // sidecar), for the BEFORE IMPORT line.
+  // Photos of the scan that already carry an edit (XMP or RedLnx sidecar), for
+  // the BEFORE IMPORT line; counted after the scan.
   let developed = $state(0);
   let helpOpen = $state(false);
   // A workspace clash waiting for the photographer's answer.
@@ -382,7 +383,6 @@
     if (catalogs.length) void importCatalogPaths(catalogs);
     if (workspaces.length) importWorkspaces(workspaces);
     if (scans.length) {
-      developed = scans.reduce((sum, door) => sum + (door.developed || 0), 0);
       await loadPreflight(scans.flatMap((door) => door.scan), folder);
       return;
     }
@@ -417,6 +417,7 @@
     viewerIndex = null;
     cursor = 0;
     selectedFolder = folder;
+    developed = 0;
     failedThumbs.clear();
     const scan = await scanSources(paths, importGridView.sort);
     if (!scan) return;
@@ -431,6 +432,13 @@
     void libraryImportDates(scan.id).catch((failure) => {
       if (importPreflight.id === scan.id) error = String(failure);
     });
+    void libraryImportDeveloped(scan.id)
+      .then((count) => {
+        if (importPreflight.id === scan.id) developed = count ?? 0;
+      })
+      .catch((failure) => {
+        if (importPreflight.id === scan.id) error = String(failure);
+      });
   }
 
   function chooseFolder(path) {

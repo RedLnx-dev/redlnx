@@ -23,11 +23,12 @@
 
 //! The desktop process, and the order a first run goes through:
 //!
-//! 1. `main`: the helper modes (`--enhancer-worker`, `--nr-ncnn-probe`, the
-//!    Windows ML plugin install, `--migraphx-compile`, `--nr-worker`) return
-//!    early. The app itself starts the log, resolves the ONNX Runtime core
-//!    (`runtime_setup::configure_onnxruntime_runtime`) and warms the GPU
-//!    context on its own thread.
+//! 1. `main`: the helper modes (`--gpu-probe`, `--enhancer-worker`,
+//!    `--nr-ncnn-probe`, the Windows ML plugin install, `--migraphx-compile`,
+//!    `--nr-worker`) return early. The app itself starts the log, resolves the
+//!    ONNX Runtime core (`runtime_setup::configure_onnxruntime_runtime`) and
+//!    warms the GPU context on its own thread, once a probe process opened the
+//!    same driver (`runtime_setup::gpu_opens_safely`).
 //! 2. The launcher window runs `app_warmup` (app-commands-catalog
 //!    `warmup.rs`). With no catalog its `catalog` step fails at once and the
 //!    onboarding wizard asks for one.
@@ -98,12 +99,9 @@ fn focus_existing_instance(app: &tauri::AppHandle) {
 
 /// Hardware of the compute adapter. Accelerator readiness depends on the
 /// install on disk and comes from `get_runtime_status`.
-#[tauri::command]
+#[tauri::command(async)]
 fn get_system_info() -> SystemInfo {
     let mut info = SystemInfo::current();
-    let (ram, device) = redlnx_common::resource_budget::totals();
-    info.total_ram_mb = ram >> 20;
-    info.gpu_memory_mb = device.map(|bytes| bytes >> 20);
     #[cfg(feature = "gpu")]
     if let Some(adapter) = redlnx_render::gpu::probe::adapter_snapshot() {
         info.gpu_info = Some(format!(
@@ -111,6 +109,10 @@ fn get_system_info() -> SystemInfo {
             adapter.name, adapter.backend, adapter.vendor, adapter.device
         ));
     }
+    // Read after the adapter: probing it is what sizes the device.
+    let (ram, device) = redlnx_common::resource_budget::totals();
+    info.total_ram_mb = ram >> 20;
+    info.gpu_memory_mb = device.map(|bytes| bytes >> 20);
     info
 }
 
@@ -370,6 +372,7 @@ const OWN_ENV_PREFIXES: [&str; 4] = ["REDLNX_", "WGPU_", "RAWLER_", "ORT_"];
 fn is_helper_process() -> bool {
     std::env::args().nth(1).is_some_and(|mode| {
         [
+            runtime_setup::GPU_PROBE_ARG,
             "--enhancer-worker",
             "--nr-ncnn-probe",
             "--nr-worker",
@@ -455,19 +458,55 @@ fn startup_error_box(text: &str, ask: bool) -> bool {
 }
 
 /// WebKitGTK's DMA-BUF renderer leaves the transparent main window blank or
-/// failing on Wayland with NVIDIA's driver; its other renderer does not. Set
-/// for that pairing alone, and never over the user's own value.
+/// failing on Wayland with an NVIDIA driver without explicit sync, which
+/// branch 555 brought; from there on it is the other renderer that leaves the
+/// window invisible. Set for the older drivers alone, and never over the
+/// user's own value. Returns what the log says of the choice.
 #[cfg(target_os = "linux")]
-fn disable_webkit_dmabuf_on_nvidia_wayland() -> bool {
+fn disable_webkit_dmabuf_on_nvidia_wayland() -> Option<String> {
+    const EXPLICIT_SYNC_BRANCH: u32 = 555;
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some()
         && std::env::var_os("GDK_BACKEND").is_none_or(|backend| backend != "x11");
-    let nvidia = std::path::Path::new("/proc/driver/nvidia/version").exists();
-    if !wayland || !nvidia || std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_some() {
-        return false;
+    let version = std::path::Path::new("/proc/driver/nvidia/version");
+    if !wayland || !version.exists() {
+        return None;
     }
-    // SAFETY: called from `main` before any other thread exists.
-    unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
-    true
+    if let Some(value) = std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER") {
+        return Some(format!(
+            "WEBKIT_DISABLE_DMABUF_RENDERER={} kept from the environment",
+            value.to_string_lossy()
+        ));
+    }
+    let text = match std::fs::read_to_string(version) {
+        Ok(text) => text,
+        Err(error) => {
+            return Some(format!(
+                "version unreadable ({error}): WEBKIT_DISABLE_DMABUF_RENDERER not set"
+            ));
+        }
+    };
+    // "... Kernel Module  535.183.01  <date>", or for the open module
+    // "... Open Kernel Module for x86_64  570.86.16  Release Build ...".
+    let line = text.lines().next().unwrap_or_default();
+    let branch = line
+        .split_whitespace()
+        .filter(|token| token.contains('.'))
+        .find_map(redlnx_common::hardware_offer::nvidia_driver_branch);
+    match branch {
+        Some(branch) if branch < EXPLICIT_SYNC_BRANCH => {
+            // SAFETY: called from `main` before any other thread exists.
+            unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+            Some(format!("branch {branch}: WEBKIT_DISABLE_DMABUF_RENDERER=1"))
+        }
+        Some(branch) => Some(format!(
+            "branch {branch}: WEBKIT_DISABLE_DMABUF_RENDERER not set"
+        )),
+        // Every older branch prints one of the two lines above: an unknown one
+        // is a newer driver.
+        None => Some(format!(
+            "no version in '{line}': WEBKIT_DISABLE_DMABUF_RENDERER not set"
+        )),
+    }
 }
 
 /// The arguments of this run without `--data-root <dir>`, for the headless
@@ -498,10 +537,16 @@ fn main() -> std::process::ExitCode {
         drop_inherited_overrides();
     }
     #[cfg(target_os = "linux")]
-    let webkit_dmabuf_off = !is_helper_process() && disable_webkit_dmabuf_on_nvidia_wayland();
+    let webkit_dmabuf = (!is_helper_process())
+        .then(disable_webkit_dmabuf_on_nvidia_wayland)
+        .flatten();
     if let Err(error) = isolate_stores_from_arguments() {
         eprintln!("{error}");
         return std::process::ExitCode::from(2);
+    }
+    #[cfg(feature = "gpu")]
+    if std::env::args().nth(1).as_deref() == Some(runtime_setup::GPU_PROBE_ARG) {
+        return runtime_setup::run_gpu_probe_child(std::env::args().nth(2));
     }
     // A model waiting for its part first lets idle cached models go, the least
     // recently used one per ask. The device part counts Run peaks, not the
@@ -579,6 +624,8 @@ fn main() -> std::process::ExitCode {
         })
         .unwrap_or(std::process::ExitCode::FAILURE);
     }
+    #[cfg(all(feature = "gpu", not(target_os = "macos")))]
+    redlnx_render::gpu::context::set_open_gate(runtime_setup::gpu_opens_safely);
     if let Some(exit_code) = headless_style_pack_export() {
         return exit_code;
     }
@@ -637,8 +684,8 @@ fn main() -> std::process::ExitCode {
         crate::state::default_runtime_settings_path().display(),
     ));
     #[cfg(target_os = "linux")]
-    if webkit_dmabuf_off {
-        log_info("NVIDIA driver on Wayland: WEBKIT_DISABLE_DMABUF_RENDERER=1");
+    if let Some(choice) = webkit_dmabuf {
+        log_info(format!("NVIDIA driver on Wayland: {choice}"));
     }
     // The launcher is a webview itself: without WebView2 nothing would show.
     #[cfg(windows)]

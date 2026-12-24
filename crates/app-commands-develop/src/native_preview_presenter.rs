@@ -2478,6 +2478,11 @@ fn adopt_surface(
         state.downgrade = Some(RoutingReason::SurfaceUnsupported);
         return false;
     }
+    if let Err(error) = display::ensure_pipeline(ctx, config.format) {
+        tracing::warn!("native presenter unavailable: {error}");
+        state.downgrade = Some(RoutingReason::PresenterUnavailable);
+        return false;
+    }
     tracing::info!(
         target: "redlnx_app::presenter",
         "native presenter ready adapter={} backend={} format={:?} present={:?} alpha={:?}",
@@ -2647,6 +2652,7 @@ pub const fn should_downgrade_session(reason: PresentReason) -> bool {
         | PresentReason::SurfaceUnavailable
         | PresentReason::SurfaceLostTwice
         | PresentReason::SurfaceValidation
+        | PresentReason::PipelineUnavailable
         | PresentReason::DeviceLost
         | PresentReason::OutOfMemory
         | PresentReason::FormatUnsupported

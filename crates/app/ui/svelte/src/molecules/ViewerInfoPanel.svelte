@@ -25,7 +25,7 @@
 
 <script>
   import { formatShutter } from '../manual-edit-photo-info.js';
-  import { basename, parentDir } from '../../shared/path.js';
+  import { basename } from '../../shared/path.js';
   import { tick } from 'svelte';
   import Button from '../atoms/Button.svelte';
   import CloseButton from '../atoms/CloseButton.svelte';
@@ -40,7 +40,7 @@
   import { revealInFileManager } from '../lib/reveal-action.js';
   import { loadKeywords, updateKeywords } from '../lib/keyword-bridge.js';
 
-  let { details = null, error = '', onsimilar, oncollection, onfacet, onmap, onperson } = $props();
+  let { details = null, error = '', onsimilar, oncollection, onfacet, onmap, onperson, onrenamed } = $props();
 
   // The people the faces index found in the photo.
   let faces = $state([]);
@@ -179,12 +179,10 @@
   let renaming = $state(false);
   let renameBusy = $state(false);
   let nameDraft = $state('');
-  let renamedName = $state('');
 
   $effect(() => {
     void details?.path;
     renaming = false;
-    renamedName = '';
   });
 
   function splitName(name) {
@@ -192,15 +190,8 @@
     return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
   }
 
-  const shownName = $derived(renamedName || fileName);
-  // The path after a rename: the folder stays, so the old path never shows.
-  const shownPath = $derived.by(() => {
-    if (!renamedName) return details?.path;
-    const folder = parentDir(details.path);
-    return `${folder}${details.path.charAt(folder.length)}${renamedName}`;
-  });
-  const nameStem = $derived(splitName(shownName)[0]);
-  const nameExt = $derived(splitName(shownName)[1]);
+  const nameStem = $derived(splitName(fileName)[0]);
+  const nameExt = $derived(splitName(fileName)[1]);
 
   function startRename() {
     if (!renamable || renameBusy) return;
@@ -213,10 +204,13 @@
     renaming = false;
     const stem = nameDraft.trim();
     if (!stem || stem === nameStem || /[\\/]/.test(stem)) return;
+    // The viewer can step to another photo before the rename returns.
+    const assetId = details.asset_id;
+    const name = `${stem}${nameExt}`;
     renameBusy = true;
     try {
-      await libraryRenamePhoto(details.asset_id, `${stem}${nameExt}`);
-      renamedName = `${stem}${nameExt}`;
+      await libraryRenamePhoto(assetId, name);
+      onrenamed?.(assetId, name);
     } catch (failure) {
       showToast(String(failure), 'error');
     } finally {
@@ -327,7 +321,7 @@
 
   async function copyPath() {
     try {
-      await navigator.clipboard.writeText(shownPath);
+      await navigator.clipboard.writeText(details.path);
       showToast(t('catalog.infoPathCopied'), 'success');
     } catch (_) {
       showToast(t('catalog.infoPathCopyFailed'), 'error');
@@ -335,7 +329,7 @@
   }
 
   function openInFileManager() {
-    revealInFileManager(shownPath);
+    revealInFileManager(details.path);
   }
 
   const hasClassification = $derived(
@@ -412,7 +406,7 @@
         </p>
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-        <p class="info-filename" class:renamable class:busy={renameBusy} ondblclick={startRename}>{shownName}</p>
+        <p class="info-filename" class:renamable class:busy={renameBusy} ondblclick={startRename}>{fileName}</p>
       {/if}
 
       <div class="info-row info-path-row">
@@ -422,7 +416,7 @@
           aria-label={t('catalog.infoPathCopy')}
           onclick={copyPath}
         >
-          {shownPath}
+          {details.path}
         </button>
         <button
           type="button"

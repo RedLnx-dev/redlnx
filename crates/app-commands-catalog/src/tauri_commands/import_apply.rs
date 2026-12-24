@@ -36,17 +36,22 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use redlnx_app::profiling_core::pack::personal::{self, PERSONAL_PACK_ID};
+use redlnx_app_commands_develop::tauri_commands::imported_styles;
 use redlnx_common::{DevelopSettings, ImageFeatures};
 use redlnx_engine::adaptive_model::work_anchors::is_hand_edit;
 use redlnx_engine::adaptive_model::{choose_style, kind_scores};
 use redlnx_engine::batch_commit::{
     BatchJournal, BatchReport, CommitOutcome, CommitStamp, RollbackReport, committed_adjustments,
 };
-use redlnx_engine::batch_plan::{BatchPlan, PlanPhase, PlanPhotoInput, PlanWatch};
+use redlnx_engine::batch_plan::{
+    BatchPlan, PLAN_SCHEMA_VERSION, PlanEntry, PlanGroup, PlanPhase, PlanPhotoInput, PlanSource,
+    PlanWatch, TRANSLATION_SEAM_VERSION, sidecar_fingerprint_for_raw,
+};
 use redlnx_engine::bridge;
 use redlnx_engine::job_corrections::{
     CorrectionSuggestions, JobPhoto, SUGGESTED_CORRECTIONS, suggest_corrections,
 };
+use redlnx_engine::predict_style::{StyleDecision, StyleVerdict};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -64,6 +69,20 @@ pub struct ImportApplyPlan {
     pub prior: usize,
     pub abstained: usize,
     pub work_anchors: u32,
+}
+
+impl From<BatchPlan> for ImportApplyPlan {
+    fn from(plan: BatchPlan) -> Self {
+        let numbers = bridge::numbers(&plan);
+        Self {
+            total: plan.entries.len(),
+            applied: numbers.applied,
+            prior: numbers.prior,
+            abstained: numbers.abstained,
+            work_anchors: numbers.work_anchors,
+            plan,
+        }
+    }
 }
 
 /// Build the apply plan for the imported photos. Read-only until
@@ -317,7 +336,8 @@ impl ApplyProgress {
 }
 
 /// The plan of `style_id` over `photos`; [`PERSONAL_PACK_ID`] plans the stored
-/// invisible style. A photo in `bases` is predicted from that develop; the
+/// invisible style, and an imported preset's id puts its settings on each photo
+/// ([`plan_imported`]). A photo in `bases` is predicted from that develop; the
 /// others from the develop they have ([`develop_of`]). A plan of one photo
 /// reads its job ([`redlnx_catalog::Store::job_neighbours`], each neighbour
 /// with the develop it has) as context: the photo follows the neighbours
@@ -540,21 +560,35 @@ async fn plan_in_job(
         (style.clone(), vec![style])
     } else {
         let style_uuid = uuid::Uuid::parse_str(&style_id).map_err(|_| "Invalid style ID")?;
-        let library = state.style_library.lock().map_err(|e| e.to_string())?;
-        let style = library
-            .get_profile(style_uuid)
-            .cloned()
-            .ok_or("Style not found")?;
-        let family = if style.is_pack_default {
-            library
-                .profile_family(style_uuid)
-                .into_iter()
-                .cloned()
-                .collect()
-        } else {
-            vec![style.clone()]
+        let found = {
+            let library = state.style_library.lock().map_err(|e| e.to_string())?;
+            library.get_profile(style_uuid).cloned().map(|style| {
+                let family = if style.is_pack_default {
+                    library
+                        .profile_family(style_uuid)
+                        .into_iter()
+                        .cloned()
+                        .collect()
+                } else {
+                    vec![style.clone()]
+                };
+                (style, family)
+            })
         };
-        (style, family)
+        match found {
+            Some(found) => found,
+            None => {
+                let preset = imported_styles::fixed_preset(&state.style_library_path, style_uuid)?
+                    .ok_or("Style not found")?;
+                if uniform_set {
+                    return Err(format!(
+                        "Imported style '{}' cannot balance the photos first",
+                        preset.0.name
+                    ));
+                }
+                return plan_imported(app, preset, photos, bases, develops, preview).await;
+            }
+        }
     };
     let runtime_settings = super::processing::config::current_runtime_settings(&state)?;
     let mut config = super::processing::config::build_processing_config(&runtime_settings);
@@ -681,7 +715,6 @@ async fn plan_in_job(
             .filter(|(_, features)| !features.axis_scores.is_empty())
             .map(|(path, features)| (path, features.axis_scores))
             .collect();
-        let numbers = bridge::numbers(&plan);
         // The plan is where the style runs; its photos count once committed.
         if !preview {
             crate::user_profile::record_processed_batch_detached(
@@ -689,15 +722,7 @@ async fn plan_in_job(
                 crate::user_profile::seconds_from_millis(started.elapsed().as_millis()),
             );
         }
-        let plan = ImportApplyPlan {
-            total: plan.entries.len(),
-            applied: numbers.applied,
-            prior: numbers.prior,
-            abstained: numbers.abstained,
-            work_anchors: numbers.work_anchors,
-            plan,
-        };
-        Ok::<_, String>((plan, scores))
+        Ok::<_, String>((ImportApplyPlan::from(plan), scores))
     })
     .await
     .map_err(|error| format!("plan task panicked: {error}"))??;
@@ -707,6 +732,106 @@ async fn plan_in_job(
         tracing::warn!(%error, "scene scores of the planned job not kept in the catalog");
     }
     Ok(plan)
+}
+
+/// The plan of an imported preset: each photo's develop, as Manual opens it
+/// ([`super::mood_style::current_develop`]) or from `bases`, with the preset put
+/// on as the Develop puts it ([`imported_styles::preset_onto`]), which has no
+/// strength. A photo whose develop cannot be read abstains.
+async fn plan_imported(
+    app: &AppHandle,
+    (manifest, preset): (redlnx_catalog::StyleManifest, DevelopSettings),
+    photos: Vec<String>,
+    bases: HashMap<String, DevelopSettings>,
+    develops: HashMap<String, redlnx_catalog::ImportedDevelop>,
+    preview: bool,
+) -> Result<ImportApplyPlan, String> {
+    let progress = (!preview).then(|| ApplyProgress::new(app));
+    let quota = if preview {
+        None
+    } else {
+        PLAN_CANCEL.store(false, Ordering::Relaxed);
+        Some(
+            redlnx_app::governor::governor()
+                .acquire(redlnx_app::governor::JobKind::Processing)
+                .await,
+        )
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let _quota = quota;
+        let entry = |path: &String| {
+            if !preview && PLAN_CANCEL.load(Ordering::Relaxed) {
+                return Err("cancelled".to_string());
+            }
+            let raw_path = Path::new(path);
+            // Before the develop is read: a sidecar written meanwhile is stale.
+            let sidecar_fingerprint = sidecar_fingerprint_for_raw(raw_path);
+            let current = match bases.get(path) {
+                Some(base) => Ok(base.clone()),
+                None => {
+                    let imported = develops.get(&redlnx_catalog::canonical_path_text(path));
+                    super::mood_style::current_develop(raw_path, imported)
+                        .map(|(adjustments, _)| adjustments)
+                }
+            };
+            let (adjustments, confidence, decision) = match current {
+                Ok(current) => (
+                    imported_styles::preset_onto(&manifest, preset.clone(), Some(current))?,
+                    1.0,
+                    StyleDecision::Apply,
+                ),
+                Err(reason) => (
+                    DevelopSettings::default(),
+                    0.0,
+                    StyleDecision::Abstain { reason },
+                ),
+            };
+            if let Some(progress) = &progress {
+                progress.photo("reading", photos.len(), raw_path);
+            }
+            Ok(PlanEntry {
+                photo: path.clone(),
+                raw_path: path.clone(),
+                verdict: StyleVerdict {
+                    adjustments,
+                    confidence,
+                    decision,
+                    shift: Default::default(),
+                    light: None,
+                },
+                sidecar_fingerprint,
+                group: "preset".to_string(),
+            })
+        };
+        let entries =
+            redlnx_engine::photo_threads::map(photos.len(), |index| entry(&photos[index]))
+                .into_iter()
+                .collect::<Result<Vec<_>, String>>()?;
+        let preset_bytes = serde_json::to_vec(&preset).map_err(|error| error.to_string())?;
+        let mut plan = BatchPlan {
+            schema_version: PLAN_SCHEMA_VERSION,
+            source: PlanSource::FixedPreset,
+            pack_id: manifest.id.to_string(),
+            pack_hash: redlnx_core::content_identity::fingerprint_bytes_tagged(&preset_bytes),
+            model_id: manifest.id.to_string(),
+            seam_version: TRANSLATION_SEAM_VERSION.to_string(),
+            entries,
+            groups: Vec::new(),
+            work_anchors: 0,
+        };
+        let (applied, prior, abstained) = plan.decision_counts();
+        plan.groups.push(PlanGroup {
+            id: "preset".to_string(),
+            folders: Vec::new(),
+            photos,
+            applied,
+            prior,
+            abstained,
+        });
+        Ok(plan.into())
+    })
+    .await
+    .map_err(|error| format!("imported style plan task panicked: {error}"))?
 }
 
 /// Record what the style predicted for the photo Develop just applied it to;
@@ -726,13 +851,17 @@ pub async fn record_style_prediction(plan: BatchPlan, smart: bool) -> Result<(),
 /// Journal what a style predicted for photos no batch wrote (Develop, Smart).
 /// Whose the levers are is on the develop's own record. `developed` is the develop saved per RAW path; a photo
 /// without one, or abstained, is skipped. `smart` journals a style the Auto
-/// chose apart from the ones the photographer chose.
+/// chose apart from the ones the photographer chose. A fixed preset predicts
+/// nothing: none is journaled.
 pub(crate) async fn record_predictions(
     plan: &BatchPlan,
     developed: &HashMap<String, redlnx_common::DevelopSettings>,
     smart: bool,
 ) -> Result<(), String> {
     use redlnx_catalog::batch_journal::{BatchJournalRow, JournalStatus, prediction_batch_id};
+    if plan.source == PlanSource::FixedPreset {
+        return Ok(());
+    }
     let store = redlnx_catalog::Store::new(super::library::library_pool().await?);
     let ts = chrono::Utc::now().to_rfc3339();
     for entry in &plan.entries {

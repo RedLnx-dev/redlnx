@@ -875,7 +875,7 @@ fn sidecar_fingerprint(photo: &PlanPhotoInput) -> Option<String> {
 
 /// The staleness evidence: `plan_batch` records it, `commit_batch` recomputes
 /// it and skips on mismatch.
-pub(crate) fn sidecar_fingerprint_for_raw(raw_path: &Path) -> Option<String> {
+pub fn sidecar_fingerprint_for_raw(raw_path: &Path) -> Option<String> {
     let xmp_path = existing_sidecar_path(raw_path)?;
     redlnx_core::content_identity::fingerprint_file_tagged(&xmp_path).ok()
 }

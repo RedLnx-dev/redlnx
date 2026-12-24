@@ -44,10 +44,10 @@ use crate::state::AppState;
 /// `render_sample_to_file`. Cached by photo, the caller's pack identity and
 /// the develop it renders, so revisiting an A/B renders nothing again.
 ///
-/// A library style is shown as applying it would develop the photo: a
-/// one-photo plan, which reads the develop the photo has and its job, so it
-/// runs before the cache is looked up. The card projection is the fallback
-/// for a style the library does not hold.
+/// A library style or an imported preset is shown as applying it would develop
+/// the photo: a one-photo plan, which reads the develop the photo has and its
+/// job, so it runs before the cache is looked up. The card projection is the
+/// fallback for any other style.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StyleSample {
@@ -161,6 +161,8 @@ pub async fn preview_style_sample(
         .is_some_and(|id| {
             let library = state.style_library.lock();
             library.is_ok_and(|library| library.get_profile(id).is_some())
+                || super::imported_styles::fixed_preset(&state.style_library_path, id)
+                    .is_ok_and(|preset| preset.is_some())
         });
     let rendered = Path::new(&raw_path)
         .extension()

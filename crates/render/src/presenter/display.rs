@@ -272,18 +272,36 @@ static DISPLAY_PIPELINES: crate::gpu::context::DeviceCell<
 static DISPLAY_WARMED: crate::gpu::context::DeviceCell<bool> =
     crate::gpu::context::DeviceCell::new();
 
-fn pipeline(ctx: &GpuContext, format: wgpu::TextureFormat) -> &'static DisplayPipeline {
+/// Compile the display pipeline of a surface format, or the reason the driver
+/// refused it: a surface without one can only show its clear colour.
+pub fn ensure_pipeline(ctx: &GpuContext, format: wgpu::TextureFormat) -> Result<(), String> {
+    pipeline(ctx, format).map(|_| ())
+}
+
+/// A refused pipeline is not cached: the next request compiles it again.
+fn pipeline(
+    ctx: &GpuContext,
+    format: wgpu::TextureFormat,
+) -> Result<&'static DisplayPipeline, String> {
     let cache = DISPLAY_PIPELINES.get_or_init(ctx, || Mutex::new(HashMap::new()));
     let mut map = cache.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(found) = map.get(&format).copied() {
-        return found;
+        return Ok(found);
     }
-    let built = Box::leak(Box::new(build_pipeline(ctx, format)));
+    let built = &*Box::leak(Box::new(build_pipeline(ctx, format)?));
     map.insert(format, built);
-    built
+    Ok(built)
 }
 
-fn build_pipeline(ctx: &GpuContext, format: wgpu::TextureFormat) -> DisplayPipeline {
+fn build_pipeline(
+    ctx: &GpuContext,
+    format: wgpu::TextureFormat,
+) -> Result<DisplayPipeline, String> {
+    // wgpu hands back an invalid pipeline when the backend refuses it and
+    // reports the reason here only; a backend compile failure is `Internal`.
+    let validation_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let oom_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+    let internal_scope = ctx.device.push_error_scope(wgpu::ErrorFilter::Internal);
     let module = ctx
         .device
         .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -353,10 +371,18 @@ fn build_pipeline(ctx: &GpuContext, format: wgpu::TextureFormat) -> DisplayPipel
             multiview_mask: None,
             cache: None,
         });
-    DisplayPipeline {
+    // Scopes pop in reverse order. A refused shader also fails validation of
+    // the pipeline built on it, so the validation error is named last.
+    let internal = pollster::block_on(internal_scope.pop());
+    let oom = pollster::block_on(oom_scope.pop());
+    let validation = pollster::block_on(validation_scope.pop());
+    if let Some(error) = internal.or(oom).or(validation) {
+        return Err(format!("display pipeline refused for {format:?}: {error}"));
+    }
+    Ok(DisplayPipeline {
         pipeline,
         layout: bgl,
-    }
+    })
 }
 
 /// Warm the display pipelines at startup so the first slider never compiles
@@ -518,7 +544,7 @@ pub fn render_offscreen_format_layered(
     format: wgpu::TextureFormat,
     draw: &SurfaceDraw,
 ) -> Result<Vec<u8>, String> {
-    let own = pipeline(ctx, format);
+    let own = pipeline(ctx, format)?;
     let base_bind = bind_group(
         ctx,
         own,
@@ -925,7 +951,13 @@ pub fn draw_to_surface_layered(
     let view = output
         .texture
         .create_view(&wgpu::TextureViewDescriptor::default());
-    let own = pipeline(ctx, config.format);
+    let own = match pipeline(ctx, config.format) {
+        Ok(own) => own,
+        Err(error) => {
+            tracing::error!("presenter surface draw refused: {error}");
+            return SurfaceDrawOutcome::Refused(PresentReason::PipelineUnavailable);
+        }
+    };
     let base_bind = bind_group(
         ctx,
         own,

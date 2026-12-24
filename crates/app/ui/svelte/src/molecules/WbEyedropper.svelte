@@ -30,6 +30,7 @@
   import {
     previewPixelAt, loupePosition, meanPreviewRgb, neutralPatchIssue,
   } from '../lib/preview-geometry.js';
+  import { registerShortcutHandler } from '../lib/shortcut-bridge.js';
   import { requestWhiteBalance } from '../lib/wb-request.js';
   import { beginViewerPick, viewerPointAt } from '../lib/viewer-pick-session.js';
   import { pickWbSample, sampleNativeWbRoi } from '../../features/manual-edit/api.js';
@@ -45,6 +46,21 @@
   const lrSeamV1 = $derived($manualEditStore?.lrSeamV1);
   const renderRevision = $derived($manualEditStore?.renderRevision);
   let activation = null;
+
+  function togglePicking() {
+    if (!picking) {
+      const state = manualEdit.getState();
+      activation = { photoPath: state.photoPath, adjustments: state.adjustments,
+        lrSeamV1: state.lrSeamV1, renderRevision: state.renderRevision };
+    }
+    picking = !picking;
+  }
+
+  $effect(() => registerShortcutHandler('develop.wbEyedropper', {
+    enabled: () => canPick,
+    run: togglePicking,
+  }));
+
   const GRID = 15;
   const CELL = 8;
   const LOUPE = GRID * CELL;
@@ -400,14 +416,7 @@
   disabled={!canPick}
   aria-pressed={picking}
   aria-label={t('manualEdit.basic.wb.picker')}
-  onclick={() => {
-    if (!picking) {
-      const state = manualEdit.getState();
-      activation = { photoPath: state.photoPath, adjustments: state.adjustments,
-        lrSeamV1: state.lrSeamV1, renderRevision: state.renderRevision };
-    }
-    picking = !picking;
-  }}
+  onclick={togglePicking}
 >
   <svg viewBox="0 0 16 16" aria-hidden="true">
     <circle cx="8" cy="8" r="4.6" />

@@ -385,7 +385,9 @@ pub async fn close_render_session(state: State<'_, AppState>) -> Result<(), Stri
     let Some(_turn) = state.develop_navigation.wait_turn(&navigation).await else {
         return Ok(());
     };
-    drain_render_session(&state).await
+    // The publish runs on in the background: closing does not wait for it.
+    let _ = drain_render_session(&state).await;
+    Ok(())
 }
 
 /// How long exit waits for the in-flight render to reach its seam. A render
@@ -395,12 +397,16 @@ const SHUTDOWN_GRACE: std::time::Duration = std::time::Duration::from_secs(10);
 
 pub async fn shutdown_render_session(state: &AppState) {
     // Which wait ran out: an open holding the navigation turn, or the
-    // in-flight render the session close awaits.
+    // in-flight render the session close awaits and the publish after it.
     let turned = std::sync::atomic::AtomicBool::new(false);
     let drain = async {
         let _turn = state.develop_navigation.shutdown().await;
         turned.store(true, std::sync::atomic::Ordering::Relaxed);
-        drain_render_session(state).await
+        // The publish reads the catalog, which the exit closes after this.
+        match drain_render_session(state).await {
+            Some(publish) => publish.await,
+            None => Ok(()),
+        }
     };
     match tokio::time::timeout(SHUTDOWN_GRACE, drain).await {
         Ok(Ok(())) => {}
@@ -410,7 +416,7 @@ pub async fn shutdown_render_session(state: &AppState) {
         Err(_) => tracing::error!(
             grace_s = SHUTDOWN_GRACE.as_secs(),
             waiting_for = if turned.load(std::sync::atomic::Ordering::Relaxed) {
-                "the in-flight render"
+                "the in-flight render or its preview publish"
             } else {
                 "an open holding the navigation turn"
             },
@@ -419,7 +425,8 @@ pub async fn shutdown_render_session(state: &AppState) {
     }
 }
 
-async fn drain_render_session(state: &AppState) -> Result<(), String> {
+/// Closes the session and returns the preview publish that leaving it started.
+async fn drain_render_session(state: &AppState) -> Option<tauri::async_runtime::JoinHandle<()>> {
     #[cfg(feature = "gpu")]
     state.native_preview.close();
     state.scopes.clear();
@@ -435,8 +442,7 @@ async fn drain_render_session(state: &AppState) -> Result<(), String> {
     if let Some(session) = previous {
         session.close().await;
     }
-    crate::tauri_commands::develop_preview::publish_if_dirty(state);
-    Ok(())
+    crate::tauri_commands::develop_preview::publish_if_dirty(state)
 }
 
 /// Publish a new edit-state snapshot to the actor's 1-slot mailbox. Fire and

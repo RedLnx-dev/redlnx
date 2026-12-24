@@ -228,16 +228,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         }
     }
     let _shutdown = OrtShutdown;
-    // Off-thread so a slow adapter enumeration never delays the first frame.
-    #[cfg(feature = "gpu")]
-    std::thread::spawn(|| {
-        tracing::info!(
-            target: "redlnx_render::nr_worker",
-            "{}",
-            crate::gpu::probe::adapter_limits_report("nr-worker standalone")
-        );
-    });
     match parse_options(args).and_then(|options| {
+        #[cfg(feature = "gpu")]
+        open_render_adapter(options.plan.adapter.backend);
         redlnx_ml::with_cpu_thread_limit(options.cpu_threads, || run_worker(options))
     }) {
         Ok(()) => ExitCode::SUCCESS,
@@ -246,6 +239,33 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             ExitCode::from(error.exit_code())
         }
     }
+}
+
+/// Open the render context as the app did, off-thread so a slow adapter
+/// enumeration never delays the first frame. A plan on DX12 opens nothing
+/// else and a plan without an adapter opens nothing: Vulkan may be what the
+/// app's process had to avoid.
+#[cfg(feature = "gpu")]
+fn open_render_adapter(backend: crate::nr_execution::ShaderBackend) {
+    use crate::nr_execution::ShaderBackend;
+    std::thread::spawn(move || {
+        let pinned = match backend {
+            ShaderBackend::Unavailable => Err("the plan names no render adapter".to_string()),
+            ShaderBackend::Dx12 => crate::gpu::context::pin_backends("dx12"),
+            ShaderBackend::Vulkan | ShaderBackend::Metal => Ok(()),
+        };
+        match pinned {
+            Ok(()) => tracing::info!(
+                target: "redlnx_render::nr_worker",
+                "{}",
+                crate::gpu::probe::adapter_limits_report("nr-worker standalone")
+            ),
+            Err(reason) => tracing::warn!(
+                target: "redlnx_render::nr_worker",
+                "gpu context not opened: {reason}"
+            ),
+        }
+    });
 }
 
 fn parse_options(args: impl IntoIterator<Item = String>) -> Result<WorkerOptions, WorkerFailure> {

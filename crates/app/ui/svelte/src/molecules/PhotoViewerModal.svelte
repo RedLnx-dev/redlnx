@@ -43,6 +43,7 @@
     libraryAssetAvailability,
     previewVariantId,
   } from '../lib/library-bridge.js';
+  import { detailsWithRow } from '../lib/viewer-details.js';
   import { usesFileForZoom } from '../lib/library-preview-store.js';
   import { assetAvailability, setAssetAvailability } from '../lib/library/library-availability.svelte.js';
   import { ViewerZoom } from '../lib/library/viewer-zoom.svelte.js';
@@ -60,6 +61,7 @@
     onclose,
     onnavigate,
     ondevelop,
+    onrenamed,
     onopensimilar,
     onopencollection,
     onopenfacet,
@@ -139,22 +141,7 @@
       current.variant_kind && current.variant_kind !== 'master' ? current.variant_label : '';
     return copy ? `${base}, ${copy}` : base;
   });
-  // The panel is fetched per photo; grading and name belong to the ROW, so the
-  // row's live values win over the fetched copy - otherwise a copy shows the
-  // photo's stars and a flag set here never appears until the panel refetches.
-  const detailsView = $derived(
-    details
-      ? {
-          ...details,
-          rating: current ? current.rating : details.rating,
-          pick: current?.pick ?? details.pick,
-          reject: current?.reject ?? details.reject,
-          color_label: current ? current.color_label : details.color_label,
-          variant_kind: current?.variant_kind,
-          variant_label: current?.variant_label,
-        }
-      : null,
-  );
+  const detailsView = $derived(detailsWithRow(details, current));
   const captureLabel = $derived(
     current?.capture_ts ? String(current.capture_ts).slice(0, 10) : t('catalog.noDate'),
   );
@@ -434,6 +421,7 @@
               oncollection={(collection) => onopencollection?.(collection)}
               onfacet={(request) => onopenfacet?.(request)}
               onperson={(person) => onopenperson?.(person)}
+              {onrenamed}
               onmap={(found) => {
                 showOnMap(found.longitude, found.latitude);
                 onclose?.();

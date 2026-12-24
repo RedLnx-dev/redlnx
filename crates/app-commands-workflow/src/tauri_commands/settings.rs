@@ -513,7 +513,7 @@ pub struct HardwareOffer {
 
 /// What the System Check proposes: the machine's engine, or `engine` when the
 /// user keeps to another, and the models that fit it.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_hardware_offer(engine: Option<String>) -> HardwareOffer {
     let machine = this_machine();
     let recommended = hardware_offer::engine(&machine);

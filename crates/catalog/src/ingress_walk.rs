@@ -30,6 +30,8 @@
 //! directory and none of a photo library.
 
 use std::collections::HashSet;
+use std::fs::Metadata;
+use std::io;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
@@ -46,8 +48,8 @@ pub struct WalkOptions<'a> {
     pub on_entry: &'a mut dyn FnMut(usize, usize),
 }
 
-pub struct PhotoWalk {
-    pub candidates: Vec<PathBuf>,
+pub struct PhotoWalk<T = PathBuf> {
+    pub candidates: Vec<T>,
     pub report: IngressReport,
     /// The token stopped the walk: `candidates` is a prefix of the tree, never
     /// the tree, and no count taken from it is a total.
@@ -93,6 +95,31 @@ pub fn walk_volume(root: &Path, visit: &mut dyn FnMut(&Path, bool) -> ControlFlo
 }
 
 pub fn walk_photo_paths(inputs: &[PathBuf], options: WalkOptions<'_>) -> PhotoWalk {
+    walk_photos(inputs, options, |path, _| path.to_path_buf())
+}
+
+/// [`walk_photo_paths`] with each photo's metadata, or why it could not be
+/// read. On Windows the folder listing carries it, so a network folder pays no
+/// request per file; elsewhere it is one stat.
+pub fn walk_photo_files(
+    inputs: &[PathBuf],
+    options: WalkOptions<'_>,
+) -> PhotoWalk<(PathBuf, io::Result<Metadata>)> {
+    walk_photos(inputs, options, |path, entry| {
+        let metadata = match entry {
+            Some(entry) => entry.metadata().map_err(io::Error::from),
+            None => std::fs::metadata(path),
+        };
+        (path.to_path_buf(), metadata)
+    })
+}
+
+/// `candidate` makes one photo's item; a photo given as an input has no entry.
+fn walk_photos<T>(
+    inputs: &[PathBuf],
+    options: WalkOptions<'_>,
+    candidate: impl Fn(&Path, Option<&walkdir::DirEntry>) -> T,
+) -> PhotoWalk<T> {
     let WalkOptions {
         skip_hidden_dirs,
         cancelled,
@@ -110,7 +137,9 @@ pub fn walk_photo_paths(inputs: &[PathBuf], options: WalkOptions<'_>) -> PhotoWa
             };
         }
         if input.is_file() {
-            consider(input, &mut seen, &mut candidates, &mut report);
+            if is_new_photo(input, &mut seen, &mut report) {
+                candidates.push(candidate(input, None));
+            }
             continue;
         }
         if !input.is_dir() {
@@ -130,7 +159,9 @@ pub fn walk_photo_paths(inputs: &[PathBuf], options: WalkOptions<'_>) -> PhotoWa
             }
             match entry {
                 Ok(entry) if entry.file_type().is_file() => {
-                    consider(entry.path(), &mut seen, &mut candidates, &mut report)
+                    if is_new_photo(entry.path(), &mut seen, &mut report) {
+                        candidates.push(candidate(entry.path(), Some(&entry)));
+                    }
                 }
                 Ok(_) => {}
                 Err(_) => report.failed += 1,
@@ -145,19 +176,12 @@ pub fn walk_photo_paths(inputs: &[PathBuf], options: WalkOptions<'_>) -> PhotoWa
     }
 }
 
-fn consider(
-    path: &Path,
-    seen: &mut HashSet<PathBuf>,
-    candidates: &mut Vec<PathBuf>,
-    report: &mut IngressReport,
-) {
+fn is_new_photo(path: &Path, seen: &mut HashSet<PathBuf>, report: &mut IngressReport) -> bool {
     if !is_ingress_photo(path) {
         report.skipped_kind += 1;
-        return;
+        return false;
     }
-    if seen.insert(path.to_path_buf()) {
-        candidates.push(path.to_path_buf());
-    }
+    seen.insert(path.to_path_buf())
 }
 
 /// Operating-system folders at the top of a system volume: thousands of

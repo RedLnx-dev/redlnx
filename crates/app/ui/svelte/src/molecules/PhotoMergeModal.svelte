@@ -34,6 +34,7 @@
   import TabStrip from '../TabStrip.svelte';
   import ScopeCanvas from '../ScopeCanvas.svelte';
   import { invoke, listen, t, showToast, libraryCollectionAddAssets } from '../lib/library-bridge.js';
+  import { formatWallClockTime } from '../lib/capture-wall-clock.js';
   import { librarySelectionSource } from '../lib/library-selection-bridge.js';
   import { librarySelection } from '../lib/library/library-selection.svelte.js';
   import { collectionSource } from '../lib/library/collection-membership.js';
@@ -90,7 +91,7 @@
     const middle = [...ev].sort((a, b) => a - b)[Math.floor(ev.length / 2)];
     return ev.map((value) => value - middle);
   });
-  const captureTime = (asset) => (asset.capture_ts ? new Date(asset.capture_ts).toLocaleTimeString() : '');
+  const captureTime = (asset) => (asset.capture_ts ? formatWallClockTime(asset.capture_ts) : '');
   const outputStats = $derived.by(() => {
     if (!summary?.width) return [];
     const stats = [

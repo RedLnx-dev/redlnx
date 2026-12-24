@@ -135,12 +135,35 @@ pub fn activate_imported_style_look(
     ))
 }
 
+/// The fixed settings of the imported style `id` with its manifest, for a plan to
+/// put on each photo ([`preset_onto`]); `None` when no imported style has that
+/// id. A colour table lives in the Develop's session and not in a develop: a
+/// style made of one is refused, as is one without settings.
+pub fn fixed_preset(
+    style_library_path: &Path,
+    id: Uuid,
+) -> Result<Option<(StyleManifest, DevelopSettings)>, String> {
+    let Some(manifest) = find(style_library_path, id) else {
+        return Ok(None);
+    };
+    match fixed_adjustments(&manifest)? {
+        Some(adjustments) if dominant_look(&manifest).is_none() => {
+            Ok(Some((manifest, adjustments)))
+        }
+        _ => Err(format!(
+            "Imported style '{}' carries no develop settings to write: apply it from the styles in Develop",
+            manifest.name
+        )),
+    }
+}
+
 /// An imported `crs:` preset changes the settings it carries and leaves the rest of
 /// the photo's develop as it was; styles without that record replace it whole. A
 /// preset imported before its fields were recorded reads them again from its
 /// `.xmp` source; one whose fields cannot be read falls back to its controls, and
-/// one with neither is refused rather than replacing the develop.
-fn preset_onto(
+/// one with neither is refused rather than replacing the develop. The film look
+/// goes off and the capture's own facts stay, whichever way the preset lands.
+pub fn preset_onto(
     manifest: &StyleManifest,
     preset: DevelopSettings,
     current: Option<DevelopSettings>,
@@ -190,6 +213,13 @@ fn preset_onto(
     }?;
     // A preset's levers are a paste's on the develop's record.
     redlnx_engine::develop_record::stamp_moved(&current, &mut merged, redlnx_common::Writer::Paste);
+    merged.look_pack = None;
+    merged.look_pack_amount = None;
+    merged.iso = merged.iso.or(current.iso);
+    merged.focal_length = merged.focal_length.or(current.focal_length);
+    merged.aperture = merged.aperture.or(current.aperture);
+    merged.exposure_time = merged.exposure_time.or(current.exposure_time);
+    merged.flash_used = merged.flash_used.or(current.flash_used);
     Ok(merged)
 }
 

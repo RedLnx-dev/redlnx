@@ -505,7 +505,8 @@ async fn sign_catalog_files(
     Ok(fallback)
 }
 
-fn is_active(id: Uuid) -> Result<bool, String> {
+/// Whether the scan is still open: neither replaced by a newer one nor started.
+pub(super) fn is_active(id: Uuid) -> Result<bool, String> {
     PREFLIGHTS
         .lock()
         .map(|preflights| preflights.contains_key(&id))

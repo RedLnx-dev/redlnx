@@ -169,6 +169,7 @@ pub fn owns_command(command: &str) -> bool {
             | "library_import_page"
             | "library_import_duplicate_scan"
             | "library_import_dates"
+            | "library_import_developed"
             | "library_import_start"
             | "library_import_pause"
             | "library_import_resume"
@@ -401,6 +402,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::import_page::library_import_page,
         tauri_commands::library_import_duplicate_scan::library_import_duplicate_scan,
         tauri_commands::import_dates::library_import_dates,
+        tauri_commands::import_door::library_import_developed,
         tauri_commands::library_import::library_import_start,
         tauri_commands::library_import::library_import_pause,
         tauri_commands::library_import::library_import_resume,

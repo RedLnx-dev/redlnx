@@ -93,6 +93,8 @@ pub enum PresentReason {
     /// `Surface::configure` failed: the surface is configured again before
     /// it is next acquired.
     SurfaceConfigure,
+    /// The backend refused the display shader or its pipeline.
+    PipelineUnavailable,
     DeviceLost,
     OutOfMemory,
     FormatUnsupported,

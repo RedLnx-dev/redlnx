@@ -30,6 +30,11 @@
   import CaptureTimeSyncPreview from './CaptureTimeSyncPreview.svelte';
   import ModalShell from './ModalShell.svelte';
   import {
+    formatWallClock,
+    shiftToWallClockInput,
+    toWallClockInput,
+  } from '../lib/capture-wall-clock.js';
+  import {
     t,
     libraryCaptureTimeTargets,
     libraryCaptureTimeApply,
@@ -64,9 +69,7 @@
   const reference = $derived(targets.find((row) => row.asset_id === referenceId));
   const referenceShift = $derived.by(() => {
     if (mode !== 'reference' || !reference?.capture_ts || !correctedReference) return 0;
-    return Math.round(
-      (new Date(correctedReference).getTime() - new Date(reference.capture_ts).getTime()) / 1000,
-    );
+    return shiftToWallClockInput(reference.capture_ts, correctedReference);
   });
   const shiftSeconds = $derived(
     (mode === 'reference' ? referenceShift : explicitSeconds) +
@@ -77,10 +80,10 @@
     sample.map((row) => ({
       name: basename(row.path),
       before: row.capture_ts
-        ? new Date(row.capture_ts).toLocaleString()
+        ? formatWallClock(row.capture_ts)
         : t('catalog.timeSyncUnknown'),
       after: row.capture_ts
-        ? new Date(new Date(row.capture_ts).getTime() + shiftSeconds * 1000).toLocaleString()
+        ? formatWallClock(new Date(row.capture_ts).getTime() + shiftSeconds * 1000)
         : t('catalog.timeSyncUnknown'),
     })),
   );
@@ -103,19 +106,13 @@
         targets = rows || [];
         referenceId = targets[0]?.asset_id || '';
         correctedReference = targets[0]?.capture_ts
-          ? toLocalInput(targets[0].capture_ts)
+          ? toWallClockInput(targets[0].capture_ts)
           : '';
       })
       .catch((failure) => {
         if (token === loadToken) error = String(failure);
       });
   });
-
-  function toLocalInput(value) {
-    const date = new Date(value);
-    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 19);
-  }
 
   function deltaLabel(value) {
     if (!value) return t('catalog.timeSyncNoChange');

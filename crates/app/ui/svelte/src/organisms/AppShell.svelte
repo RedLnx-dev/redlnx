@@ -36,6 +36,7 @@
   import Button from '../atoms/Button.svelte';
   import { t, navigateTo, onSectionChanged } from '../lib/shell-bridge.js';
   import { registerShortcutHandler } from '../lib/shortcut-bridge.js';
+  import { openImport } from '../lib/library/library-ingress.svelte.js';
   import { jobsStore, refreshJobs, startJobsPolling } from '../lib/jobs-store.svelte.js';
   import { maskUiState } from '../lib/mask-ui-state.svelte.js';
   import { selectReadable } from '../lib/store-bridge.js';
@@ -162,6 +163,7 @@
       enabled: () => active === 'post' || (active === 'packs' && Boolean(document.querySelector('.styles-apply')?.offsetParent)),
       run: () => window.dispatchEvent(new CustomEvent('redlnx:batch-pick-folders')),
     }));
+    cleanups.push(registerShortcutHandler('global.import', { run: () => openImport() }));
     return () => cleanups.forEach((cleanup) => cleanup());
   });
 </script>

@@ -22,9 +22,9 @@
 //
 
 //! One entry for what the Import takes:
-//! given a picked or dropped path, it says what the path is, which flow takes
-//! it, and, for the before-import line, how many photos it holds and how many
-//! are already developed.
+//! given a picked or dropped path, it says what the path is and which flow
+//! takes it, without walking it: the scan does that, once. The photos already
+//! developed, for the before-import line, are counted after the scan.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -32,18 +32,20 @@ use std::path::{Path, PathBuf};
 use redlnx_catalog::collateral_path::{CollateralPlacement, collateral_dir_of};
 use redlnx_catalog::collection_file::scan_collection_dir;
 use redlnx_catalog::ingress::is_ingress_photo;
+use redlnx_catalog::photo_sidecar_path;
 use redlnx_catalog::workspaces::WORKSPACE_FILE_EXT;
-use redlnx_catalog::{WalkOptions, photo_sidecar_path, walk_photo_paths};
 use serde::Serialize;
+use uuid::Uuid;
 
-use super::library_import::{begin_scan, scan_superseded};
+use super::library_import::{PREFLIGHTS, begin_scan, scan_superseded};
+use super::library_import_duplicate_scan::is_active;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportDoor {
     pub path: String,
-    /// `photos`, `redlnx-work` (photos with RedLnx work beside them),
-    /// `catalog` (a `.redlnxcatalog` folder), `lrcat`, `workspace`, `unknown`.
+    /// `photos`, `catalog` (a `.redlnxcatalog` folder), `lrcat`, `workspace`,
+    /// `unknown`.
     pub kind: &'static str,
     /// The flow that takes it: `scan` (`library_import_scan` over `scan`, then
     /// `library_import_start`), `lrcat` (the lrcat import, whole catalog or
@@ -53,29 +55,23 @@ pub struct ImportDoor {
     /// What the photo scan walks: the path itself, or for a catalog folder its
     /// photos and photo folders without what the catalog keeps for itself.
     pub scan: Vec<String>,
-    /// Photos it holds; for a workspace, the photos its collections name.
-    /// `None` where the route counts them itself (`lrcat`).
+    /// For a workspace, the photos its collections name; `None` where the route
+    /// counts them itself.
     pub photos: Option<usize>,
-    /// Photos with an XMP or a RedLnx sidecar beside them.
-    pub developed: Option<usize>,
 }
 
 /// `Ok(None)`: superseded by another scan or cancelled, like the scan.
 #[tauri::command]
 pub async fn library_import_inspect(path: String) -> Result<Option<ImportDoor>, String> {
     let generation = begin_scan();
-    tauri::async_runtime::spawn_blocking(move || {
-        inspect(Path::new(&path), &|| scan_superseded(generation))
-    })
-    .await
-    .map_err(|error| format!("import inspect failed: {error}"))
+    let door = tauri::async_runtime::spawn_blocking(move || inspect(Path::new(&path)))
+        .await
+        .map_err(|error| format!("import inspect failed: {error}"))??;
+    Ok((!scan_superseded(generation)).then_some(door))
 }
 
-fn inspect(path: &Path, cancelled: &dyn Fn() -> bool) -> Option<ImportDoor> {
-    let door = |kind: &'static str,
-                route: &'static str,
-                scan: Vec<PathBuf>,
-                counted: Option<Counted>| ImportDoor {
+fn inspect(path: &Path) -> Result<ImportDoor, String> {
+    let door = |kind: &'static str, route: &'static str, scan: Vec<PathBuf>| ImportDoor {
         path: path.to_string_lossy().into_owned(),
         kind,
         route,
@@ -83,31 +79,26 @@ fn inspect(path: &Path, cancelled: &dyn Fn() -> bool) -> Option<ImportDoor> {
             .iter()
             .map(|path| path.to_string_lossy().into_owned())
             .collect(),
-        photos: counted.as_ref().map(|counted| counted.photos),
-        developed: counted.as_ref().map(|counted| counted.developed),
+        photos: None,
     };
     let extension = path
         .extension()
         .and_then(|extension| extension.to_str())
         .map(str::to_ascii_lowercase);
     if path.is_file() {
-        return Some(match extension.as_deref() {
-            Some("lrcat") => door("lrcat", "lrcat", Vec::new(), None),
-            Some(WORKSPACE_FILE_EXT) => workspace_door(path.parent()?, door),
-            _ if is_ingress_photo(path) => {
-                let scan = vec![path.to_path_buf()];
-                let counted = count(&scan, cancelled)?;
-                door("photos", "scan", scan, Some(counted))
-            }
-            _ => door("unknown", "none", Vec::new(), None),
+        return Ok(match extension.as_deref() {
+            Some("lrcat") => door("lrcat", "lrcat", Vec::new()),
+            Some(WORKSPACE_FILE_EXT) => workspace_door(path.parent().unwrap_or(path), door),
+            _ if is_ingress_photo(path) => door("photos", "scan", vec![path.to_path_buf()]),
+            _ => door("unknown", "none", Vec::new()),
         });
     }
     if !path.is_dir() {
-        return Some(door("unknown", "none", Vec::new(), None));
+        return Ok(door("unknown", "none", Vec::new()));
     }
     if extension.as_deref() == Some(redlnx_app::catalog_dir::CATALOG_EXT) {
         let scan: Vec<PathBuf> = std::fs::read_dir(path)
-            .ok()?
+            .map_err(|error| error.to_string())?
             .flatten()
             .map(|entry| entry.path())
             .filter(|child| {
@@ -119,32 +110,30 @@ fn inspect(path: &Path, cancelled: &dyn Fn() -> bool) -> Option<ImportDoor> {
                 !inside && (child.is_dir() || is_ingress_photo(child))
             })
             .collect();
-        let counted = count(&scan, cancelled)?;
-        return Some(door("catalog", "scan", scan, Some(counted)));
+        return Ok(door("catalog", "scan", scan));
     }
-    let holds_workspace = std::fs::read_dir(path).ok()?.flatten().any(|entry| {
-        entry
-            .path()
-            .extension()
-            .is_some_and(|extension| extension == WORKSPACE_FILE_EXT)
+    // A folder that cannot be listed goes to the scan, which reports it as
+    // unreadable.
+    let holds_workspace = std::fs::read_dir(path).is_ok_and(|mut entries| {
+        entries.any(|entry| {
+            entry.is_ok_and(|entry| {
+                entry
+                    .path()
+                    .extension()
+                    .is_some_and(|extension| extension == WORKSPACE_FILE_EXT)
+            })
+        })
     });
     if holds_workspace {
-        return Some(workspace_door(path, door));
+        return Ok(workspace_door(path, door));
     }
-    let scan = vec![path.to_path_buf()];
-    let counted = count(&scan, cancelled)?;
-    let kind = if counted.work {
-        "redlnx-work"
-    } else {
-        "photos"
-    };
-    Some(door(kind, "scan", scan, Some(counted)))
+    Ok(door("photos", "scan", vec![path.to_path_buf()]))
 }
 
 /// An exported workspace: the photos are the members its collection files name.
 fn workspace_door(
     dir: &Path,
-    door: impl Fn(&'static str, &'static str, Vec<PathBuf>, Option<Counted>) -> ImportDoor,
+    door: impl Fn(&'static str, &'static str, Vec<PathBuf>) -> ImportDoor,
 ) -> ImportDoor {
     let (collections, _) = scan_collection_dir(dir);
     let photos: HashSet<&str> = collections
@@ -153,44 +142,50 @@ fn workspace_door(
         .filter(|member| !member.is_tombstoned())
         .map(|member| member.fingerprint.as_deref().unwrap_or(&member.path_hint))
         .collect();
-    let mut found = door("workspace", "workspace", Vec::new(), None);
+    let mut found = door("workspace", "workspace", Vec::new());
     found.photos = Some(photos.len());
     found
 }
 
-struct Counted {
-    photos: usize,
-    developed: usize,
-    /// A RedLnx edits folder beside the photos or at an input.
-    work: bool,
+/// The scan's photos with an XMP or a RedLnx sidecar beside them. Several
+/// requests per photo on a network folder, so it runs beside an open grid.
+/// `Ok(None)`: the scan was replaced or its import started.
+#[tauri::command]
+pub async fn library_import_developed(preflight_id: String) -> Result<Option<usize>, String> {
+    let id: Uuid = preflight_id
+        .parse()
+        .map_err(|error| format!("bad preflight id: {error}"))?;
+    let photos: Vec<PathBuf> = {
+        let preflights = PREFLIGHTS
+            .lock()
+            .map_err(|_| "preflight cache unavailable".to_string())?;
+        let Some(cache) = preflights.get(&id) else {
+            return Ok(None);
+        };
+        cache
+            .items
+            .iter()
+            .map(|item| PathBuf::from(&item.wire.path))
+            .collect()
+    };
+    tauri::async_runtime::spawn_blocking(move || count_developed(id, &photos))
+        .await
+        .map_err(|error| format!("import developed count failed: {error}"))?
 }
 
-/// The photos under `inputs`, walked like the scan walks them; `None` when
-/// the walk was superseded.
-fn count(inputs: &[PathBuf], cancelled: &dyn Fn() -> bool) -> Option<Counted> {
-    let walk = walk_photo_paths(
-        inputs,
-        WalkOptions {
-            skip_hidden_dirs: true,
-            cancelled,
-            on_entry: &mut |_, _| {},
-        },
-    );
-    if walk.cancelled {
-        return None;
-    }
+fn count_developed(id: Uuid, photos: &[PathBuf]) -> Result<Option<usize>, String> {
     let beside = CollateralPlacement::BesidePhotos;
-    let mut edits: HashMap<PathBuf, bool> = HashMap::new();
+    let mut edits: HashMap<&Path, bool> = HashMap::new();
     let mut developed = 0;
-    for photo in &walk.candidates {
-        if cancelled() {
-            return None;
+    for photo in photos {
+        if !is_active(id)? {
+            return Ok(None);
         }
         let Some(folder) = photo.parent() else {
             continue;
         };
         let has_edits = *edits
-            .entry(folder.to_path_buf())
+            .entry(folder)
             .or_insert_with(|| collateral_dir_of(folder, &beside).is_dir());
         let redlnx =
             has_edits && photo_sidecar_path(photo, &beside).is_ok_and(|sidecar| sidecar.is_file());
@@ -198,13 +193,5 @@ fn count(inputs: &[PathBuf], cancelled: &dyn Fn() -> bool) -> Option<Counted> {
             developed += 1;
         }
     }
-    let work = edits.values().any(|has| *has)
-        || inputs
-            .iter()
-            .any(|input| input.is_dir() && collateral_dir_of(input, &beside).is_dir());
-    Some(Counted {
-        photos: walk.candidates.len(),
-        developed,
-        work,
-    })
+    Ok(Some(developed))
 }

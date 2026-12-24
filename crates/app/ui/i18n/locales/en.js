@@ -584,6 +584,7 @@ export const messages = {
     "importUnreadable": "{count} unreadable",
     "importCloudOnly": "{count} only in the cloud: importing downloads them",
     "importEmpty": "No supported photos in this folder.",
+    "importEmptyUnreadable": "No photos found: {count} files or folders could not be read.",
     "importEstimate": "Before import",
     "importEstimateValue": "{count} photos, {size}",
     "importSizeGb": "{value} GB",
@@ -2977,6 +2978,7 @@ export const messages = {
       "cropConfirm": "Apply crop",
       "cropLockRatio": "Toggle crop ratio lock",
       "autoStraighten": "Auto straighten",
+      "wbEyedropper": "White balance eyedropper",
       "cropGuide": "Cycle composition guide"
     }
   },

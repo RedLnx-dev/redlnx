@@ -113,39 +113,38 @@ pub(crate) fn mark_dirty_for_owner(
 
 /// The open session (or active variant) is being left: publish it in the
 /// background if it is dirty. Takes only Arcs out of the session, so the
-/// caller does not wait on the render.
-pub(crate) fn publish_if_dirty(state: &AppState) {
+/// caller does not wait on the render. Returns the running publish for the
+/// exit, which must see it finish before the catalog closes; a navigation
+/// drops it and the publish runs on.
+pub(crate) fn publish_if_dirty(state: &AppState) -> Option<tauri::async_runtime::JoinHandle<()>> {
     #[cfg(feature = "gpu")]
     {
         let large_dim = super::library_previews::configured_large_target();
         let (source, owner) = {
-            let Ok(mut guard) = state.manual_edit.0.lock() else {
-                return;
-            };
-            let Some(session) = guard.as_mut().filter(|session| session.preview_dirty) else {
-                return;
-            };
+            let mut guard = state.manual_edit.0.lock().ok()?;
+            let session = guard.as_mut().filter(|session| session.preview_dirty)?;
             session.preview_dirty = false;
             if !std::mem::take(&mut session.preview_settled) {
-                return;
+                return None;
             }
             (
                 super::look_thumbs::source_from_session(session, large_dim),
                 session.active_mask_owner,
             )
         };
-        let Ok(source) = source else {
-            return;
-        };
+        let source = source.ok()?;
         let pack = source.photo_pack(&state.pack_looks());
-        tauri::async_runtime::spawn(async move {
+        Some(tauri::async_runtime::spawn(async move {
             if let Err(error) = publish(source, owner, pack, large_dim).await {
                 tracing::warn!(%error, "develop preview publish on leave failed");
             }
-        });
+        }))
     }
     #[cfg(not(feature = "gpu"))]
-    let _ = state;
+    {
+        let _ = state;
+        None
+    }
 }
 
 /// Opening an edited photo (a catalog develop, an XMP develop, saved RedLnx

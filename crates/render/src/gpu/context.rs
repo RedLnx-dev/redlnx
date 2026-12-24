@@ -84,9 +84,11 @@ const MAX_REOPENED: u32 = 3;
 static GAVE_UP: AtomicBool = AtomicBool::new(false);
 /// What runs once a new context replaced a lost one ([`on_recovered`]).
 static RECOVERED: Mutex<Vec<fn()>> = Mutex::new(Vec::new());
-/// The backends a harness pins before the context opens ([`pin_backends`]);
-/// unset, the primary ones.
+/// The backends pinned before the context opens ([`pin_backends`]); unset,
+/// the primary ones.
 static PINNED_BACKENDS: OnceLock<Backends> = OnceLock::new();
+/// What the first open asks before it touches a driver ([`set_open_gate`]).
+static OPEN_GATE: OnceLock<fn() -> bool> = OnceLock::new();
 static GPU_ACCESS: RwLock<()> = RwLock::new(());
 static EXTERNAL_COMPUTE_PAUSED: AtomicBool = AtomicBool::new(false);
 static RESIDENT_SLOTS: Mutex<Vec<Weak<dyn Evictable>>> = Mutex::new(Vec::new());
@@ -208,10 +210,20 @@ impl<T: Send + 'static> ResidentSlot<T> {
 pub fn try_init() -> Option<&'static GpuContext> {
     GPU_CONTEXT.get_or_init(|| {
         redlnx_common::resource_budget::register_device_recovery(recover);
-        open(init_once());
+        let allowed = OPEN_GATE.get().is_none_or(|gate| gate());
+        open(allowed.then(init_once).flatten());
     });
     recover();
     context()
+}
+
+/// Ask `gate` once, on the thread of the first [`try_init`], before this
+/// process loads any graphics driver; every other caller waits there for the
+/// answer, and [`current`] is `None` meanwhile. The gate may call
+/// [`pin_backends`]; false leaves the process without a context. Set before
+/// anything can call [`try_init`]; unset, the context opens directly.
+pub fn set_open_gate(gate: fn() -> bool) {
+    let _ = OPEN_GATE.set(gate);
 }
 
 fn context() -> Option<&'static GpuContext> {
@@ -498,7 +510,7 @@ pub fn require_gpu() -> &'static GpuContext {
 }
 
 /// Open the context on `names` only (`vulkan`, `dx12`, `metal`, `gl`, comma
-/// separated), for a harness that compares backends. Refused once the context
+/// separated): no other backend's driver is loaded. Refused once the context
 /// is open.
 pub fn pin_backends(names: &str) -> Result<(), String> {
     let backends = Backends::from_comma_list(names);

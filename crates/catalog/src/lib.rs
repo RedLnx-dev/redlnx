@@ -195,7 +195,9 @@ pub use ingress::{
     IngressReport, PhotoMeta, discover_photo_paths, file_stat, is_ingress_photo, register_paths,
     stat_drifted,
 };
-pub use ingress_walk::{PhotoWalk, WalkOptions, walk_all, walk_photo_paths, walk_volume};
+pub use ingress_walk::{
+    PhotoWalk, WalkOptions, walk_all, walk_photo_files, walk_photo_paths, walk_volume,
+};
 pub use job_policy::{JobPolicy, JobSchedule};
 pub use lifecycle::{Catalog, connect_pool};
 pub use mask_selection_file::referenced_rasters;

@@ -25,6 +25,7 @@
 
 <script>
   import { basename } from '../../shared/path.js';
+  import { withRenamedPath } from '../lib/renamed-photo.js';
   import AssetLayout from '../lib/library/AssetLayout.svelte';
   import Spinner from '../atoms/Spinner.svelte';
   import { LibraryScrollManager } from '../lib/library/library-scroll-manager.svelte.js';
@@ -2221,6 +2222,11 @@
   ondevelop={(path) => {
     viewerOpen = false;
     developPhoto(path, viewerItems, viewerOrigin);
+  }}
+  onrenamed={(assetId, name) => {
+    viewerItems = withRenamedPath(viewerItems, assetId, name);
+    // A text search is not queried again on a file change.
+    if (searchResults) searchResults = withRenamedPath(searchResults, assetId, name);
   }}
 />
 

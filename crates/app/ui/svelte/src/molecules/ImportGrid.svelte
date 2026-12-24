@@ -426,7 +426,11 @@
       </div>
     {:else if hasPreflight}
       <div class="import-grid-state">
-        <span>{t('catalog.importEmpty')}</span>
+        <span>
+          {failedCount > 0
+            ? t('catalog.importEmptyUnreadable', { count: failedCount })
+            : t('catalog.importEmpty')}
+        </span>
       </div>
     {:else}
       <div class="import-dropzone-wrap">

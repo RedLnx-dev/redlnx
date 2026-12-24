@@ -127,6 +127,8 @@ export const libraryImportPage = (preflightId, sort, offset) =>
 export const libraryImportDuplicateScan = (preflightId) =>
   invoke('library_import_duplicate_scan', { preflightId });
 export const libraryImportDates = (preflightId) => invoke('library_import_dates', { preflightId });
+export const libraryImportDeveloped = (preflightId) =>
+  invoke('library_import_developed', { preflightId });
 export const libraryImportStart = (request) => invoke('library_import_start', { request });
 export const libraryImportPause = () => invoke('library_import_pause');
 export const libraryImportResume = (jobId = null) =>

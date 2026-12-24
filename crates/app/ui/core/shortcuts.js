@@ -32,6 +32,7 @@ const ACTIONS = [
   { id: 'global.batch', labelKey: 'shortcuts.actions.batch', context: 'global', defaultShortcut: 'Ctrl+Digit5' },
   { id: 'global.settings', labelKey: 'shortcuts.actions.settings', context: 'global', defaultShortcut: 'Ctrl+Digit6' },
   { id: 'global.selectFolders', labelKey: 'shortcuts.actions.selectFolders', context: 'global', defaultShortcut: 'Ctrl+KeyO' },
+  { id: 'global.import', labelKey: 'home.importAction', context: 'global', defaultShortcut: '' },
   { id: 'global.dismiss', labelKey: 'shortcuts.actions.dismiss', context: 'global', defaultShortcut: 'Escape', hidden: true },
   { id: 'home.resumeDevelop', labelKey: 'shortcuts.actions.resumeDevelop', context: 'home', defaultShortcut: 'KeyD' },
   { id: 'cull.selectAll', labelKey: 'shortcuts.actions.selectAll', context: 'cull', defaultShortcut: 'Ctrl+KeyA' },
@@ -109,6 +110,7 @@ const ACTIONS = [
   { id: 'develop.cropGuide', labelKey: 'shortcuts.actions.cropGuide', context: 'develop', defaultShortcut: 'KeyO' },
   { id: 'develop.autoStraighten', labelKey: 'shortcuts.actions.autoStraighten', context: 'develop', defaultShortcut: 'Shift+KeyA' },
   { id: 'develop.autoDevelop', labelKey: 'manualEdit.actions.autoEdit', context: 'develop', defaultShortcut: 'KeyA' },
+  { id: 'develop.wbEyedropper', labelKey: 'shortcuts.actions.wbEyedropper', context: 'develop', defaultShortcut: '' },
   // Hold-to-edit levers. Exposure is KeyV because KeyE is Export. Temperature
   // and the grading wheels are excluded: their mappings live in their
   // components.

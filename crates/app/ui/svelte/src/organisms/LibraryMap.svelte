@@ -39,6 +39,8 @@
   import Checkbox from '../atoms/Checkbox.svelte';
   import SidebarSearch from '../molecules/SidebarSearch.svelte';
   import CloseButton from '../atoms/CloseButton.svelte';
+  import { formatWallClockDay, wallClockDay } from '../lib/capture-wall-clock.js';
+  import { withRenamedPath } from '../lib/renamed-photo.js';
   import { coreStore } from '../lib/store-bridge.js';
   import { navigateToEdit } from '../lib/shell-bridge.js';
   import { openSettingsAt } from '../lib/settings-anchor.js';
@@ -317,9 +319,9 @@
     const locale = getLanguage() || undefined;
     const days = [];
     members.forEach((asset, index) => {
-      const when = asset.capture_ts ? new Date(asset.capture_ts) : null;
-      const key = when ? when.toDateString() : 'unknown';
-      if (days.at(-1)?.key !== key) days.push({ key, label: when ? when.toLocaleDateString(locale, DAY_FORMAT) : t('catalog.noDate'), items: [] });
+      const when = asset.capture_ts;
+      const key = when ? wallClockDay(when) : 'unknown';
+      if (days.at(-1)?.key !== key) days.push({ key, label: when ? formatWallClockDay(when, locale, DAY_FORMAT) : t('catalog.noDate'), items: [] });
       days.at(-1).items.push({ asset, index });
     });
     return days;
@@ -1199,7 +1201,7 @@
   </div>
 </EditDialog>
 
-<PhotoViewerModal open={viewerOpen} items={viewerItems} index={viewerIndex} placeholderFor={(asset) => libraryThumbnailUrl(asset.asset_id)} onclose={() => (viewerOpen = false)} onnavigate={(index) => (viewerIndex = index)} ondevelop={develop} />
+<PhotoViewerModal open={viewerOpen} items={viewerItems} index={viewerIndex} placeholderFor={(asset) => libraryThumbnailUrl(asset.asset_id)} onclose={() => (viewerOpen = false)} onnavigate={(index) => (viewerIndex = index)} ondevelop={develop} onrenamed={(assetId, name) => (viewerItems = withRenamedPath(viewerItems, assetId, name))} />
 
 <style>
   .library-map { display: flex; flex-direction: column; gap: var(--space-xs); min-height: 0; height: 100%; padding-bottom: var(--space-sm); }

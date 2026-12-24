@@ -701,7 +701,14 @@ pub fn build_nr_execution_plan(
 pub fn ncnn_plan_for_adapter(
     adapter: &redlnx_render::nr_execution::NrAdapterIdentity,
 ) -> Result<Option<redlnx_render::nr_execution::NcnnPlan>, String> {
-    use redlnx_render::nr_execution::{AdapterVendor, NcnnDevice, NcnnPlan, matching_ncnn_device};
+    use redlnx_render::nr_execution::{
+        AdapterVendor, NcnnDevice, NcnnPlan, ShaderBackend, matching_ncnn_device,
+    };
+    // The render opens on another backend only where Vulkan offers no usable
+    // device or its driver failed the probe; ncnn would load that driver here.
+    if adapter.backend != ShaderBackend::Vulkan {
+        return Ok(None);
+    }
     // Apple: the denoise chain is CoreML, then WebGPU on Metal, on every Mac.
     if matches!(
         adapter.vendor,
@@ -750,6 +757,144 @@ pub fn ncnn_plan_for_adapter(
         model_dir,
         cache_dir: default_runtime_assets_dir().join("cache/ncnn"),
     }))
+}
+
+/// The argument the app answers with [`run_gpu_probe_child`].
+pub const GPU_PROBE_ARG: &str = "--gpu-probe";
+/// Opening a device takes about a second; a driver still silent here hangs.
+#[cfg(feature = "gpu")]
+const GPU_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+/// Starts the line the probe prints once its device is open.
+#[cfg(feature = "gpu")]
+const GPU_PROBE_OPENED: &str = "gpu-probe opened: ";
+
+/// The child side: the render context opened on `backend` alone.
+#[cfg(feature = "gpu")]
+pub fn run_gpu_probe_child(backend: Option<String>) -> std::process::ExitCode {
+    use std::process::ExitCode;
+    let Some(backend) = backend else {
+        eprintln!("usage: {GPU_PROBE_ARG} <vulkan|dx12>");
+        return ExitCode::from(2);
+    };
+    // A crash ends the process at once, with no error window to dismiss.
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn SetErrorMode(mode: u32) -> u32;
+        }
+        const SEM_FAILCRITICALERRORS: u32 = 0x1;
+        const SEM_NOGPFAULTERRORBOX: u32 = 0x2;
+        // SAFETY: sets a flag of this process; no pointer is involved.
+        unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX) };
+    }
+    // The app ends a probe past its time; this ends one whose app is gone.
+    std::thread::spawn(|| {
+        std::thread::sleep(GPU_PROBE_TIMEOUT * 2);
+        std::process::abort();
+    });
+    if let Err(error) = redlnx_render::gpu::context::pin_backends(&backend) {
+        eprintln!("{error}");
+        return ExitCode::from(2);
+    }
+    match redlnx_render::gpu::context::try_init() {
+        Some(gpu) => {
+            println!(
+                "{GPU_PROBE_OPENED}{} ({:?})",
+                gpu.adapter_name, gpu.adapter_info.device_type
+            );
+            ExitCode::SUCCESS
+        }
+        None => ExitCode::FAILURE,
+    }
+}
+
+/// Open `backend` in a child process: the adapter it opened, or why it did
+/// not. The outer error is a child that never started, which says nothing
+/// about the driver.
+#[cfg(all(feature = "gpu", not(target_os = "macos")))]
+fn probe_gpu_backend(backend: &str) -> std::io::Result<Result<String, String>> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(std::env::current_exe()?)
+        .arg(GPU_PROBE_ARG)
+        .arg(backend)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let stdout = child.stdout.take();
+    // Drained as it comes: a full pipe would stop the child.
+    let output = std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        if let Some(mut stdout) = stdout {
+            let _ = stdout.read_to_end(&mut bytes);
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    });
+    let deadline = std::time::Instant::now() + GPU_PROBE_TIMEOUT;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            waited => {
+                let _ = child.kill();
+                // Reaped apart: a process stuck inside its driver may not end.
+                std::thread::spawn(move || child.wait());
+                return Ok(Err(match waited {
+                    Err(error) => format!("waiting for the probe failed: {error}"),
+                    Ok(_) => format!("no answer in {} s", GPU_PROBE_TIMEOUT.as_secs()),
+                }));
+            }
+        }
+    };
+    // Both must hold: heap corruption can surface only as the process ends,
+    // after the device opened.
+    let output = output.join().unwrap_or_default();
+    Ok(output
+        .lines()
+        .find_map(|line| line.strip_prefix(GPU_PROBE_OPENED))
+        .filter(|_| status.success())
+        .map(str::to_owned)
+        .ok_or_else(|| format!("the probe ended with {status}")))
+}
+
+/// Whether this process may open the render context, and on which backends
+/// (`context::set_open_gate`). Some Vulkan drivers corrupt the heap or hang
+/// while they load, which nothing in the process that loads them can catch: a
+/// child loads them first. Where Vulkan opens, the context chooses among all
+/// the backends as it does with no gate.
+#[cfg(all(feature = "gpu", not(target_os = "macos")))]
+pub fn gpu_opens_safely() -> bool {
+    match probe_gpu_backend("vulkan") {
+        Ok(Ok(adapter)) => {
+            tracing::info!(%adapter, "render gpu: Vulkan passed its probe");
+            return true;
+        }
+        Ok(Err(reason)) => {
+            tracing::warn!(%reason, "render gpu: Vulkan failed its probe and stays unloaded");
+        }
+        Err(error) => {
+            tracing::warn!(%error, "render gpu: the probe did not start; opening the GPU without it");
+            return true;
+        }
+    }
+    #[cfg(windows)]
+    match probe_gpu_backend("dx12") {
+        Ok(Ok(adapter)) => match redlnx_render::gpu::context::pin_backends("dx12") {
+            Ok(()) => {
+                tracing::info!(%adapter, "render gpu: DX12 passed its probe and replaces Vulkan");
+                return true;
+            }
+            Err(error) => tracing::error!(%error, "render gpu: DX12 not selected"),
+        },
+        Ok(Err(reason)) => tracing::warn!(%reason, "render gpu: DX12 failed its probe"),
+        Err(error) => tracing::warn!(%error, "render gpu: the DX12 probe did not start"),
+    }
+    tracing::warn!("render gpu: no backend passed its probe; using CPU render");
+    false
 }
 
 /// User preference for which BiRefNet subject model to load.
