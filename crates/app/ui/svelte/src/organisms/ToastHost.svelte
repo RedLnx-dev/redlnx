@@ -41,7 +41,10 @@
   const stack = $derived([...toasts].reverse());
 
   $effect(() => {
-    const onToast = (event) => pushToast(event.detail || {});
+    const onToast = ({ detail }) => {
+      const id = pushToast(detail);
+      detail.dismiss = () => dismissToast(id);
+    };
     window.addEventListener('redlnx:toast', onToast);
     return () => window.removeEventListener('redlnx:toast', onToast);
   });

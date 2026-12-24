@@ -173,6 +173,15 @@ export function toggledGrading(assets, change) {
   return commonGrading(assets)[change.kind] === change.value ? { ...change, value: 0 } : change;
 }
 
+const GRADE_FIELDS = { rating: 'rating', color: 'color_label', flag: 'pick' };
+
+/// Whether `asset` already carries the grade. An open photo outside the loaded
+/// rows holds no grade to compare: it does not.
+function carriesGrading(asset, change) {
+  return asset[GRADE_FIELDS[change.kind]] !== undefined
+    && commonGrading([asset])[change.kind] === change.value;
+}
+
 function gradingRequest(asset, change) {
   const request = {
     rawPath: asset.path,
@@ -215,13 +224,16 @@ async function saveCopyGrading(copies, change) {
 
 export async function saveAssetGrading(assets, change, { publish = true } = {}) {
   const unique = [];
+  const settled = [];
   const seen = new Set();
   for (const asset of assets || []) {
     const key = asset?.variant_id || asset?.path;
     if (!asset?.path || !key || seen.has(key)) continue;
     seen.add(key);
-    unique.push(asset);
+    (carriesGrading(asset, change) ? settled : unique).push(asset);
   }
+  // Nothing to write, but still a choice on what the cull proposed.
+  logCullChoices(settled.filter((asset) => !isCopy(asset)));
   if (!unique.length) return { count: 0, assets: [] };
   const copies = unique.filter(isCopy);
   const photos = unique.filter((asset) => !isCopy(asset));
@@ -294,10 +306,7 @@ function announceGrading(change, count) {
 export const queueViewerGrading = createGradingQueue({
   keyOf: (asset) => isCopy(asset) ? asset.variant_id : asset.path,
   apply: applyGrading,
-  save: async (asset, change) => {
-    const result = await saveAssetGrading([asset], change, { publish: false });
-    if (result.count !== 1) throw new Error(t('catalog.gradingSaveFailed'));
-  },
+  save: (asset, change) => saveAssetGrading([asset], change, { publish: false }),
   publish: (asset) => {
     updateSelectedAssets([asset]);
     publishGradedAssets([asset]);

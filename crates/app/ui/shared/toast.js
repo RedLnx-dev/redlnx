@@ -35,7 +35,7 @@ const mapType = (type) => (TONES.has(type) ? type : 'info');
 // on or dismissed: only for what leaves data unsaved or a feature unusable (a
 // sidecar or the catalog not written, a failed install, a security block, the
 // render on the CPU). An error offers the logs folder when it brings no action
-// of its own.
+// of its own. Returns what closes the toast before the user does.
 export function showToast(message, type = 'info', options = {}) {
   if (String(message).includes(t('settings.libraryRestartTitle'))) return;
   const tone = mapType(type);
@@ -56,6 +56,7 @@ export function showToast(message, type = 'info', options = {}) {
     })?.catch?.(() => {});
   }
   window.dispatchEvent(new CustomEvent('redlnx:toast', { detail }));
+  return () => detail.dismiss?.();
 }
 
 // The folder of client.log, where an error is written in full.

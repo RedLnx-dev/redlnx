@@ -154,10 +154,28 @@ pub fn photo_folder(photo_path: &Path) -> Result<&Path> {
 /// are PNG files and never photos. Matched by its prefix: a folder renamed or
 /// copied keeps the directory named after its old name.
 pub fn in_beside_collateral(path: &Path) -> bool {
-    path.ancestors().skip(1).any(|dir| {
-        dir.file_name()
-            .is_some_and(|name| name.to_string_lossy().starts_with(BESIDE_DIR_UNNAMED))
-    })
+    path.ancestors().skip(1).any(is_beside_dir)
+}
+
+fn is_beside_dir(dir: &Path) -> bool {
+    dir.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with(BESIDE_DIR_UNNAMED))
+}
+
+/// Remove the `BesidePhotos` directory the collateral `left` was in, and its
+/// own subfolder there (planes, fills), once nothing is left inside. The photo
+/// folder above is never touched.
+pub(crate) fn remove_emptied_beside_dir(left: &Path) {
+    let parents = || left.ancestors().skip(1).take(2);
+    let Some(depth) = parents().position(is_beside_dir) else {
+        return;
+    };
+    for dir in parents().take(depth + 1) {
+        // Refused on a directory that still holds something, which stays.
+        if std::fs::remove_dir(dir).is_err() {
+            return;
+        }
+    }
 }
 
 /// Whether `path` lies inside a catalog folder, whose previews and files are

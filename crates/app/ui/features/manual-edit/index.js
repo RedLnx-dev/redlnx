@@ -109,10 +109,19 @@ async function variantPayload(payload, variantId) {
   }
 }
 
+// Closes the notice of an unreadable sidecar, which speaks of the open photo.
+let dismissUnreadable = null;
+
+function clearUnreadableNotice() {
+  dismissUnreadable?.();
+  dismissUnreadable = null;
+}
+
 async function openPhoto(rawPath, variantId = null) {
   const path = normalisePath(rawPath);
   if (!path) return;
   const request = ++openRequest;
+  clearUnreadableNotice();
   startDevelopAutosaveFlush();
   recordResume({ kind: 'develop', path, name: basename(path) });
   beginOpen(path);
@@ -132,7 +141,7 @@ async function openPhoto(rawPath, variantId = null) {
     if (variants) setPhotoVariants(variants, variantId, false);
     if (payload.xmp_load_error) {
       console.warn('[manual-edit] XMP sidecar unreadable', payload.xmp_load_error);
-      showToast(t('manualEdit.toast.xmpUnreadable'), 'error', { persistent: true });
+      dismissUnreadable = showToast(t('manualEdit.toast.xmpUnreadable'), 'error', { persistent: true });
     }
   } catch (err) {
     if (request !== openRequest) return;
@@ -174,6 +183,7 @@ window.addEventListener('redlnx:section-changed', (event) => {
   if (!manualSectionActive) return;
   manualSectionActive = false;
   closedOnLeave = openRequest;
+  clearUnreadableNotice();
   void renderSession.close().catch((error) => {
     console.warn('[manual-edit] render session did not close after leaving Develop', error);
   });

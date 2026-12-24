@@ -2990,6 +2990,7 @@ export const messages = {
     "none": "None",
     "fundTitle": "Fund the rebellion",
     "fundCta": "Buy me a coffee",
+    "starCta": "Gimme a star",
     "photosCount": "{count} photos",
     "resumeDevelop": "Develop, {name}",
     "resumeAction": "[D]evelop",

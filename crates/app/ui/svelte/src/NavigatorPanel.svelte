@@ -38,20 +38,49 @@
   import { manualEditStore } from './lib/store-bridge.js';
   import { createPreviewImageSource } from './lib/preview-image-source.svelte.js';
   import { displaySize } from '../../features/manual-edit/display-size.js';
-  import { importThumbnail } from './lib/library-bridge.js';
+  import { resolveAssetIdByPath } from './lib/asset-by-path.js';
+  import { importThumbnail, libraryThumbnail, previewVariantId } from './lib/library-bridge.js';
+  import { activeVariant } from './lib/photo-variants.svelte.js';
 
   let { image = null, showLabel = true } = $props();
   let view = $state(getPreviewZoomState());
-  let thumbnail = $state('');
+  let thumbnail = $state.raw(null);
+  let previewRevision = $state(0);
+  const photoPath = $derived($manualEditStore.photoPath);
+  const variant = $derived(activeVariant($manualEditStore));
+  const variantId = $derived(previewVariantId({ variant_id: variant?.variantId, variant_kind: variant?.kind }));
+
+  // The catalog's rendition holds the saved develop, crop included, so its size
+  // is its own. A photo outside the catalog has only the preview in its file.
+  async function loadThumbnail(path, copy, isCurrent) {
+    const assetId = await resolveAssetIdByPath(path);
+    const src = assetId
+      ? await libraryThumbnail(assetId, 'interactive', isCurrent, copy).catch(() => null)
+      : null;
+    if (!src) return { path, src: await importThumbnail(path, 'interactive', isCurrent) };
+    const picture = new Image();
+    picture.src = src;
+    await picture.decode();
+    return { path, src, width: picture.naturalWidth, height: picture.naturalHeight };
+  }
+
   $effect(() => {
-    const path = $manualEditStore.photoPath;
-    thumbnail = '';
-    if (!path) return;
+    void previewRevision;
+    if (!photoPath) return;
     let current = true;
-    importThumbnail(path, 'interactive').then((url) => {
-      if (current) thumbnail = url || '';
+    loadThumbnail(photoPath, variantId, () => current).then((loaded) => {
+      if (current) thumbnail = loaded;
     }).catch(() => {});
     return () => { current = false; };
+  });
+
+  // Written when the photo was left, or developed from another surface.
+  $effect(() => {
+    const updated = ({ detail }) => {
+      if (detail?.photoPath === photoPath) previewRevision += 1;
+    };
+    window.addEventListener('redlnx:library-preview-updated', updated);
+    return () => window.removeEventListener('redlnx:library-preview-updated', updated);
   });
   // The size AFTER the frame orientation; the store's own width/height are the
   // sensor frame, which is landscape for every portrait photo ever shot. See
@@ -59,8 +88,8 @@
   const source = createPreviewImageSource(
     () => image,
     () => ({
-      src: thumbnail,
       ...($manualEditStore.captureMetadata ? displaySize($manualEditStore) : {}),
+      ...(thumbnail?.path === photoPath ? thumbnail : {}),
     }),
   );
 

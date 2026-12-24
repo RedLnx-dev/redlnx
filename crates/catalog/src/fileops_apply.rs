@@ -34,6 +34,7 @@ use redlnx_common::fingerprint::parse_fingerprint;
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::collateral_path::remove_emptied_beside_dir;
 use crate::collaterals::CollateralKind;
 use crate::error::{CatalogError, Result};
 use crate::fileops_cross_volume::{
@@ -307,6 +308,7 @@ fn undo_file(file: &MovedFile, crossed_volume: bool, ops: &CarryOps<'_>) -> Resu
     if !crossed_volume {
         create_parent(&file.source)?;
         std::fs::rename(&file.target, &file.source)?;
+        drop_emptied_collateral_dir(file);
         return Ok(());
     }
     if !file.target.exists() {
@@ -315,7 +317,19 @@ fn undo_file(file: &MovedFile, crossed_volume: bool, ops: &CarryOps<'_>) -> Resu
     create_parent(&file.source)?;
     (ops.copy)(&file.target, &file.source, None).map_err(CatalogError::FileOp)?;
     std::fs::remove_file(&file.target)?;
+    drop_emptied_collateral_dir(file);
     Ok(())
+}
+
+/// The carry created the directory at the target for this collateral: with its
+/// last file gone back, the directory goes too.
+fn drop_emptied_collateral_dir(file: &MovedFile) {
+    if matches!(
+        file.kind,
+        CollateralKind::Sidecar | CollateralKind::DenoisePlane | CollateralKind::RetouchFill
+    ) {
+        remove_emptied_beside_dir(&file.target);
+    }
 }
 
 fn create_parent(path: &Path) -> Result<()> {
@@ -440,7 +454,10 @@ pub fn discard_undone_sources(
                 target: file.source.clone(),
             };
             match discard_verified_file(&reverse, journal.source_disposal, ops) {
-                Ok(removed) => outcome.files += usize::from(removed),
+                Ok(removed) => {
+                    outcome.files += usize::from(removed);
+                    drop_emptied_collateral_dir(file);
+                }
                 Err(error) => {
                     record.error = Some(error.clone());
                     outcome.stopped = Some(error);

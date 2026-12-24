@@ -131,14 +131,14 @@
       const keepChange = actionToChange(cullAssist.keepAction);
       if (keepChange && keepAssets.length) {
         const { count } = await saveAssetGrading(keepAssets, keepChange);
-        parts.push(`${count} ${actionLabel(cullAssist.keepAction)}`);
+        if (count) parts.push(`${count} ${actionLabel(cullAssist.keepAction)}`);
       } else {
         logCullSessionDecisions(keepAssets, 'keep');
       }
       const cutChange = actionToChange(cullAssist.cutAction);
       if (cutChange && cutAssets.length) {
         const { count } = await saveAssetGrading(cutAssets, cutChange);
-        parts.push(`${count} ${actionLabel(cullAssist.cutAction)}`);
+        if (count) parts.push(`${count} ${actionLabel(cullAssist.cutAction)}`);
       } else {
         logCullSessionDecisions(cutAssets, 'drop');
       }

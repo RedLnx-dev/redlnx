@@ -37,7 +37,7 @@
   import { CHANGELOG, LATEST_RELEASE_COUNTS, parseChangelog } from '../lib/changelog.js';
   import { KOFI_URL, openExternal } from '../lib/external-links.js';
   import ConsoleCarousel from '../molecules/ConsoleCarousel.svelte';
-  import { t, navigateTo, navigateToEdit, onSectionChanged, EDIT_SECTIONS } from '../lib/shell-bridge.js';
+  import { t, navigateToEdit, onSectionChanged, EDIT_SECTIONS } from '../lib/shell-bridge.js';
   import { core } from '../lib/store-bridge.js';
   import {
     catalogPath,
@@ -648,8 +648,8 @@
       title={t('home.fundTitle')}
       action={t('home.fundCta')}
       onaction={() => openExternal(KOFI_URL)}
-      secondary={t('liberation.kicker')}
-      onsecondary={() => navigateTo('liberation')}
+      secondary={t('home.starCta')}
+      onsecondary={() => openExternal(REPO_URL)}
     >
       {#snippet titleIcon()}<CoffeeIcon />{/snippet}
       {#snippet secondaryIcon()}
