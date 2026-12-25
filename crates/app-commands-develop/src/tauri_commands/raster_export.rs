@@ -539,9 +539,14 @@ fn run_export(
             // A missing sidecar still reads the develop a DNG, TIFF or JPEG
             // carries inside the file.
             let xmp_arg = Some(xmp.as_path());
-            let resolved =
-                resolve_export_photo(xmp_arg, catalog_develops.get(photo), &options, lr_seam_v1)
-                    .map_err(|error| error.to_string())?;
+            let resolved = resolve_export_photo(
+                raw,
+                xmp_arg,
+                catalog_develops.get(photo),
+                &options,
+                lr_seam_v1,
+            )
+            .map_err(|error| error.to_string())?;
             let mut memory =
                 redlnx_app::export_budget::estimate_photo_memory(raw, &[options.max_dimension])
                     .unwrap_or(redlnx_app::export_budget::PhotoMemory {
@@ -676,6 +681,7 @@ fn run_export(
 }
 
 fn resolve_export_photo(
+    raw: &Path,
     xmp_arg: Option<&Path>,
     catalog_develop: Option<&redlnx_catalog::ImportedDevelop>,
     photo_seed: &RenderOptions,
@@ -686,7 +692,7 @@ fn resolve_export_photo(
     } else {
         SeamVersion::None
     };
-    resolve_photo_render(xmp_arg, catalog_develop, photo_seed, seam)
+    resolve_photo_render(raw, xmp_arg, catalog_develop, photo_seed, seam)
         .map_err(redlnx_render::RenderError::XmpParse)
 }
 

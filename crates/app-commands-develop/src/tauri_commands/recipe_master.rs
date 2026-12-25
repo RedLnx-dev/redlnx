@@ -203,7 +203,10 @@ pub(super) async fn catalog_develops_for_paths(
         .collect())
 }
 
+/// The develop a photo renders with: its sidecar's or its catalog record's, and
+/// for one nobody developed the state Develop opens it in.
 pub(super) fn resolve_photo_render(
+    raw: &Path,
     xmp_arg: Option<&Path>,
     catalog_develop: Option<&redlnx_catalog::ImportedDevelop>,
     photo_seed: &RenderOptions,
@@ -228,7 +231,10 @@ pub(super) fn resolve_photo_render(
     };
     let parsed = sidecar
         .or_else(|| catalog_develop.map(|develop| develop.adjustments.clone()))
-        .unwrap_or_else(redlnx_render::neutral_baseline_adjustments);
+        .unwrap_or_else(|| {
+            let exif = redlnx_core::RawProcessor::new().extract_exif_metadata(raw);
+            super::manual_edit::cold_start_develop(raw, &exif)
+        });
     let mut adjustments = match seam {
         SeamVersion::None => parsed,
         SeamVersion::V1Calibrated => {
@@ -260,6 +266,7 @@ pub(super) fn resolve_photo_render(
 
 pub(super) fn resolved_photo<'a>(
     slot: &'a mut Option<Result<ResolvedPhotoRender, String>>,
+    raw: &Path,
     xmp_arg: Option<&Path>,
     catalog_develop: Option<&redlnx_catalog::ImportedDevelop>,
     photo_seed: &RenderOptions,
@@ -268,15 +275,19 @@ pub(super) fn resolved_photo<'a>(
 ) -> Result<&'a ResolvedPhotoRender, String> {
     if slot.is_none() {
         *slot = Some(
-            resolve_photo_render(xmp_arg, catalog_develop, photo_seed, seam).and_then(|photo| {
-                if uses_raster_masks(&photo.adjustments) {
-                    placement
-                        .map(|placement| photo.with_mask_placement(placement))
-                        .ok_or_else(|| "mask collateral placement unavailable for export".into())
-                } else {
-                    Ok(photo)
-                }
-            }),
+            resolve_photo_render(raw, xmp_arg, catalog_develop, photo_seed, seam).and_then(
+                |photo| {
+                    if uses_raster_masks(&photo.adjustments) {
+                        placement
+                            .map(|placement| photo.with_mask_placement(placement))
+                            .ok_or_else(|| {
+                                "mask collateral placement unavailable for export".into()
+                            })
+                    } else {
+                        Ok(photo)
+                    }
+                },
+            ),
         );
     }
     match slot.as_ref().expect("resolved photo slot initialized") {

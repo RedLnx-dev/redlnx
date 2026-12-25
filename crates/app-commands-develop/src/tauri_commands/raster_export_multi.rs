@@ -832,6 +832,7 @@ fn run_multi(
             let mut resolved = None;
             resolved_photo(
                 &mut resolved,
+                raw,
                 variant.is_none().then_some(xmp.as_path()),
                 variant.or_else(|| catalog_develops.get(photo)),
                 &photo_seed,
@@ -1034,6 +1035,7 @@ fn render_target(
         super::watermark::resolve_request(&plan.watermark_request(selected), photo_ctx)?;
     let photo = resolved_photo(
         resolved,
+        raw,
         xmp_arg,
         catalog_develop,
         photo_seed,
