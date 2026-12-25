@@ -5815,6 +5815,7 @@ dependencies = [
  "jxl-encoder",
  "jxl-oxide",
  "libavif-sys",
+ "moxcms",
  "objc2-core-graphics",
  "objc2-metal",
  "objc2-quartz-core",

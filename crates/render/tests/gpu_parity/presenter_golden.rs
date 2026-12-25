@@ -200,6 +200,7 @@ fn bgra_and_rgba_targets_return_identical_logical_colors() {
         cm: Some(wide_gamut_matrix()),
         backdrop: None,
         clipping: Default::default(),
+        proof: None,
         stripe: 1,
     };
     let rgba = render_offscreen_format(ctx, &frame, wgpu::TextureFormat::Rgba8Unorm, &draw)

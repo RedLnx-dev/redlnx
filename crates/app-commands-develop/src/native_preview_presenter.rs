@@ -27,7 +27,7 @@
 // to the viewer beneath the transparent WebView.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use redlnx_common::resource_budget::{self, Part, Permit, need};
@@ -42,6 +42,7 @@ use redlnx_render::presenter::{
     DisplayFrameSource, FrameSource, PresentReason, PresentedGpuFrame, PreviewFrameKey,
     PreviewTier, TransportCounters, transport_counters,
 };
+use redlnx_render::soft_proof::{ProofTable, SoftProof};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, WebviewWindow};
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
@@ -75,6 +76,9 @@ const REGION_HISTORY: usize = 2;
 /// Stripe of a clipping or gamut mark, in CSS pixels, as `ClippingFilter.svelte`
 /// draws it on the compressed route.
 const MARK_STRIPE: f64 = 4.0;
+
+/// Longest side of the copy of the photo its out-of-gamut share is counted on.
+const GAMUT_SAMPLE: u32 = 512;
 
 /// Whether a chain developing `width`×`height` pixels fits the render part
 /// and the room the driver reports.
@@ -665,8 +669,9 @@ impl SurfaceState {
 
 struct CurrentFrame {
     /// The full-canvas frame the viewer is composed on. Every presented frame
-    /// is display-ready for the same key.
-    base: PresentedGpuFrame,
+    /// is display-ready for the same key. Shared with the readbacks, which run
+    /// outside the slot's lock.
+    base: Arc<PresentedGpuFrame>,
     /// Region refinements of `base`, cut from the same revision. Drawn over
     /// the base in the same pass; never a photograph of their own.
     refinements: RegionLayers,
@@ -992,6 +997,8 @@ struct OwnerState {
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     ready_republish_issued: bool,
     viewport: NativeViewport,
+    /// What the draws proof the photo with; it outlives the photos.
+    proof: Option<Arc<SoftProof>>,
     route_facts: RouteFacts,
     photo_id: Option<String>,
     last_key: Option<PreviewFrameKey>,
@@ -1334,7 +1341,7 @@ impl PresenterOwner {
         // A new full-canvas frame replaces both layers: the old refinement was
         // cut from the previous base's pixels, even at the same coherence.
         let current = CurrentFrame {
-            base: frame,
+            base: Arc::new(frame),
             refinements: RegionLayers::default(),
             cm_enabled,
         };
@@ -1957,13 +1964,15 @@ impl PresenterOwner {
                     width: canvas.0,
                     height: canvas.1,
                 };
-                let monitor = current.cm_enabled.then(crate::display_cm::resolve);
+                // The photo's own colours: no proof and no clipping marks.
+                let screen = ScreenTransform {
+                    monitor: current.cm_enabled.then(crate::display_cm::resolve),
+                    proof: None,
+                };
                 let overlays: Vec<_> = refined()
-                    .map(|frame| OverlayDraw {
-                        frame: frame.image(),
-                        placement: region_placement(full, frame.key().canvas, frame.key().region),
-                        clip: None,
-                        cm: crate::display_cm::frame_matrix(monitor, frame.display_profile()),
+                    .map(|frame| {
+                        let key = frame.key();
+                        screen.layer(frame, region_placement(full, key.canvas, key.region), None)
                     })
                     .collect();
                 let draw = SurfaceDraw {
@@ -1979,9 +1988,10 @@ impl PresenterOwner {
                     surface_height: canvas.1,
                     rotation_degrees: 0.0,
                     dither: DitherMode::InterleavedGradient,
-                    cm: crate::display_cm::frame_matrix(monitor, current.base.display_profile()),
+                    cm: screen.cm(&current.base),
                     backdrop: Some(state.viewport.viewer_background.color),
                     clipping: ClippingWarning::default(),
+                    proof: None,
                     stripe: 1,
                 };
                 let rgba = display::render_roi_format_layered(
@@ -2056,9 +2066,32 @@ impl PresenterOwner {
         });
     }
 
-    /// Re-present the resident frame after GTK/WebKit has painted the Wayland
-    /// host: presentation is event-driven, so host damage schedules a present.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    /// Proof the presented photo from here on, or stop, and repaint it.
+    pub(crate) fn set_soft_proof(&self, proof: Option<SoftProof>) {
+        self.lock().proof = proof.map(Arc::new);
+        self.repaint_current();
+    }
+
+    /// The share of the photo on screen that the proof's gamut warning marks;
+    /// `None` with the warning off or no photo parked. Blocks on the readback.
+    pub(crate) fn out_of_gamut(&self) -> Result<Option<f32>, String> {
+        let Some(proof) = self.lock().proof.clone() else {
+            return Ok(None);
+        };
+        let Some(base) = self.current.map(|current| Arc::clone(&current.base)) else {
+            return Ok(None);
+        };
+        let ctx = context::current().ok_or("native preview GPU unavailable")?;
+        let image = base
+            .download_fitted(&ctx, &[GAMUT_SAMPLE])?
+            .pop()
+            .ok_or("nothing read back")?;
+        Ok(proof.out_of_gamut(&image.pixels, base.display_profile()))
+    }
+
+    /// Re-present the resident frame: its proof changed, or GTK/WebKit has
+    /// painted the Wayland host (presentation is event-driven, so host damage
+    /// schedules a present).
     pub(crate) fn repaint_current(&self) -> bool {
         let (mut state, ready) = self.ensure_surface(self.lock(), route_is_current);
         if !route_is_current(&state) || !ready {
@@ -2862,6 +2895,39 @@ fn regions_intersect(a: FrameRegion, b: FrameRegion) -> bool {
         && b.y0 < a.y0 + a.height
 }
 
+/// What takes a frame to the screen, by the primaries it is closed on: the
+/// soft proof, then the monitor's matrix.
+#[derive(Clone, Copy)]
+struct ScreenTransform<'a> {
+    monitor: Option<crate::display_cm::DisplayCmResolution>,
+    proof: Option<&'a SoftProof>,
+}
+
+impl<'a> ScreenTransform<'a> {
+    fn cm(self, frame: &PresentedGpuFrame) -> Option<[[f32; 3]; 3]> {
+        crate::display_cm::frame_matrix(self.monitor, frame.display_profile())
+    }
+
+    fn proof(self, frame: &PresentedGpuFrame) -> Option<&'a ProofTable> {
+        self.proof?.table(frame.display_profile())
+    }
+
+    fn layer(
+        self,
+        frame: &'a PresentedGpuFrame,
+        placement: ImagePlacement,
+        clip: Option<ClipRect>,
+    ) -> OverlayDraw<'a> {
+        OverlayDraw {
+            frame: frame.image(),
+            placement,
+            clip,
+            cm: self.cm(frame),
+            proof: self.proof(frame),
+        }
+    }
+}
+
 /// One frame and its visible refinements as overlays laid out in `viewport`,
 /// confined to `clip` when given.
 fn frame_layers<'a>(
@@ -2871,7 +2937,7 @@ fn frame_layers<'a>(
     fits: fn(&PreviewFrameKey, &PreviewFrameKey) -> bool,
     clip: Option<ClipRect>,
     with_base: bool,
-    monitor: Option<crate::display_cm::DisplayCmResolution>,
+    screen: ScreenTransform<'a>,
 ) -> Vec<OverlayDraw<'a>> {
     let placement = viewport.draw_placement(base.image().width, base.image().height);
     // A refinement is drawn over its base in the same pass, placed in the
@@ -2880,19 +2946,13 @@ fn frame_layers<'a>(
     // would not follow, so the refinement waits for the settled geometry.
     let refined = visible_refinements(base, refinements, viewport, fits).map(|frame| {
         let key = frame.key();
-        OverlayDraw {
-            frame: frame.image(),
-            placement: region_placement(placement, key.canvas, key.region),
+        screen.layer(
+            frame,
+            region_placement(placement, key.canvas, key.region),
             clip,
-            cm: crate::display_cm::frame_matrix(monitor, frame.display_profile()),
-        }
+        )
     });
-    let whole = with_base.then_some(OverlayDraw {
-        frame: base.image(),
-        placement,
-        clip,
-        cm: crate::display_cm::frame_matrix(monitor, base.display_profile()),
-    });
+    let whole = with_base.then(|| screen.layer(base, placement, clip));
     whole.into_iter().chain(refined).collect()
 }
 
@@ -2900,7 +2960,7 @@ fn baseline_layers<'a>(
     view: &NativeViewport,
     baseline: &'a BaselineFrame,
     clip: Option<ClipRect>,
-    monitor: Option<crate::display_cm::DisplayCmResolution>,
+    screen: ScreenTransform<'a>,
 ) -> Vec<OverlayDraw<'a>> {
     frame_layers(
         view,
@@ -2909,7 +2969,7 @@ fn baseline_layers<'a>(
         baseline_refinement_fits,
         clip,
         true,
-        monitor,
+        screen,
     )
 }
 
@@ -2924,8 +2984,11 @@ fn draw_current(
         return SurfaceDrawOutcome::Refused(PresentReason::SurfaceUnavailable);
     };
     let viewport = &state.viewport;
-    // Resolved per draw: the monitor can change under a parked frame.
-    let monitor = current.cm_enabled.then(crate::display_cm::resolve);
+    let screen = ScreenTransform {
+        // Resolved per draw: the monitor can change under a parked frame.
+        monitor: current.cm_enabled.then(crate::display_cm::resolve),
+        proof: state.proof.as_deref(),
+    };
     // Until the baseline arrives a view that overlays it keeps showing the
     // edit; side by side the baseline pane stays empty instead.
     let compare = match (viewport.compare, baseline) {
@@ -2940,14 +3003,14 @@ fn draw_current(
             refinement_fits_base,
             clip,
             with_base,
-            monitor,
+            screen,
         )
     };
     let mut overlays = Vec::new();
     let (base, placement, source_quad) = match (compare, baseline) {
         (CompareView::Before, Some(baseline)) => {
             overlays.extend(
-                baseline_layers(viewport, baseline, None, monitor)
+                baseline_layers(viewport, baseline, None, screen)
                     .into_iter()
                     .skip(1),
             );
@@ -2963,10 +3026,10 @@ fn draw_current(
                 viewport,
                 baseline,
                 Some(viewport.split_clip(at, vertical)),
-                monitor,
+                screen,
             ));
             (
-                &current.base,
+                &*current.base,
                 viewport.draw_placement(current.base.image().width, current.base.image().height),
                 current.base.source_quad(),
             )
@@ -2991,24 +3054,22 @@ fn draw_current(
                         preview_crop: None,
                         ..other
                     };
-                    overlays.push(OverlayDraw {
-                        frame: reference.image(),
-                        placement: fitted
-                            .draw_placement(reference.image().width, reference.image().height),
-                        clip: other_clip,
-                        cm: crate::display_cm::frame_matrix(monitor, reference.display_profile()),
-                    });
+                    overlays.push(screen.layer(
+                        reference,
+                        fitted.draw_placement(reference.image().width, reference.image().height),
+                        other_clip,
+                    ));
                 }
             } else if let Some(baseline) = baseline {
-                overlays.extend(baseline_layers(&other, baseline, other_clip, monitor));
+                overlays.extend(baseline_layers(&other, baseline, other_clip, screen));
             }
             overlays.extend(edit_layers(Some(viewport.pane_clip()), true));
-            (&current.base, ImagePlacement::NONE, None)
+            (&*current.base, ImagePlacement::NONE, None)
         }
         _ => {
             overlays.extend(edit_layers(None, false));
             (
-                &current.base,
+                &*current.base,
                 viewport.draw_placement(current.base.image().width, current.base.image().height),
                 current.base.source_quad(),
             )
@@ -3022,9 +3083,10 @@ fn draw_current(
         surface_height: viewport.surface_h,
         rotation_degrees: viewport.preview_rotation_degrees,
         dither: DitherMode::InterleavedGradient,
-        cm: crate::display_cm::frame_matrix(monitor, base.display_profile()),
+        cm: screen.cm(base),
         backdrop: Some(viewport.viewer_background.color),
         clipping: viewport.clipping,
+        proof: screen.proof(base),
         stripe: (MARK_STRIPE * viewport.dpr).round() as u32,
     };
     let size = (draw.surface_width, draw.surface_height);

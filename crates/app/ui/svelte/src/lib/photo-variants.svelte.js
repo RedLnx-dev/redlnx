@@ -227,6 +227,26 @@ export async function commitVariantPrompt() {
   }
 }
 
+/// A copy of the photo as it stands, named `label`, without the name prompt.
+export async function createCopy(label) {
+  const { photoPath } = manualEdit.getState();
+  if (!label || variantState.busy) return false;
+  variantState.busy = true;
+  try {
+    await flushDevelopAutosave();
+    const { photoPath: current, adjustments } = manualEdit.getState();
+    if (current !== photoPath || !adjustments) return false;
+    const record = await createPhotoVariant(label, adjustments);
+    if (manualEdit.getState().photoPath === photoPath) await refreshVariants(record.variantId);
+    return true;
+  } catch (error) {
+    showToast(String(error), 'error');
+    return false;
+  } finally {
+    variantState.busy = false;
+  }
+}
+
 export async function saveActiveVariant() {
   const state = manualEdit.getState();
   const active = activeVariant(state);

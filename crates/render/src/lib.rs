@@ -80,6 +80,8 @@ mod preview_frame;
 pub mod render_identity;
 pub mod retouch_fills;
 pub mod scope_readout;
+#[cfg(feature = "gpu")]
+pub mod soft_proof;
 pub mod spline;
 pub mod watermark;
 pub mod wavelet;

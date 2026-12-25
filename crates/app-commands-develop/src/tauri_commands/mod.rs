@@ -65,6 +65,8 @@ pub mod scope_readout;
 pub mod selection_producer;
 pub mod set_match;
 pub mod settings_paste;
+#[cfg(feature = "gpu")]
+pub mod soft_proof;
 pub mod tier_cache;
 pub mod tonal_zones;
 pub mod upright;

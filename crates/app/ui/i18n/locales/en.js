@@ -1331,6 +1331,26 @@ export const messages = {
       "resize": "Drag to resize the scopes"
     }
   },
+  "softProof": {
+    "title": "Soft proof",
+    "search": "Search profiles",
+    "noMatch": "No profile found.",
+    "selected": "Proofing",
+    "spaces": "Color spaces",
+    "imported": "Added profiles",
+    "installed": "Printer profiles on this computer",
+    "add": "Add ICC profiles",
+    "copy": "Make a copy to adjust",
+    "off": "Turn off",
+    "outside": "{share} out of gamut",
+    "added": "{count} profiles added",
+    "remove": "Remove this profile",
+    "intent": "Rendering intent",
+    "relative": "Relative",
+    "perceptual": "Perceptual",
+    "paperWhite": "Simulate paper white",
+    "gamutWarning": "Gamut warning"
+  },
   "manualEdit": {
     "aiDenoiseUnavailable": "Sensor Denoise could not run on this photo: shown without it",
     "rawOnly": "RAW only",
@@ -3056,6 +3076,7 @@ export const messages = {
       "compareCycle": "Cycle compare views",
       "referenceView": "Reference view",
       "clipping": "Clipping warning",
+      "softProof": "Soft proof",
       "editExternal": "Edit in another app",
       "temporaryZoom": "Hold temporary 1:1 zoom",
       "brushLarger": "Increase brush size",

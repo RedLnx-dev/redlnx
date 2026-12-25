@@ -31,6 +31,7 @@
   import Tooltip from './atoms/Tooltip.svelte';
   import ExportDialog from './molecules/ExportDialog.svelte';
   import PhotoVariantPrompt from './molecules/PhotoVariantPrompt.svelte';
+  import SoftProofPanel from './molecules/SoftProofPanel.svelte';
   import { manualEdit, manualEditStore } from './lib/store-bridge.js';
   import { traySelectionAssets } from './lib/tray-selection.svelte.js';
   import { saveDevelopNow } from '../../features/manual-edit/autosave.js';
@@ -51,6 +52,7 @@
   import { watchFloating } from './lib/floating-layer.js';
   import { reveal } from './lib/motion-transitions.js';
   import { resetPhoto } from './lib/reset-photo.js';
+  import { setSoftProof, softProof } from './lib/soft-proof.svelte.js';
   import { ICONS } from '../../icons.js';
 
   const COMPARE_MODES = [
@@ -231,6 +233,27 @@
     };
   });
 
+  // The proof runs in the native preview's draw: the compressed route has none,
+  // and its button is not shown there.
+  const nativePresented = () => document.body.classList.contains('native-preview-presented');
+  let native = $state(nativePresented());
+  let proofOpen = $state(false);
+  let proofEl = $state(null);
+  onMount(() => {
+    const observer = new MutationObserver(() => (native = nativePresented()));
+    observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  });
+  const canProof = $derived(native && hasPhoto);
+  const proofing = $derived(canProof && softProof.on);
+  $effect(() => {
+    if (!proofing || $manualEditStore.cropTool) proofOpen = false;
+  });
+
+  function toggleProof() {
+    setSoftProof(!softProof.on);
+    proofOpen = softProof.on;
+  }
 
   // Registering publishes the shortcut registry synchronously; untracked, so a
   // later publish cannot re-run this effect and drop a held or toggled view.
@@ -276,6 +299,10 @@
       },
       run: () => manualEdit.toggleReferenceView(),
     });
+    const proof = registerShortcutHandler('develop.softProof', {
+      enabled: () => Boolean(manualEdit.getState().adjustments) && nativePresented(),
+      run: () => setSoftProof(!softProof.on),
+    });
     const exportAction = registerShortcutHandler('develop.export', {
       enabled: () => Boolean(manualEdit.getState().adjustments),
       run: () => void openExport(),
@@ -284,6 +311,7 @@
       beforeAfter();
       compareCycle();
       referenceView();
+      proof();
       exportAction();
     };
   }));
@@ -291,6 +319,7 @@
   onDestroy(() => {
     manualEdit.setShowBaseline(false);
     manualEdit.setShowReference(false);
+    setSoftProof(false);
   });
 
   const path = $derived($manualEditStore.photoPath || '');
@@ -319,6 +348,14 @@
   }
 
 </script>
+
+{#snippet proofIcon()}
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M8 14.2H4.2A1.2 1.2 0 0 1 3 13V3a1.2 1.2 0 0 1 1.2-1.2h5.4L13 5.2v1.4" />
+    <path d="M9.6 1.8v3.4H13" />
+    <path d="M11.6 8.2c1.5 1.7 2.3 2.8 2.3 3.8a2.3 2.3 0 0 1-4.6 0c0-1 .8-2.1 2.3-3.8Z" />
+  </svg>
+{/snippet}
 
 <div class="photo-chrome">
   <div class="photo-identity">
@@ -487,6 +524,19 @@
     {/if}
     <PhotoVariantPrompt />
     <div class="export-group">
+      <!-- The island over the photo fades: what is on it is told here. -->
+      {#if proofing}
+        <button
+          class="chrome-icon active"
+          type="button"
+          aria-pressed="true"
+          aria-label={`${t('softProof.title')}: ${softProof.options.name}`}
+          title={`${t('softProof.title')}: ${softProof.options.name}`}
+          onclick={() => setSoftProof(false)}
+        >
+          {@render proofIcon()}
+        </button>
+      {/if}
       <Button
         variant="primary"
         size="lg"
@@ -520,7 +570,7 @@
 <div
   class="preview-island"
   class:is-away={$manualEditStore.cropTool}
-  class:is-asleep={!islandAwake && !modesOpen && isFit}
+  class:is-asleep={!islandAwake && !modesOpen && !proofOpen && isFit}
   use:intoPreview
 >
   {#if hasPhoto}
@@ -661,6 +711,33 @@
     </button>
   {/if}
   <ManualEditMenu onexport={openExport} />
+  {#if canProof}
+    <div class="proof" class:on={proofing} bind:this={proofEl}>
+      <button
+        class="chrome-icon"
+        type="button"
+        aria-pressed={proofing}
+        aria-label={t('softProof.title')}
+        title={t('softProof.title')}
+        onclick={toggleProof}
+      >
+        {@render proofIcon()}
+      </button>
+      {#if proofing}
+        <button
+          type="button"
+          class="proof-name"
+          dir="auto"
+          title={`${t('softProof.title')}: ${softProof.options.name}`}
+          aria-haspopup="dialog"
+          aria-expanded={proofOpen}
+          onclick={() => (proofOpen = !proofOpen)}
+        >
+          {softProof.options.name}
+        </button>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 
@@ -675,6 +752,10 @@
     <div class="chrome-history-head">{t('manualEdit.sidebar.history')}</div>
     <EditHistoryControls registerShortcuts={false} showActions={false} />
   </div>
+{/if}
+
+{#if proofOpen}
+  <SoftProofPanel anchor={proofEl} onclose={() => (proofOpen = false)} />
 {/if}
 
 <ExportDialog
@@ -990,6 +1071,10 @@
     align-items: stretch;
     gap: var(--space-3xs);
   }
+  .export-group .chrome-icon svg {
+    width: var(--space-md);
+    height: var(--space-md);
+  }
   .reset-photo {
     width: var(--space-xl);
     padding: 0;
@@ -1084,8 +1169,9 @@
   }
   .preview-island {
     position: absolute;
-    top: var(--space-sm);
-    right: var(--space-sm);
+    inset-block-start: var(--space-sm);
+    inset-inline-end: var(--space-sm);
+    max-inline-size: calc(100% - 2 * var(--space-sm));
     z-index: 4;
     display: flex;
     align-items: center;
@@ -1154,6 +1240,40 @@
     height: var(--space-3xs);
     border-radius: 50%;
     background: var(--primary);
+  }
+  .proof {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    border-radius: var(--radius-sm);
+  }
+  /* The proof stands out of the island as nothing else in it does. */
+  .proof.on {
+    background: var(--text-bright);
+  }
+  .preview-island .proof.on .chrome-icon,
+  .proof-name {
+    color: var(--bg);
+    background: transparent;
+  }
+  .proof-name {
+    max-width: 24ch;
+    text-transform: none;
+    height: var(--space-lg);
+    padding: 0;
+    padding-inline-end: var(--space-xs);
+    border: 0;
+    overflow: hidden;
+    font: 700 var(--fs-2xs) / 1 var(--mono);
+    letter-spacing: var(--track-snug);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .proof.on button:hover,
+  .proof.on button:focus-visible {
+    background: color-mix(in srgb, var(--bg) 14%, transparent);
+    outline: none;
   }
   /* The views open inside the island, after the button that opened them. */
   .compare-modes {

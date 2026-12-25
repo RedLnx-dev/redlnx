@@ -222,10 +222,10 @@ if (typeof listen === 'function') {
     const root = document.getElementById('manual-edit-svelte-root');
     if (!root || root.offsetParent === null) return;
     // A LUT, a look document, a preset or a folder of them is the styles
-    // pane's to take, not a photo.
+    // pane's to take, a colour profile the soft proof's: not photos.
     const paths = (event?.payload?.paths || []).filter((path) => {
       const kind = extension(path);
-      return kind && !['cube', 'json', 'xmp', 'lrtemplate', 'redlnxstyle'].includes(kind);
+      return kind && !['cube', 'json', 'xmp', 'lrtemplate', 'redlnxstyle', 'icc', 'icm'].includes(kind);
     });
     if (!paths.length) return;
     if (paths.length > 1) {

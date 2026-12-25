@@ -64,6 +64,7 @@ const ACTIONS = [
   { id: 'develop.compareCycle', labelKey: 'shortcuts.actions.compareCycle', context: 'develop', defaultShortcut: 'KeyY' },
   { id: 'develop.referenceView', labelKey: 'shortcuts.actions.referenceView', context: 'develop', defaultShortcut: 'Shift+KeyR' },
   { id: 'develop.clipping', labelKey: 'shortcuts.actions.clipping', context: 'develop', defaultShortcut: 'KeyJ' },
+  { id: 'develop.softProof', labelKey: 'shortcuts.actions.softProof', context: 'develop', defaultShortcut: '' },
   { id: 'develop.temporaryZoom', labelKey: 'shortcuts.actions.temporaryZoom', context: 'develop', defaultShortcut: 'Space', kind: 'hold' },
   { id: 'develop.brushLarger', labelKey: 'shortcuts.actions.brushLarger', context: 'develop', defaultShortcut: 'Ctrl+WheelUp' },
   { id: 'develop.brushSmaller', labelKey: 'shortcuts.actions.brushSmaller', context: 'develop', defaultShortcut: 'Ctrl+WheelDown' },

@@ -33,6 +33,7 @@ use wgpu::util::DeviceExt;
 use super::dither::DitherMode;
 use super::frame::PresentReason;
 use crate::gpu::context::GpuContext;
+use crate::soft_proof::{self, ProofTable};
 
 /// Image placement in physical pixels. Pixels inside [`ClipRect`] but outside
 /// this rectangle use the draw's backdrop; pixels outside the clip stay clear.
@@ -89,8 +90,8 @@ pub struct ClippingWarning {
 }
 
 /// Everything one draw needs beside the frame itself.
-#[derive(Clone, Copy, Debug)]
-pub struct SurfaceDraw {
+#[derive(Clone, Copy)]
+pub struct SurfaceDraw<'a> {
     /// Clockwise photo footprint in frame-normalized coordinates, for crop editing.
     /// Pixels outside it use the viewer backdrop without altering the image buffer.
     pub source_quad: Option<[[f32; 2]; 4]>,
@@ -105,6 +106,8 @@ pub struct SurfaceDraw {
     pub cm: Option<[[f32; 3]; 3]>,
     pub backdrop: Option<ViewerBackdrop>,
     pub clipping: ClippingWarning,
+    /// The soft proof table of the base frame's primaries.
+    pub proof: Option<&'a ProofTable>,
     /// Width in surface pixels of the stripes the marks are drawn in.
     pub stripe: u32,
 }
@@ -124,6 +127,8 @@ pub struct OverlayDraw<'a> {
     pub clip: Option<ClipRect>,
     /// This layer's monitor matrix: each layer may carry its own primaries.
     pub cm: Option<[[f32; 3]; 3]>,
+    /// This layer's soft proof table, for the same primaries.
+    pub proof: Option<&'a ProofTable>,
 }
 
 impl OverlayDraw<'_> {
@@ -176,7 +181,7 @@ struct GpuParams {
 }
 
 impl GpuParams {
-    fn new(frame: (u32, u32), draw: &SurfaceDraw, overlay: bool) -> Self {
+    fn new(frame: (u32, u32), draw: &SurfaceDraw<'_>, overlay: bool) -> Self {
         let (cm_present, m) = match draw.cm {
             Some(m) => (1_u32, m),
             None => (0_u32, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
@@ -230,7 +235,7 @@ impl GpuParams {
             clipping: [
                 u32::from(draw.clipping.highlights),
                 u32::from(draw.clipping.shadows),
-                0,
+                u32::from(draw.proof.is_some()),
                 draw.stripe.max(1),
             ],
         }
@@ -288,6 +293,9 @@ pub fn choose_surface_config(caps: &wgpu::SurfaceCapabilities) -> Option<Surface
 struct DisplayPipeline {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
+    /// Bound where the draw proofs nothing; never sampled.
+    no_proof: wgpu::TextureView,
+    proof_sampler: wgpu::Sampler,
 }
 
 static DISPLAY_PIPELINES: crate::gpu::context::DeviceCell<
@@ -359,6 +367,22 @@ fn build_pipeline(
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D3,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
             ],
         });
     let pl = ctx
@@ -395,6 +419,16 @@ fn build_pipeline(
             multiview_mask: None,
             cache: None,
         });
+    let no_proof = ctx
+        .device
+        .create_texture(&soft_proof::texture_descriptor(1))
+        .create_view(&wgpu::TextureViewDescriptor::default());
+    let proof_sampler = ctx.device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("redlnx-soft-proof-sampler"),
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
     // Scopes pop in reverse order. A refused shader also fails validation of
     // the pipeline built on it, so the validation error is named last.
     let internal = pollster::block_on(internal_scope.pop());
@@ -406,6 +440,8 @@ fn build_pipeline(
     Ok(DisplayPipeline {
         pipeline,
         layout: bgl,
+        no_proof,
+        proof_sampler,
     })
 }
 
@@ -449,6 +485,7 @@ fn warm_inner(ctx: &GpuContext) -> bool {
         cm: None,
         backdrop: None,
         clipping: ClippingWarning::default(),
+        proof: None,
         stripe: 1,
     };
     for format in SURFACE_FORMATS {
@@ -466,7 +503,7 @@ fn overlay_binds(
     ctx: &GpuContext,
     own: &DisplayPipeline,
     overlays: &[OverlayDraw<'_>],
-    draw: &SurfaceDraw,
+    draw: &SurfaceDraw<'_>,
 ) -> Vec<(wgpu::BindGroup, ClipRect)> {
     overlays
         .iter()
@@ -476,12 +513,14 @@ fn overlay_binds(
             layer_draw.placement = layer.placement;
             layer_draw.source_quad = None;
             layer_draw.cm = layer.cm;
+            layer_draw.proof = layer.proof;
             Some((
                 bind_group(
                     ctx,
                     own,
                     layer.frame,
                     &GpuParams::new((layer.frame.width, layer.frame.height), &layer_draw, true),
+                    layer.proof,
                 ),
                 scissor,
             ))
@@ -494,7 +533,9 @@ fn bind_group(
     own: &DisplayPipeline,
     frame: &crate::gpu::spatial::GpuImage,
     params: &GpuParams,
+    proof: Option<&ProofTable>,
 ) -> wgpu::BindGroup {
+    let proof = proof.map(|table| table.view(ctx));
     let uniforms = ctx
         .device
         .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -513,6 +554,16 @@ fn bind_group(
             wgpu::BindGroupEntry {
                 binding: 1,
                 resource: uniforms.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(
+                    proof.as_ref().unwrap_or(&own.no_proof),
+                ),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::Sampler(&own.proof_sampler),
             },
         ],
     })
@@ -549,6 +600,7 @@ pub fn render_offscreen(
         cm,
         backdrop: None,
         clipping: ClippingWarning::default(),
+        proof: None,
         stripe: 1,
     };
     render_offscreen_format(ctx, frame, wgpu::TextureFormat::Rgba8Unorm, &draw)
@@ -558,7 +610,7 @@ pub fn render_offscreen_format(
     ctx: &GpuContext,
     frame: &crate::gpu::spatial::GpuImage,
     format: wgpu::TextureFormat,
-    draw: &SurfaceDraw,
+    draw: &SurfaceDraw<'_>,
 ) -> Result<Vec<u8>, String> {
     render_offscreen_format_layered(ctx, frame, &[], format, draw)
 }
@@ -570,7 +622,7 @@ pub fn render_offscreen_format_layered(
     frame: &crate::gpu::spatial::GpuImage,
     overlays: &[OverlayDraw<'_>],
     format: wgpu::TextureFormat,
-    draw: &SurfaceDraw,
+    draw: &SurfaceDraw<'_>,
 ) -> Result<Vec<u8>, String> {
     let own = pipeline(ctx, format)?;
     let base_bind = bind_group(
@@ -578,6 +630,7 @@ pub fn render_offscreen_format_layered(
         own,
         frame,
         &GpuParams::new((frame.width, frame.height), draw, false),
+        draw.proof,
     );
     let overlay_binds = overlay_binds(ctx, own, overlays, draw);
     let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
@@ -685,7 +738,7 @@ pub fn render_roi_format_layered(
     frame: &crate::gpu::spatial::GpuImage,
     overlays: &[OverlayDraw<'_>],
     format: wgpu::TextureFormat,
-    draw: &SurfaceDraw,
+    draw: &SurfaceDraw<'_>,
     origin: (u32, u32),
     extent: (u32, u32),
 ) -> Result<Vec<u8>, String> {
@@ -751,6 +804,7 @@ pub fn render_roi_format_layered(
                 frame: layer.frame,
                 placement,
                 cm: layer.cm,
+                proof: layer.proof,
                 clip: layer.clip.map(|clip| {
                     let (x, width) = clipped_axis(clip.x, clip.width, origin.0, extent.0);
                     let (y, height) = clipped_axis(clip.y, clip.height, origin.1, extent.1);
@@ -961,7 +1015,7 @@ pub fn draw_to_surface_layered(
     config: &mut SurfaceConfig,
     frame: &crate::gpu::spatial::GpuImage,
     overlays: &[OverlayDraw<'_>],
-    draw: &SurfaceDraw,
+    draw: &SurfaceDraw<'_>,
     configure_first: bool,
 ) -> SurfaceDrawOutcome {
     let _ = warm(ctx);
@@ -991,6 +1045,7 @@ pub fn draw_to_surface_layered(
         own,
         frame,
         &GpuParams::new((frame.width, frame.height), draw, false),
+        draw.proof,
     );
     let overlay_binds = overlay_binds(ctx, own, overlays, draw);
     let mut encoder = ctx

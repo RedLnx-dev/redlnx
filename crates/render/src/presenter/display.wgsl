@@ -22,7 +22,7 @@
 //
 
 // SPDX-License-Identifier: AGPL-3.0-only
-// Terminal CM -> OETF -> dither pass for UNORM offscreen and surface targets.
+// Terminal soft proof -> CM -> OETF -> dither pass for UNORM offscreen and surface targets.
 // The transparent pass clear remains outside the physical viewer clip.
 
 struct DisplayParams {
@@ -57,8 +57,14 @@ const CLIPPED_HIGHLIGHT = vec3<f32>(0.9, 0.16, 0.2);
 const CLIPPED_HIGHLIGHT_STRIPE = vec3<f32>(0.15, 0.02, 0.03);
 const CLIPPED_SHADOW = vec3<f32>(0.16, 0.42, 0.95);
 const CLIPPED_SHADOW_STRIPE = vec3<f32>(0.66, 0.8, 1.0);
+const OUT_OF_GAMUT = vec3<f32>(0.84, 0.25, 0.75);
+const OUT_OF_GAMUT_STRIPE = vec3<f32>(0.18, 0.05, 0.16);
+
 @group(0) @binding(0) var<storage, read> frame: array<vec4<f32>>;
 @group(0) @binding(1) var<uniform> params: DisplayParams;
+// Encoded frame RGB to encoded proofed RGB; alpha past 1 is out of gamut.
+@group(0) @binding(2) var proof_table: texture_3d<f32>;
+@group(0) @binding(3) var proof_sampler: sampler;
 
 struct VsOut {
     @builtin(position) position: vec4<f32>,
@@ -106,6 +112,10 @@ fn dither_noise(mode: u32, px: vec2<u32>) -> f32 {
             return 0.5;
         }
     }
+}
+
+fn srgb_eotf3(code: vec3<f32>) -> vec3<f32> {
+    return select(code / 12.92, pow((code + 0.055) / 1.055, vec3(2.4)), code > vec3(0.04045));
 }
 
 fn striped(p: vec2<f32>, lean: f32, tone: vec3<f32>, stripe: vec3<f32>) -> vec4<f32> {
@@ -178,6 +188,15 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         if (params.clipping.y == 1u && all(rgb < params.rotation.zzz)) {
             return striped(p, -1.0, CLIPPED_SHADOW, CLIPPED_SHADOW_STRIPE);
         }
+    }
+    if (params.clipping.z == 1u) {
+        let side = f32(textureDimensions(proof_table).x);
+        let at = (srgb_oetf3(rgb) * (side - 1.0) + 0.5) / side;
+        let proof = textureSampleLevel(proof_table, proof_sampler, at, 0.0);
+        if (proof.a > 1.0) {
+            return striped(p, 1.0, OUT_OF_GAMUT, OUT_OF_GAMUT_STRIPE);
+        }
+        rgb = srgb_eotf3(proof.rgb);
     }
     if (params.cm_present == 1u) {
         rgb = cm_apply(

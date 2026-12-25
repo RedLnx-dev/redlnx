@@ -159,6 +159,12 @@ pub fn owns_command(command: &str) -> bool {
         #[cfg(feature = "gpu")]
         "set_native_reference" => true,
         #[cfg(feature = "gpu")]
+        "soft_proof_profiles"
+        | "soft_proof_import"
+        | "soft_proof_remove"
+        | "soft_proof_out_of_gamut"
+        | "set_soft_proof" => true,
+        #[cfg(feature = "gpu")]
         "drop_native_baseline" => true,
         #[cfg(feature = "gpu")]
         "sample_native_wb_roi" => true,
@@ -296,6 +302,16 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         native_preview_presenter::set_native_preview_viewport,
         #[cfg(feature = "gpu")]
         native_preview_presenter::set_native_reference,
+        #[cfg(feature = "gpu")]
+        tauri_commands::soft_proof::soft_proof_profiles,
+        #[cfg(feature = "gpu")]
+        tauri_commands::soft_proof::soft_proof_import,
+        #[cfg(feature = "gpu")]
+        tauri_commands::soft_proof::soft_proof_remove,
+        #[cfg(feature = "gpu")]
+        tauri_commands::soft_proof::soft_proof_out_of_gamut,
+        #[cfg(feature = "gpu")]
+        tauri_commands::soft_proof::set_soft_proof,
         #[cfg(feature = "gpu")]
         native_preview_presenter::drop_native_baseline,
         #[cfg(feature = "gpu")]

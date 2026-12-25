@@ -34,6 +34,7 @@ gpu = [
     "dep:wgpu",
     "dep:pollster",
     "dep:ash",
+    "dep:moxcms",
     "dep:objc2-metal",
     "dep:objc2-core-graphics",
     "dep:objc2-quartz-core",
@@ -84,6 +85,9 @@ jxl-oxide = { version = "0.12.6", default-features = false, features = ["rayon"]
 # exactly what we need; no need to override.
 wgpu = { version = "30", optional = true }
 pollster = { version = "1", optional = true }
+# Reads the matrix and table ICC profiles of the soft proof (src/soft_proof.rs).
+# `options` opens its full-precision interpolation; image links the same crate.
+moxcms = { version = "0.8", features = ["options"], optional = true }
 
 # AI raw-denoise (gated by `ai-denoise`). Same ort version/features as
 # redlnx-ml so the workspace links one ONNX Runtime (load-dynamic; the
