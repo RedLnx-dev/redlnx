@@ -213,6 +213,13 @@ fn stage_history(
         lrcat_path,
         &image_ids,
         |source_step| {
+            // Non-develop history entries (such as external editor round-trips
+            // or video imports) carry an empty blob; the scan already counted
+            // them for preflight parity, so skip staging without breaking the
+            // parent chain.
+            if source_step.settings_blob.trim().is_empty() {
+                return Ok(());
+            }
             if current_image != Some(source_step.image_id) {
                 flush_image(current_image, &mut pending, targets, &mut stager, placement)
                     .map_err(|error| error.to_string())?;

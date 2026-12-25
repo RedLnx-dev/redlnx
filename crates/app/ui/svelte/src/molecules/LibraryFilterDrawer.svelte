@@ -46,7 +46,7 @@
   });
 </script>
 
-{#if filterDrawer.open && !filterDrawer.push}
+{#if filterDrawer.open && (!filterDrawer.push || filterDrawer.mode === 'catalog')}
   <button
     type="button"
     class="lib-filter-scrim"
@@ -94,7 +94,7 @@
     z-index: var(--z-float);
     width: var(--drawer-width);
     overflow-y: auto;
-    border-left: 1px solid var(--border-light);
+    border-left: 1px solid var(--border);
     background: var(--bg-elevated);
     transform: translateX(100%);
     visibility: hidden;
@@ -104,10 +104,12 @@
   }
   .lib-filter-drawer.catalog {
     --drawer-width: min(26rem, 90%);
+    border-left: 0;
   }
   .lib-filter-drawer.open {
     transform: translateX(0);
     visibility: visible;
+    box-shadow: calc(-1 * var(--space-md)) 0 var(--space-xl) color-mix(in srgb, var(--shadow-ink) 65%, transparent);
     transition: transform var(--dur-drawer) var(--ease-drawer);
   }
 </style>

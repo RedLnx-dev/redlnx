@@ -32,7 +32,7 @@
   import LibraryMaintenance from './LibraryMaintenance.svelte';
   import LibraryTrainFlags from './LibraryTrainFlags.svelte';
   import Modal from './Modal.svelte';
-  import RangeSlider from './RangeSlider.svelte';
+  import Slider from '../Slider.svelte';
   import { formatBytes } from '../lib/format-bytes.js';
   import { showToast, t } from '../lib/library-bridge.js';
   import { catalogSpace, checkCatalogSpace, optimizeCatalog } from '../lib/library/catalog-compact.svelte.js';
@@ -42,10 +42,12 @@
   import {
     appearance,
     PHOTO_BORDER_RANGE,
+    PHOTO_GAP_DEFAULT,
     PHOTO_GAP_RANGE,
     setPhotoBorder,
     setPhotoGap,
     setSidebarScale,
+    SIDEBAR_SCALE_DEFAULT,
     SIDEBAR_SCALE_RANGE,
   } from '../lib/library/library-appearance.svelte.js';
   import {
@@ -201,6 +203,41 @@
     onclose?.();
     openSettingsAt(anchor);
   }
+
+  // Same atomic slider Develop uses: double-click resets to the default,
+  // clicking the value types an exact number.
+  const gridSliders = $derived([
+    {
+      labelKey: 'catalog.appearancePhotoGap',
+      min: PHOTO_GAP_RANGE.min,
+      max: PHOTO_GAP_RANGE.max,
+      step: 1,
+      suffix: 'px',
+      defaultValue: PHOTO_GAP_DEFAULT,
+      value: appearance.photoGap,
+      commit: setPhotoGap,
+    },
+    {
+      labelKey: 'catalog.appearancePhotoBorder',
+      min: PHOTO_BORDER_RANGE.min,
+      max: PHOTO_BORDER_RANGE.max,
+      step: 1,
+      suffix: 'px',
+      defaultValue: 0,
+      value: appearance.photoBorder,
+      commit: setPhotoBorder,
+    },
+    {
+      labelKey: 'catalog.appearanceSidebarScale',
+      min: SIDEBAR_SCALE_RANGE.min,
+      max: SIDEBAR_SCALE_RANGE.max,
+      step: 5,
+      suffix: '%',
+      defaultValue: SIDEBAR_SCALE_DEFAULT,
+      value: appearance.sidebarScale,
+      commit: setSidebarScale,
+    },
+  ]);
 </script>
 
 <div class="cp">
@@ -327,33 +364,11 @@
       label={t('catalog.gearShowBadges')}
       onchange={(event) => setShowBadges(event.currentTarget.checked)}
     />
-    <RangeSlider
-      label={t('catalog.appearancePhotoGap')}
-      value={appearance.photoGap}
-      min={PHOTO_GAP_RANGE.min}
-      max={PHOTO_GAP_RANGE.max}
-      step={1}
-      suffix="px"
-      oninput={setPhotoGap}
-    />
-    <RangeSlider
-      label={t('catalog.appearancePhotoBorder')}
-      value={appearance.photoBorder}
-      min={PHOTO_BORDER_RANGE.min}
-      max={PHOTO_BORDER_RANGE.max}
-      step={1}
-      suffix="px"
-      oninput={setPhotoBorder}
-    />
-    <RangeSlider
-      label={t('catalog.appearanceSidebarScale')}
-      value={appearance.sidebarScale}
-      min={SIDEBAR_SCALE_RANGE.min}
-      max={SIDEBAR_SCALE_RANGE.max}
-      step={5}
-      suffix="%"
-      oninput={setSidebarScale}
-    />
+    <div class="grid-sliders">
+      {#each gridSliders as spec (spec.labelKey)}
+        <Slider {spec} variant="develop" />
+      {/each}
+    </div>
   {/snippet}
 
   {#snippet training()}
@@ -414,17 +429,34 @@
     z-index: 1;
     display: flex;
     align-items: center;
-    gap: var(--space-2xs);
-    padding: var(--space-xs) var(--space-sm);
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-md);
     border-bottom: 1px solid var(--border);
     background: var(--bg-elevated);
   }
 
+  /* Same top fade the Collection and Settings sidebars wear. */
+  .cp-head::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--space-3xs);
+    background: linear-gradient(90deg, var(--primary), var(--bg-elevated));
+    opacity: 0.9;
+    pointer-events: none;
+  }
+
   .cp-title {
-    color: var(--text);
-    font: 700 var(--fs-2xs) / 1 var(--mono);
-    letter-spacing: var(--track-wide);
+    color: var(--primary);
+    font: 700 var(--fs-sm) / 1.2 var(--mono);
+    letter-spacing: var(--track-caps);
     text-transform: uppercase;
+  }
+
+  .grid-sliders {
+    display: grid;
+    gap: var(--space-xs);
+    padding-top: var(--space-2xs);
   }
 
   .cp-gap {
@@ -436,7 +468,7 @@
   }
 
   .group.open {
-    background: var(--bg);
+    background: var(--bg-subtle);
   }
 
   .group-head {
@@ -446,18 +478,14 @@
     width: 100%;
     padding: var(--space-sm);
     border: 0;
-    border-left: 2px solid transparent;
     background: transparent;
     color: var(--text-muted);
     text-align: left;
     cursor: pointer;
-    transition:
-      color var(--dur-fast) var(--ease-hover),
-      border-color var(--dur-fast) var(--ease-hover);
+    transition: color var(--dur-fast) var(--ease-hover);
   }
 
   .group.open .group-head {
-    border-left-color: var(--primary);
     color: var(--text-bright);
   }
 

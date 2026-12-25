@@ -162,6 +162,7 @@
   const PREVIEW_LARGE_TARGETS = [1024, 1440, 2048];
   let previewsCfg = $state(null);
   let previewsStats = $state(null);
+  let previewsStatsLoading = $state(false);
   let previewsBusy = $state(false);
   let confirmPurge = $state(false);
 
@@ -213,16 +214,24 @@
     };
   });
 
-  // Read when the page is shown, not at launch: the preview sizes walk the
-  // whole preview store.
+  // Read when the page is shown, not at launch. Preview disk sizes walk the
+  // whole preview store and load lazily only while the Previews category is open.
   const shown = $derived($coreStore.currentSection === 'settings');
   $effect(() => {
     if (!shown) return;
     untrack(() => {
       if (settings) void refreshStatus();
       else void loadAll();
-      void loadPreviews();
+      void loadPreviewsConfig();
       void loadVolumes();
+    });
+  });
+
+  $effect(() => {
+    if (!shown || category !== 'previews') return;
+    untrack(() => {
+      if (!previewsCfg) void loadPreviewsConfig();
+      if (!previewsStats && !previewsStatsLoading) void loadPreviewsStats();
     });
   });
 
@@ -270,16 +279,23 @@
     ].filter(Boolean).join(', ');
   }
 
-  async function loadPreviews() {
+  async function loadPreviewsConfig() {
     try {
-      const [cfg, stats] = await Promise.all([
-        invoke('library_previews_config_get'),
-        invoke('library_previews_stats'),
-      ]);
-      previewsCfg = cfg;
-      previewsStats = stats;
+      previewsCfg = await invoke('library_previews_config_get');
     } catch (_) {
       void 0;
+    }
+  }
+
+  async function loadPreviewsStats(force = false) {
+    if (previewsStatsLoading && !force) return;
+    previewsStatsLoading = true;
+    try {
+      previewsStats = await invoke('library_previews_stats');
+    } catch (_) {
+      void 0;
+    } finally {
+      previewsStatsLoading = false;
     }
   }
 
@@ -287,7 +303,7 @@
     if (!previewsCfg) return;
     const next = { ...previewsCfg, ...patch };
     previewsCfg = await invoke('library_previews_config_set', { config: next });
-    void loadPreviews();
+    if (patch.largeTarget !== undefined) void loadPreviewsStats(true);
   }
 
   async function purgePreviews() {
@@ -296,7 +312,8 @@
     try {
       await invoke('library_previews_purge', { tier: null });
       window.dispatchEvent(new CustomEvent('redlnx:face-crops-purged'));
-      await loadPreviews();
+      previewsStats = null;
+      void loadPreviewsStats(true);
       showToast(t('settings.previewsPurged'), 'success');
     } catch (error) {
       showToast(String(error), 'error');
@@ -310,7 +327,7 @@
     try {
       await invoke('library_previews_purge', { tier: 'faces' });
       window.dispatchEvent(new CustomEvent('redlnx:face-crops-purged'));
-      await loadPreviews();
+      void loadPreviewsStats(true);
       showToast(t('settings.previewsFacesPurged'), 'success');
     } catch (error) {
       showToast(String(error), 'error');
@@ -324,7 +341,8 @@
     try {
       await invoke('library_previews_purge', { tier: null });
       await invoke('library_previews_start');
-      await loadPreviews();
+      previewsStats = null;
+      void loadPreviewsStats(true);
       showToast(t('settings.previewsRebuilding'), 'success');
     } catch (error) {
       showToast(String(error), 'error');
@@ -1478,13 +1496,17 @@
               </div>
               <div class="setting-row">
                 <div><b>{tr('settings.previewsSize')}</b></div>
-                <strong
-                  >{tr('settings.previewsSizeValue', {
-                    grid: formatBytes(previewsStats?.thumbBytes),
-                    large: formatBytes(previewsStats?.largeBytes),
-                    faces: formatBytes(previewsStats?.facesBytes),
-                  })}</strong
-                >
+                <strong>
+                  {#if previewsStats}
+                    {tr('settings.previewsSizeValue', {
+                      grid: formatBytes(previewsStats.thumbBytes),
+                      large: formatBytes(previewsStats.largeBytes),
+                      faces: formatBytes(previewsStats.facesBytes),
+                    })}
+                  {:else}
+                    {tr('common.loading')}
+                  {/if}
+                </strong>
               </div>
               <div class="setting-row">
                 <div><b>{tr('settings.previewsMaintenance')}</b><small>{tr('settings.previewsMaintenanceDesc')}</small></div>
@@ -1576,7 +1598,6 @@
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM3 4h18v3H3zM10 11h4" /></svg>
                   <b>{tr('settings.catalogBackupNow')}</b>
-                  <small>{tr('settings.catalogBackupDefault')}</small>
                 </button>
                 <button
                   type="button"
@@ -1589,7 +1610,7 @@
                 </button>
               </div>
               {#if catalogFolder.status?.backupsDir}
-                <small class="catalog-path">{tr('settings.catalogBackupFolder', { path: catalogFolder.status.backupsDir })}</small>
+                <small class="catalog-path">{catalogFolder.status.backupsDir}</small>
                 {#if catalogFolder.status.backupsBesideCatalog}
                   <small class="backup-warning"><AlertMark size={14} />{tr('settings.catalogBackupSameDisk')}</small>
                 {/if}
@@ -1597,7 +1618,6 @@
               <div class="setting-row">
                 <div>
                   <b>{tr('settings.catalogRestore')}</b>
-                  <small>{tr('settings.catalogRestoreDesc')}</small>
                 </div>
                 <div class="previews-actions">
                   <select class="kit-select setting-select" bind:value={catalogRestoreMode} disabled={catalogBackupBusy}>

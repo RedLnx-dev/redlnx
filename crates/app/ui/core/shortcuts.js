@@ -512,6 +512,89 @@ export function resetShortcutOverride(id) {
   return true;
 }
 
+const SHORTCUT_PRESETS = [
+  {
+    id: 'redlnx',
+    labelKey: 'settings.shortcutsPresetRedlnx',
+    overrides: {},
+  },
+  {
+    id: 'lightroom',
+    labelKey: 'settings.shortcutsPresetLightroom',
+    overrides: {
+      'global.import': 'Ctrl+Shift+KeyI',
+      'cull.copySettings': 'Ctrl+Shift+KeyC',
+      'cull.pasteSettings': 'Ctrl+Shift+KeyV',
+      'develop.copySettings': 'Ctrl+Shift+KeyC',
+      'develop.pasteSettings': 'Ctrl+Shift+KeyV',
+      'develop.export': 'Ctrl+Shift+KeyE',
+      'develop.wbEyedropper': 'KeyW',
+      'develop.holdWhites': '',
+      'develop.autoDevelop': 'Ctrl+KeyU',
+      'develop.newVariant': 'Ctrl+Quote',
+      'develop.resetPhoto': 'Ctrl+Shift+KeyR',
+      'develop.photoInfo': 'KeyI',
+      'develop.holdTint': '',
+      'develop.saveXmp': 'Ctrl+KeyS',
+      'develop.brushLarger': 'BracketRight',
+      'develop.brushSmaller': 'BracketLeft',
+      'develop.brushSofter': 'Shift+BracketRight',
+      'develop.brushHarder': 'Shift+BracketLeft',
+    },
+  },
+  {
+    id: 'captureone',
+    labelKey: 'settings.shortcutsPresetCaptureOne',
+    overrides: {
+      'global.import': 'Ctrl+Shift+KeyI',
+      'cull.copySettings': 'Ctrl+Shift+KeyC',
+      'cull.pasteSettings': 'Ctrl+Shift+KeyV',
+      'develop.copySettings': 'Ctrl+Shift+KeyC',
+      'develop.pasteSettings': 'Ctrl+Shift+KeyV',
+      'develop.export': 'Ctrl+Shift+KeyD',
+      'develop.wbEyedropper': 'KeyW',
+      'develop.holdWhites': '',
+      'develop.cropTool': 'KeyC',
+      'develop.holdContrast': '',
+      'develop.beforeAfter': 'KeyY',
+      'develop.compareCycle': 'Shift+KeyY',
+      'develop.autoDevelop': 'Ctrl+KeyL',
+      'develop.resetPhoto': 'Ctrl+KeyR',
+      'develop.newVariant': 'F2',
+      'develop.brushLarger': 'BracketRight',
+      'develop.brushSmaller': 'BracketLeft',
+      'develop.brushSofter': 'Shift+BracketRight',
+      'develop.brushHarder': 'Shift+BracketLeft',
+    },
+  },
+];
+
+export function listShortcutPresets() {
+  return SHORTCUT_PRESETS.map(({ id, labelKey }) => ({ id, labelKey }));
+}
+
+export function activeShortcutPreset() {
+  for (const preset of SHORTCUT_PRESETS) {
+    const matches = ACTIONS.every((action) => {
+      const current = shortcutFor(action) || '';
+      const target = (Object.hasOwn(preset.overrides, action.id) ? preset.overrides[action.id] : action.defaultShortcut) || '';
+      return current === target;
+    });
+    if (matches) return preset.id;
+  }
+  return 'custom';
+}
+
+export function applyShortcutPreset(id) {
+  const preset = SHORTCUT_PRESETS.find((entry) => entry.id === id);
+  if (!preset) return false;
+  overrides = { ...preset.overrides };
+  persist();
+  releaseHeldShortcuts();
+  publish();
+  return true;
+}
+
 export function resetAllShortcutOverrides() {
   overrides = {};
   persist();
@@ -527,8 +610,11 @@ export function formatShortcut(shortcut) {
   const labels = {
     Ctrl: CTRL_LABEL,
     Backslash: '\\',
+    BracketLeft: '[',
+    BracketRight: ']',
     Equal: '=',
     Escape: 'Esc',
+    Quote: "'",
     KeyK: 'K',
     KeyO: 'O',
     KeyP: 'P',

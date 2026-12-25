@@ -104,7 +104,8 @@
     /* The 5px bar is painted, the input is 24px tall (WCAG 2.5.8): the
        negative margin keeps the row as tall as the bar and its margins. */
     height: 24px;
-    margin: calc((5px + 2 * var(--space-2xs) - 24px) / 2) 0;
+    --range-hit-margin: calc((5px + 2 * var(--space-2xs) - 24px) / 2);
+    margin: var(--range-hit-margin) 0;
     border: 0;
     border-radius: 0;
     background: linear-gradient(90deg, var(--primary) 0 var(--fill), var(--bg-input) var(--fill) 100%);
@@ -142,7 +143,6 @@
     border-radius: var(--radius-sm);
     background: var(--bg-elevated);
     border: 1px solid var(--primary);
-    box-shadow: 2px 2px 0 var(--border-strong);
     cursor: pointer;
   }
   .track::-moz-range-track {

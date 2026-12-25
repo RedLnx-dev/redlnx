@@ -30,10 +30,13 @@
   import Button from '../atoms/Button.svelte';
   import KeyboardMap from '../molecules/KeyboardMap.svelte';
   import {
+    activeShortcutPreset,
+    applyShortcutPreset,
     captureShortcut,
     formatShortcut,
     fuzzyScore,
     listActions,
+    listShortcutPresets,
     resetAllShortcutOverrides,
     resetShortcutOverride,
     setShortcutOverride,
@@ -43,6 +46,7 @@
   } from '../lib/shortcut-bridge.js';
 
   const CONTEXTS = ['global', 'cull', 'develop', 'train'];
+  const PRESETS = listShortcutPresets();
 
   let { label } = $props();
   let revision = $state(0);
@@ -86,6 +90,18 @@
   });
 
   const conflictIds = $derived(new Set(conflict ? [conflict.id, ...conflict.ids] : []));
+  const currentPreset = $derived.by(() => {
+    void revision;
+    return activeShortcutPreset();
+  });
+
+  function choosePreset(id) {
+    if (id === 'custom') return;
+    applyShortcutPreset(id);
+    endCapture();
+    conflict = null;
+    overlap = null;
+  }
 
   function begin(id, context = null) {
     capturing = id;
@@ -179,7 +195,24 @@
       <p class="panel-title">{label('settings.keyboardShortcuts')}</p>
       <p>{label('settings.keyboardShortcutsDesc')}</p>
     </div>
-    <Button variant="secondary" size="sm" onclick={resetAll}>{label('settings.shortcutsResetAll')}</Button>
+    <div class="shortcut-head-actions">
+      <label class="shortcut-preset-field">
+        <span>{label('settings.shortcutsPreset')}</span>
+        <select
+          class="kit-select shortcut-preset"
+          value={currentPreset}
+          onchange={(event) => choosePreset(event.currentTarget.value)}
+        >
+          {#each PRESETS as preset (preset.id)}
+            <option value={preset.id}>{label(preset.labelKey)}</option>
+          {/each}
+          {#if currentPreset === 'custom'}
+            <option value="custom">{label('settings.shortcutsPresetCustom')}</option>
+          {/if}
+        </select>
+      </label>
+      <Button variant="secondary" size="sm" onclick={resetAll}>{label('settings.shortcutsResetAll')}</Button>
+    </div>
   </header>
 
   {#if conflict}
@@ -301,9 +334,28 @@
   }
   .shortcut-settings-head {
     display: flex;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-md);
+  }
+  .shortcut-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+  .shortcut-preset-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    color: var(--text-muted);
+    font: 700 var(--fs-2xs) var(--mono);
+    letter-spacing: var(--track-wide);
+    text-transform: uppercase;
+  }
+  .shortcut-preset {
+    min-width: calc(var(--space-xl) * 4.5);
   }
   .shortcut-settings-head p {
     margin: 0;

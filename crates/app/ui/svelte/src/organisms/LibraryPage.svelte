@@ -167,7 +167,7 @@
     </ResizablePane>
     <div
       class="lib-page-main"
-      class:filters-pushed={filterDrawer.open && filterDrawer.push}
+      class:filters-pushed={filterDrawer.open && filterDrawer.push && filterDrawer.mode !== 'catalog'}
       class:catalog-drawer={filterDrawer.mode === 'catalog'}
     >
       <div class="lib-page-view" style:display={libraryView.mode === 'grid' ? '' : 'none'}>

@@ -29,6 +29,8 @@ import {
 
 export {
   actionsForShortcut,
+  activeShortcutPreset,
+  applyShortcutPreset,
   captureShortcut,
   executeShortcutAction,
   formatShortcut,
@@ -36,6 +38,7 @@ export {
   getShortcutContext,
   installShortcutDispatcher,
   keyboardCaptured,
+  listShortcutPresets,
   resetAllShortcutOverrides,
   resetShortcutOverride,
   setShortcutOverride,

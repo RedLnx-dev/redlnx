@@ -300,6 +300,7 @@ fn history_columns(conn: &Connection) -> Result<HistoryColumns, String> {
 
 fn decode_settings(value: ValueRef<'_>) -> Result<String, String> {
     match value {
+        ValueRef::Null => Ok(String::new()),
         ValueRef::Text(bytes) => std::str::from_utf8(bytes)
             .map(str::to_owned)
             .map_err(|error| format!("settings text is not UTF-8: {error}")),

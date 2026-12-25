@@ -32,7 +32,7 @@ export function supportsNativeTitleBarSetting(platform = globalThis.navigator?.p
 }
 
 export function readNativeTitleBarEnabled() {
-  return getStoredValue(NATIVE_TITLE_BAR_KEY) === '1';
+  return getStoredValue(NATIVE_TITLE_BAR_KEY) !== '0';
 }
 
 function currentWindow(tauriApi = globalThis.window?.__TAURI__) {
