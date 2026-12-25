@@ -231,7 +231,8 @@
     if (!shown || category !== 'previews') return;
     untrack(() => {
       if (!previewsCfg) void loadPreviewsConfig();
-      if (!previewsStats && !previewsStatsLoading) void loadPreviewsStats();
+      // Read at every visit; the last sizes stay on screen meanwhile.
+      void loadPreviewsStats();
     });
   });
 
