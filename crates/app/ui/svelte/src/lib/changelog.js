@@ -63,6 +63,15 @@ export function parseChangelog(text) {
       pre.lines.push(raw.replace(/\s+$/, ''));
       continue;
     }
+    // Release art is an indented block and not a fenced one, its rows held
+    // together by no-break spaces between word joiners: version 0.42 shows the
+    // notes of a newer release and knows no code block, but still draws those.
+    if (raw.startsWith('    ') && blocks.length && (!open || open.kind === 'pre')) {
+      if (open) open.text += `\n${raw.slice(4)}`;
+      else blocks.push((open = { kind: 'pre', text: raw.slice(4) }));
+      continue;
+    }
+    if (open?.kind === 'pre') open = null;
     const line = raw.trim();
     if (!line || /^\[[^\]]+\]:\s/.test(line) || line.startsWith('|')) {
       open = null;
