@@ -131,12 +131,15 @@ export async function runScopedCatalogImport({ asWorkspace = false, ...options }
   try {
     const report = await libraryImportLrcatScoped({ path: manifest.path, ...options });
     catalogImport.report = { succeeded: 1, failed: 0, catalogs: [{ report }] };
-    catalogImport.manifest = null;
+    if (catalogImport.manifest === manifest) catalogImport.manifest = null;
     catalogImport.progress = null;
     bumpLibraryData();
     if (asWorkspace && report?.source_id) await workspaceFromSource(report.source_id);
   } catch (error) {
-    catalogImport.progress = { error: catalogImportError(error) };
+    const message = catalogImportError(error);
+    catalogImport.progress = { error: message };
+    // The dialog, closed while the import ran, cannot say how it ended.
+    if (catalogImport.manifest !== manifest) showToast(message, 'error');
   } finally {
     (await unlisten.catch(() => null))?.();
   }
@@ -145,8 +148,9 @@ export async function runScopedCatalogImport({ asWorkspace = false, ...options }
 export function closeCatalogSetup() {
   inspectToken += 1;
   catalogImport.manifest = null;
+  // Only the reading of a catalog stops here: an import goes on with its progress.
+  if (catalogImport.readingLabel) catalogImport.progress = null;
   catalogImport.readingLabel = '';
-  if (catalogImport.progress?.stage === 'read') catalogImport.progress = null;
 }
 
 export function openCatalogSync(source) {

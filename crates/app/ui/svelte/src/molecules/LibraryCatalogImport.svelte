@@ -44,7 +44,7 @@
   const target = $derived(
     sources.find((source) => String(source.id) === picked) ?? sources[0] ?? null,
   );
-  const busy = $derived(Boolean(catalogImport.progress));
+  const busy = $derived(Boolean(catalogImport.progress) && !catalogImport.progress.error);
 </script>
 
 <div class="lib-catalog-import">
