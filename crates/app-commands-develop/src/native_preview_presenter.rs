@@ -34,8 +34,8 @@ use redlnx_common::resource_budget::{self, Part, Permit, need};
 use redlnx_render::frame_context::FrameRegion;
 use redlnx_render::gpu::context::{self, ResidentSlot};
 use redlnx_render::presenter::display::{
-    self, ClipRect, ImagePlacement, OverlayDraw, SurfaceConfig, SurfaceDraw, SurfaceDrawOutcome,
-    ViewerBackdrop,
+    self, ClipRect, ClippingWarning, ImagePlacement, OverlayDraw, SurfaceConfig, SurfaceDraw,
+    SurfaceDrawOutcome, ViewerBackdrop,
 };
 use redlnx_render::presenter::dither::DitherMode;
 use redlnx_render::presenter::{
@@ -72,6 +72,10 @@ const PAN_WHOLE_FRAME_SHARE: f64 = 1.0 / 3.0;
 /// Region layers kept behind the front one; the oldest goes first.
 const REGION_HISTORY: usize = 2;
 
+/// Stripe of a clipping or gamut mark, in CSS pixels, as `ClippingFilter.svelte`
+/// draws it on the compressed route.
+const MARK_STRIPE: f64 = 4.0;
+
 /// Whether a chain developing `width`×`height` pixels fits the render part
 /// and the room the driver reports.
 pub(crate) fn region_chain_fits(width: u32, height: u32) -> bool {
@@ -106,6 +110,7 @@ struct NativeViewport {
     viewer_background: NativeViewerBackdrop,
     viewer_rect: Option<NativeViewerRect>,
     compare: CompareView,
+    clipping: ClippingWarning,
 }
 
 /// How the viewer composes the parked baseline with the edit.
@@ -167,6 +172,7 @@ impl Default for NativeViewport {
             },
             viewer_rect: None,
             compare: CompareView::Off,
+            clipping: ClippingWarning::default(),
         }
     }
 }
@@ -545,6 +551,13 @@ impl ViewerBackdropFact {
     }
 }
 
+/// The clipped pixels the viewer marks ([`ClippingWarning`]).
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+struct ClippingFact {
+    highlights: bool,
+    shadows: bool,
+}
+
 /// The transparent viewer includes padding outside the photo's fit rectangle.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 struct NativeViewerRect {
@@ -598,6 +611,8 @@ pub struct NativeViewportCommand {
     viewer_backdrop: ViewerBackdropFact,
     #[serde(default)]
     viewer_rect: Option<NativeViewerRect>,
+    #[serde(default)]
+    clipping: ClippingFact,
 }
 
 struct SurfaceState {
@@ -1966,6 +1981,8 @@ impl PresenterOwner {
                     dither: DitherMode::InterleavedGradient,
                     cm: crate::display_cm::frame_matrix(monitor, current.base.display_profile()),
                     backdrop: Some(state.viewport.viewer_background.color),
+                    clipping: ClippingWarning::default(),
+                    stripe: 1,
                 };
                 let rgba = display::render_roi_format_layered(
                     &ctx,
@@ -2192,6 +2209,10 @@ impl PresenterOwner {
             viewer_background,
             viewer_rect: command.viewer_rect,
             compare,
+            clipping: ClippingWarning {
+                highlights: command.clipping.highlights,
+                shadows: command.clipping.shadows,
+            },
         };
         state.pan_lead = pan_lead(&previous, &state.viewport);
         let resized = (previous.surface_w, previous.surface_h)
@@ -3003,6 +3024,8 @@ fn draw_current(
         dither: DitherMode::InterleavedGradient,
         cm: crate::display_cm::frame_matrix(monitor, base.display_profile()),
         backdrop: Some(viewport.viewer_background.color),
+        clipping: viewport.clipping,
+        stripe: (MARK_STRIPE * viewport.dpr).round() as u32,
     };
     let size = (draw.surface_width, draw.surface_height);
     let configure_first = surface.configure_first(size);

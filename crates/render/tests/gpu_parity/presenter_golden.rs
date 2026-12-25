@@ -199,6 +199,8 @@ fn bgra_and_rgba_targets_return_identical_logical_colors() {
         dither: DitherMode::Off,
         cm: Some(wide_gamut_matrix()),
         backdrop: None,
+        clipping: Default::default(),
+        stripe: 1,
     };
     let rgba = render_offscreen_format(ctx, &frame, wgpu::TextureFormat::Rgba8Unorm, &draw)
         .expect("RGBA display target");

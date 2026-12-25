@@ -24,8 +24,9 @@
 -->
 
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, setContext } from 'svelte';
   import Button from './atoms/Button.svelte';
+  import ClippingFilter from './atoms/ClippingFilter.svelte';
   import { manualEditStore, manualEdit } from './lib/store-bridge.js';
   import { listen } from '../../core/tauri.js';
   import BasicPanel from './BasicPanel.svelte';
@@ -223,6 +224,16 @@
   let sectionLayout = $state(loadSectionLayout(DEFAULT_LAYOUT));
   let hiddenSections = $state(loadHiddenSections(HIDEABLE_SECTIONS));
   let customizing = $state(false);
+
+  // The ends of the histogram whose clipped pixels the photo shows.
+  let peek = $state(null);
+  setContext('preview-clipping', (end) => (peek = end));
+  const highlights = $derived(scopesSettings.clipHighlights || peek === 'highlights');
+  const shadows = $derived(scopesSettings.clipShadows || peek === 'shadows');
+  const clipping = $derived(
+    [highlights && 'highlights', shadows && 'shadows'].filter(Boolean).join(' '),
+  );
+  const filterId = $derived(`me-clip-${clipping.replace(' ', '-')}`);
 
   const openFor = (side) => (side === 'left' ? leftOpen : rightOpen);
   const sideOf = (id) => (sectionLayout.left.includes(id) ? 'left' : 'right');
@@ -549,7 +560,15 @@
     const lockRatio = registerShortcutHandler('develop.cropLockRatio', { run: toggleAspectLock });
     const guide = registerShortcutHandler('develop.cropGuide', { run: cycleCropGuide });
     const straighten = registerShortcutHandler('develop.autoStraighten', { run: () => void autoStraighten() });
+    const clip = registerShortcutHandler('develop.clipping', {
+      run: () => {
+        peek = null;
+        const on = !scopesSettings.clipHighlights && !scopesSettings.clipShadows;
+        scopesSettings = saveScopesSettings({ ...scopesSettings, clipHighlights: on, clipShadows: on });
+      },
+    });
     return () => {
+      clip();
       cropTool();
       lockRatio();
       guide();
@@ -759,6 +778,8 @@
         class:is-side-tb={comparePanes === 'tb'}
         data-viewer-background={activeViewerBackground.key}
         style:--me-viewer-bg={activeViewerBackground.token}
+        data-clipping={clipping || undefined}
+        style:--me-clipping={clipping ? `url(#${filterId})` : null}
         use:openOnEmptyClick
         use:backdropBackgroundMenu
         use:radialTarget
@@ -767,6 +788,11 @@
           <ComparePane image={previewImg} />
         {/if}
         <div class="manual-edit-preview-pane">
+          {#if clipping}
+            {#key filterId}
+              <ClippingFilter id={filterId} {highlights} {shadows} />
+            {/key}
+          {/if}
           <img
             bind:this={previewImg}
             id="me-svelte-preview-image"
@@ -1034,6 +1060,11 @@
     position: relative;
     flex: 1;
     min-height: 0;
+  }
+
+  :global(body:not(.native-preview-presented)) .manual-edit-preview-area[data-clipping]
+    :global(:is(.manual-edit-preview-image, img.me-compare-fallback, .me-compare-fallback img, .me-reference-still)) {
+    filter: var(--me-clipping);
   }
 
   .me-svelte-empty-hint {

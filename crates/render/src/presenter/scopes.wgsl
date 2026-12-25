@@ -80,7 +80,10 @@ fn chroma_cell(num: i32, denominator: i32) -> u32 {
     return min(u32(scaled / (2 * denominator)), VECTORSCOPE_SIZE - 1u);
 }
 
-fn absorb(index: u32) {
+// `scope_readout::BLACK_CODE`.
+const BLACK_CODE: u32 = 10u;
+
+fn absorb(index: u32) -> bool {
     let rgb = frame[index].rgb;
     let code = vec3<u32>(code_for(rgb.r), code_for(rgb.g), code_for(rgb.b));
     let luma = luma_code(code);
@@ -116,6 +119,7 @@ fn absorb(index: u32) {
             + chroma_cell(cb, 18556 * 255);
         atomicAdd(&vectorscope[cell], 1u);
     }
+    return all(code <= vec3(BLACK_CODE));
 }
 
 @compute @workgroup_size(64)
@@ -133,9 +137,14 @@ fn bin(
     let group_index = group.y * params.groups_x + group.x;
     var index = group_index * 64u + local;
     let total = params.frame_w * params.frame_h;
+    var black = 0u;
     while (index < total) {
-        absorb(index);
+        black += select(0u, 1u, absorb(index));
         index += params.total_threads;
+    }
+    // Counted outside the four planes, which the waveform can replace.
+    if ((params.demand & WANT_HISTOGRAM) != 0u && black > 0u) {
+        atomicAdd(&histogram[4u * BINS], black);
     }
     workgroupBarrier();
 

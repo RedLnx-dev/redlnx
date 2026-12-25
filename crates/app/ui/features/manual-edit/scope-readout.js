@@ -76,6 +76,7 @@ export function parseScopeReadout(body) {
     sourceTier: TIERS[view.getUint8(40)] ?? 'unknown',
     quality: QUALITIES[qualityRank] ?? 'unknown',
     qualityRank,
+    hasBlack: view.getUint8(46) !== 0,
     domain: {
       primaries: view.getUint8(42) === 1 ? 'srgb' : 'unknown',
       transfer: view.getUint8(43) === 1 ? 'srgb' : 'unknown',

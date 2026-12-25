@@ -24,6 +24,7 @@
 -->
 
 <script>
+  import { getContext } from 'svelte';
   import HistogramControl from './HistogramControl.svelte';
   import ScopeCanvas from './ScopeCanvas.svelte';
   import ScopeTabs from './ScopeTabs.svelte';
@@ -74,10 +75,33 @@
     })),
   );
 
+  // The ends of the histogram: each toggles its warning on the photo, and is
+  // lit when the photo clips there.
+  const preview = getContext('preview-clipping');
+  const channels = $derived(['r', 'g', 'b'].filter((key) => readout?.histogram?.[key]?.[255] > 0).join(''));
+  const ends = $derived([
+    {
+      key: 'shadows',
+      setting: 'clipShadows',
+      label: t('manualEdit.scopes.clipShadows'),
+      clipped: readout?.hasBlack,
+    },
+    {
+      key: 'highlights',
+      setting: 'clipHighlights',
+      label: t('manualEdit.scopes.clipHighlights'),
+      clipped: channels.length > 0,
+    },
+  ]);
+
   $effect(() => {
     if (!open) return;
     readout = null;
-    return onScopes((next) => { readout = next; });
+    const unsubscribe = onScopes((next) => { readout = next; });
+    return () => {
+      unsubscribe();
+      if (part === 'histogram') preview?.(null);
+    };
   });
 </script>
 
@@ -95,14 +119,37 @@
       </div>
     </div>
     {/if}
-    <HistogramControl>
-      <ScopeCanvas
-        type="histogram"
-        scopes={readout}
-        histogramMode={settings.histogramView}
-        visible={open}
-      />
-    </HistogramControl>
+    <!-- The canvas always plots code zero at the left edge. -->
+    <div class="histogram-stage" dir="ltr">
+      <HistogramControl>
+        <ScopeCanvas
+          type="histogram"
+          scopes={readout}
+          histogramMode={settings.histogramView}
+          visible={open}
+        />
+      </HistogramControl>
+      {#each ends as end (end.key)}
+        <button
+          type="button"
+          class="clip-end {end.key}"
+          class:clipped={end.clipped}
+          data-channels={end.key === 'highlights' ? channels : undefined}
+          aria-label={end.label}
+          title={end.label}
+          aria-pressed={settings[end.setting]}
+          onpointerenter={(event) => event.pointerType !== 'touch' && preview?.(end.key)}
+          onpointerleave={() => preview?.(null)}
+          onpointercancel={() => preview?.(null)}
+          onclick={() => {
+            preview?.(null);
+            save({ ...settings, [end.setting]: !settings[end.setting] });
+          }}
+        >
+          <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 2 9 8.5H1Z" /></svg>
+        </button>
+      {/each}
+    </div>
     {#if !bare}
     <div
       class="height-handle"
@@ -156,9 +203,55 @@
     min-width: 0;
     container-type: inline-size;
   }
-  .scope-stage {
+  .scope-stage,
+  .histogram-stage {
     position: relative;
   }
+  .clip-end {
+    position: absolute;
+    inset-block-start: var(--space-3xs);
+    display: grid;
+    place-items: center;
+    width: var(--space-lg);
+    height: var(--space-lg);
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .clip-end.shadows {
+    inset-inline-start: var(--space-3xs);
+  }
+  .clip-end.highlights {
+    inset-inline-end: var(--space-3xs);
+  }
+  .clip-end:hover,
+  .clip-end:focus-visible {
+    background: var(--surface-hover);
+    outline: none;
+  }
+  .clip-end[aria-pressed='true'] {
+    border-color: currentColor;
+    background: var(--bg-input);
+  }
+  .clip-end svg {
+    width: var(--space-sm);
+    height: var(--space-sm);
+    fill: none;
+    stroke: currentColor;
+  }
+  .clip-end.clipped svg {
+    fill: currentColor;
+  }
+  .clip-end.clipped { color: var(--text-bright); }
+  .clip-end[data-channels='r'] { color: var(--slider-swatch-red); }
+  .clip-end[data-channels='g'] { color: var(--slider-swatch-green); }
+  .clip-end[data-channels='b'] { color: var(--slider-swatch-blue); }
+  .clip-end[data-channels='rg'] { color: var(--slider-swatch-yellow); }
+  .clip-end[data-channels='rb'] { color: var(--slider-swatch-magenta); }
+  .clip-end[data-channels='gb'] { color: var(--slider-swatch-aqua); }
   .height-handle {
     height: var(--space-2xs);
     border-bottom: 1px solid var(--border);

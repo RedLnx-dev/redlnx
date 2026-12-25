@@ -40,11 +40,23 @@ struct DisplayParams {
     m10: f32, m11: f32, m12: f32,
     m20: f32, m21: f32, m22: f32,
     overlay: u32,
+    // Rotation cosine and sine, then the histogram's linear thresholds: above
+    // `scope_readout::BLACK_CODE`, and code 255.
     rotation: vec4<f32>,
     backdrop: vec4<f32>,
     source_quad: array<vec4<f32>, 4>,
+    // x marks clipped highlights, y clipped shadows, z applies the soft proof,
+    // w is the width of a mark's stripe.
+    clipping: vec4<u32>,
 }
 
+// A mark is striped in two tones: one colour alone disappears on a subject of
+// that colour, and red and blue are not told apart by every eye. The highlights
+// carry a dark stripe, the shadows a light one that leans the other way.
+const CLIPPED_HIGHLIGHT = vec3<f32>(0.9, 0.16, 0.2);
+const CLIPPED_HIGHLIGHT_STRIPE = vec3<f32>(0.15, 0.02, 0.03);
+const CLIPPED_SHADOW = vec3<f32>(0.16, 0.42, 0.95);
+const CLIPPED_SHADOW_STRIPE = vec3<f32>(0.66, 0.8, 1.0);
 @group(0) @binding(0) var<storage, read> frame: array<vec4<f32>>;
 @group(0) @binding(1) var<uniform> params: DisplayParams;
 
@@ -94,6 +106,11 @@ fn dither_noise(mode: u32, px: vec2<u32>) -> f32 {
             return 0.5;
         }
     }
+}
+
+fn striped(p: vec2<f32>, lean: f32, tone: vec3<f32>, stripe: vec3<f32>) -> vec4<f32> {
+    let along = fract((p.x + lean * p.y) / f32(2u * params.clipping.w));
+    return vec4(select(stripe, tone, along < 0.5), 1.0);
 }
 
 // Bilinear on texel centres, in linear light: the resident tier is rarely the
@@ -151,6 +168,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         }
     }
     var rgb = sample_frame(u, v);
+    // The same 8-bit codes the histogram counts, before the monitor's matrix:
+    // a highlight with any channel at 255, a shadow with all three at the tone
+    // curve's black (`scope_readout::BLACK_CODE`).
+    if (any(params.clipping.xy != vec2(0u))) {
+        if (params.clipping.x == 1u && any(rgb >= params.rotation.www)) {
+            return striped(p, 1.0, CLIPPED_HIGHLIGHT, CLIPPED_HIGHLIGHT_STRIPE);
+        }
+        if (params.clipping.y == 1u && all(rgb < params.rotation.zzz)) {
+            return striped(p, -1.0, CLIPPED_SHADOW, CLIPPED_SHADOW_STRIPE);
+        }
+    }
     if (params.cm_present == 1u) {
         rgb = cm_apply(
             rgb,

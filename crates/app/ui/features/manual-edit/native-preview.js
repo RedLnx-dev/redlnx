@@ -83,6 +83,12 @@ function viewerBackdrop(areaEl) {
   return { key, rgba: [...(rgb || [40, 40, 42]), 255] };
 }
 
+// The viewer element names the ends whose clipped pixels it marks.
+function clippingWarning(areaEl) {
+  const ends = (areaEl.dataset.clipping || '').split(' ');
+  return { highlights: ends.includes('highlights'), shadows: ends.includes('shadows') };
+}
+
 export function setupNativePreview({
   areaEl,
   imageEl,
@@ -275,6 +281,7 @@ export function setupNativePreview({
       splitPosition: state.splitPosition ?? 0.5,
       compareRect: beside ? nativePaneRect(beside) : null,
       viewerBackdrop: viewerBackdrop(areaEl),
+      clipping: clippingWarning(areaEl),
     }, wait);
   }
 
@@ -336,7 +343,7 @@ export function setupNativePreview({
   const mutation = new MutationObserver(schedule);
   mutation.observe(areaEl, {
     attributes: true,
-    attributeFilter: ['class', 'data-viewer-background'],
+    attributeFilter: ['class', 'data-viewer-background', 'data-clipping'],
   });
   const section = areaEl.closest?.('.content-section');
   if (section) mutation.observe(section, { attributes: true, attributeFilter: ['class'] });

@@ -80,6 +80,14 @@ impl ViewerBackdrop {
     }
 }
 
+/// Which clipped pixels the draw marks. The frame, its scopes and exports are
+/// untouched.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ClippingWarning {
+    pub highlights: bool,
+    pub shadows: bool,
+}
+
 /// Everything one draw needs beside the frame itself.
 #[derive(Clone, Copy, Debug)]
 pub struct SurfaceDraw {
@@ -96,6 +104,9 @@ pub struct SurfaceDraw {
     pub dither: DitherMode,
     pub cm: Option<[[f32; 3]; 3]>,
     pub backdrop: Option<ViewerBackdrop>,
+    pub clipping: ClippingWarning,
+    /// Width in surface pixels of the stripes the marks are drawn in.
+    pub stripe: u32,
 }
 
 /// A device texture drawn over the base frame in the same pass, in order. Used
@@ -161,6 +172,7 @@ struct GpuParams {
     rotation: [f32; 4],
     backdrop: [f32; 4],
     source_quad: [[f32; 4]; 4],
+    clipping: [u32; 4],
 }
 
 impl GpuParams {
@@ -170,6 +182,7 @@ impl GpuParams {
             None => (0_u32, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
         };
         let radians = draw.rotation_degrees.to_radians();
+        let thresholds = crate::scope_readout::srgb_code_thresholds();
         Self {
             frame_w: frame.0,
             frame_h: frame.1,
@@ -203,12 +216,23 @@ impl GpuParams {
                     0.0,
                 ]
             }),
-            rotation: [radians.cos(), radians.sin(), 0.0, 0.0],
+            rotation: [
+                radians.cos(),
+                radians.sin(),
+                thresholds[usize::from(crate::scope_readout::BLACK_CODE)],
+                thresholds[254],
+            ],
             backdrop: draw
                 .backdrop
                 .map(ViewerBackdrop::encoded)
                 .map(|rgb| [rgb[0], rgb[1], rgb[2], 1.0])
                 .unwrap_or([0.0; 4]),
+            clipping: [
+                u32::from(draw.clipping.highlights),
+                u32::from(draw.clipping.shadows),
+                0,
+                draw.stripe.max(1),
+            ],
         }
     }
 }
@@ -424,6 +448,8 @@ fn warm_inner(ctx: &GpuContext) -> bool {
         dither: DitherMode::Off,
         cm: None,
         backdrop: None,
+        clipping: ClippingWarning::default(),
+        stripe: 1,
     };
     for format in SURFACE_FORMATS {
         if let Err(error) = render_offscreen_format(ctx, &frame, format, &draw) {
@@ -522,6 +548,8 @@ pub fn render_offscreen(
         dither,
         cm,
         backdrop: None,
+        clipping: ClippingWarning::default(),
+        stripe: 1,
     };
     render_offscreen_format(ctx, frame, wgpu::TextureFormat::Rgba8Unorm, &draw)
 }

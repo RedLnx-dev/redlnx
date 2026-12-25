@@ -92,9 +92,10 @@ fn counter_buffer(ctx: &GpuContext, label: &str, len: usize) -> wgpu::Buffer {
 }
 
 fn build_counters(ctx: &GpuContext) -> Counters {
-    let total = HISTOGRAM_LEN + WAVEFORM_LEN + VECTORSCOPE_LEN;
+    // One word after the four planes counts the pixels at the tone curve's black.
+    let total = HISTOGRAM_LEN + 1 + WAVEFORM_LEN + VECTORSCOPE_LEN;
     Counters {
-        histogram: counter_buffer(ctx, "redlnx-scopes-histogram", HISTOGRAM_LEN),
+        histogram: counter_buffer(ctx, "redlnx-scopes-histogram", HISTOGRAM_LEN + 1),
         waveform: counter_buffer(ctx, "redlnx-scopes-waveform", WAVEFORM_LEN),
         vectorscope: counter_buffer(ctx, "redlnx-scopes-vectorscope", VECTORSCOPE_LEN),
         staging: ctx.device.create_buffer(&wgpu::BufferDescriptor {
@@ -291,7 +292,7 @@ fn start_bin(
             label: Some("redlnx-scopes"),
         });
     let plan = [
-        (&counters.histogram, HISTOGRAM_LEN, demand.histogram),
+        (&counters.histogram, HISTOGRAM_LEN + 1, demand.histogram),
         (&counters.waveform, 4 * waveform_plane, demand.waveform),
         (&counters.vectorscope, VECTORSCOPE_LEN, demand.vectorscope),
     ];
@@ -405,6 +406,11 @@ fn poll_bin(mut pending: PendingBin) -> BinPoll {
     };
     let histogram =
         take(pending.spans[0]).and_then(|flat| ChannelBins::from_planes(&flat, HISTOGRAM_BINS));
+    let has_black = histogram.is_some()
+        && crate::scope_readout::has_black(
+            u64::from(counts[HISTOGRAM_LEN]),
+            u64::from(pending.width) * u64::from(pending.height),
+        );
     let waveform_plane = pending.columns as usize * HISTOGRAM_BINS;
     let waveform = take(pending.spans[1])
         .and_then(|flat| ChannelBins::from_planes(&flat, waveform_plane))
@@ -420,6 +426,7 @@ fn poll_bin(mut pending: PendingBin) -> BinPoll {
         width: pending.width,
         height: pending.height,
         pixels_covered: u64::from(pending.width) * u64::from(pending.height),
+        has_black,
         histogram,
         waveform,
         vectorscope,

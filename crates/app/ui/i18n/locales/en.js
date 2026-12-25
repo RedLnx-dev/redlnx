@@ -2208,6 +2208,8 @@ export const messages = {
       "vectorscope": "Vectorscope",
       "skinToneGuide": "Show skin tone guide",
       "resizeHistogram": "Drag to resize the histogram",
+      "clipHighlights": "Show clipped highlights",
+      "clipShadows": "Show clipped shadows",
       "histogramViews": {
         "overlay": "Overlay",
         "luma": "Luma",
@@ -2955,6 +2957,7 @@ export const messages = {
       "beforeAfter": "Before / after",
       "compareCycle": "Cycle compare views",
       "referenceView": "Reference view",
+      "clipping": "Clipping warning",
       "temporaryZoom": "Hold temporary 1:1 zoom",
       "brushLarger": "Increase brush size",
       "brushSmaller": "Decrease brush size",

@@ -60,6 +60,7 @@ pub const CPU_SAMPLE_BUDGET: u64 = 64 * 1024;
 /// 24..32  coherence   u64
 /// 32..40  pixels      u64
 /// 40..46  tier, quality, primaries, transfer, white, range (u8 each)
+/// 46      histogram includes an RGB black sample (u8)
 /// 48..56  histogram bins, waveform columns/bins, vectorscope size (u16)
 /// 64..                buckets, little-endian u32, in flag order:
 ///                       histogram   4 * 256
@@ -191,7 +192,7 @@ pub fn encode(pending: &PendingReadout) -> Vec<u8> {
         readout.domain.transfer as u8,
         readout.domain.white_point as u8,
         readout.domain.range as u8,
-        0,
+        u8::from(readout.has_black),
         0,
     ]);
     for value in [

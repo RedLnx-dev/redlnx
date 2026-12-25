@@ -27,6 +27,8 @@ export const DEFAULT_SCOPES_SETTINGS = Object.freeze({
   histogramView: 'overlay',
   scopeType: 'waveform',
   showSkinToneGuide: true,
+  clipHighlights: false,
+  clipShadows: false,
 });
 
 const STORAGE_KEY = 'redlnx.manualEdit.scopes.workspace.v2';
@@ -40,6 +42,8 @@ export function normalizeScopesSettings(value) {
       ? value.scopeType
       : DEFAULT_SCOPES_SETTINGS.scopeType,
     showSkinToneGuide: true,
+    clipHighlights: value?.clipHighlights === true,
+    clipShadows: value?.clipShadows === true,
   };
 }
 

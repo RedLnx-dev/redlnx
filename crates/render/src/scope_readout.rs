@@ -191,6 +191,9 @@ pub struct ScopeReadout {
     pub width: u32,
     pub height: u32,
     pub pixels_covered: u64,
+    /// More samples than any photo has by chance sit at or under [`BLACK_CODE`]
+    /// in all three channels.
+    pub has_black: bool,
     pub histogram: Option<ChannelBins>,
     pub waveform: Option<Waveform>,
     pub vectorscope: Option<Vec<u32>>,
@@ -207,6 +210,7 @@ impl ScopeReadout {
             width,
             height,
             pixels_covered: 0,
+            has_black: false,
             histogram: None,
             waveform: None,
             vectorscope: None,
@@ -277,6 +281,7 @@ impl ScopeReadout {
             width: width as u32,
             height: height as u32,
             pixels_covered: (width * height) as u64,
+            has_black: has_black(total.black, (width * height) as u64),
             histogram: total.histogram,
             waveform: total.waveform.map(|channels| Waveform {
                 columns: columns as u32,
@@ -341,6 +346,7 @@ impl SampleGrid {
 }
 
 struct Accum {
+    black: u64,
     histogram: Option<ChannelBins>,
     waveform: Option<ChannelBins>,
     vectorscope: Option<Vec<u32>>,
@@ -349,6 +355,7 @@ struct Accum {
 impl Accum {
     fn zeroed(demand: ScopeDemand, columns: usize) -> Self {
         Self {
+            black: 0,
             histogram: demand
                 .histogram
                 .then(|| ChannelBins::zeroed(HISTOGRAM_BINS)),
@@ -362,6 +369,7 @@ impl Accum {
     }
 
     fn merged(mut self, other: Self) -> Self {
+        self.black += other.black;
         if let (Some(dst), Some(src)) = (self.histogram.as_mut(), other.histogram.as_ref()) {
             dst.merge(src);
         }
@@ -387,6 +395,7 @@ impl Accum {
                 luma_code(code) as usize,
             ];
             if let Some(histogram) = self.histogram.as_mut() {
+                self.black += u64::from(code.iter().all(|channel| *channel <= BLACK_CODE));
                 histogram.r[bins[0]] += 1;
                 histogram.g[bins[1]] += 1;
                 histogram.b[bins[2]] += 1;
@@ -429,6 +438,19 @@ fn chroma_cell(num: i32, denominator: i32) -> usize {
         return 0;
     }
     (scaled as usize / (2 * denominator) as usize).min(VECTORSCOPE_SIZE - 1)
+}
+
+/// The darkest a photo gets on screen: the tone curve's own black lands on code
+/// 8 to 10 by its contrast (measured on reference renders), never on 0. A pixel
+/// with no channel above it has no detail left.
+pub const BLACK_CODE: u8 = 10;
+
+/// Blocked shadows are told once they are more than one pixel in this many:
+/// any photo has a few.
+const BLACK_ONE_IN: u64 = 2000;
+
+pub(crate) fn has_black(black: u64, covered: u64) -> bool {
+    black * BLACK_ONE_IN > covered
 }
 
 pub fn srgb_code_thresholds() -> &'static [f32; 255] {
