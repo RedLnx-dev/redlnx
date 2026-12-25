@@ -169,6 +169,9 @@ pub fn watermark_library_import(source_path: String) -> Result<String, String> {
 }
 
 pub struct WatermarkContext<'a> {
+    /// The photo itself, whose sidecar may say its copyright; `None` for a
+    /// sample.
+    pub photo: Option<&'a Path>,
     pub exif: &'a ExifMetadata,
     pub source_stem: &'a str,
     /// EXIF capture date already normalized to `YYYY-MM-DD`, or empty.
@@ -197,12 +200,43 @@ pub fn capture_date(date_taken: Option<&str>) -> String {
 /// Tokens: `{copyright}` `{date}` `{year}` `{name}`. An unknown token is left
 /// verbatim so a typo shows up in the export instead of eating the text.
 pub fn expand_template(template: &str, ctx: &WatermarkContext) -> String {
-    let copyright = ctx
-        .exif
-        .raw_tags
-        .get("Copyright")
-        .or_else(|| ctx.exif.raw_tags.get("Artist"))
-        .map(|value| value.trim())
+    // Read only for a mark that shows it.
+    let own = ctx
+        .photo
+        .filter(|_| template.contains("{copyright}"))
+        .and_then(redlnx_app::iptc_authoring::sidecar_copyright);
+    let copyright = own
+        .as_deref()
+        .or_else(|| {
+            ctx.exif
+                .copyright
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .or_else(|| {
+            ctx.exif
+                .raw_tags
+                .get("Copyright")
+                .map(String::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .or_else(|| {
+            ctx.exif
+                .artist
+                .as_deref()
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
+        .or_else(|| {
+            ctx.exif
+                .raw_tags
+                .get("Artist")
+                .map(String::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        })
         .unwrap_or_default();
     template
         .replace("{copyright}", copyright)

@@ -1320,12 +1320,12 @@ impl ManualExportEncoding {
 fn resolve_export_watermark(
     photo_path: &Path,
     watermark_name: Option<&str>,
-    format: OutputFormat,
+    encoding: ManualExportEncoding,
 ) -> Result<Option<redlnx_render::watermark::WatermarkSpec>, String> {
     use crate::tauri_commands::watermark::{WatermarkContext, WatermarkRequest};
 
     let selected = crate::tauri_commands::watermark_library::selected(watermark_name)?;
-    let request = WatermarkRequest::inherited(true, format, selected.as_ref());
+    let request = WatermarkRequest::inherited(true, encoding.format, selected.as_ref());
     if !request.wants_mark() {
         return Ok(None);
     }
@@ -1333,6 +1333,7 @@ fn resolve_export_watermark(
     let exif = RawProcessor::new().extract_exif_metadata(photo_path);
     let date = crate::tauri_commands::watermark::capture_date(exif.date_taken.as_deref());
     let ctx = WatermarkContext {
+        photo: Some(photo_path),
         exif: &exif,
         source_stem: photo_path
             .file_stem()
@@ -1563,7 +1564,7 @@ pub async fn export_current_jpg(
             }
 
             let watermark =
-                resolve_export_watermark(&photo_path, watermark_name.as_deref(), encoding.format)?;
+                resolve_export_watermark(&photo_path, watermark_name.as_deref(), encoding)?;
             let mut options = RenderOptions {
                 format: OutputFormat::Jpeg,
                 quality: 92,
@@ -2621,6 +2622,73 @@ pub(crate) async fn history_steps(state: &AppState) -> Result<Vec<DevelopHistory
             adjustments: step.adjustments,
         })
         .collect())
+}
+
+/// Name `adjustments`, the develop of the open photo, as a version of it.
+#[tauri::command]
+pub async fn name_develop_version(
+    state: State<'_, AppState>,
+    name: String,
+    adjustments: DevelopSettings,
+    expected_photo_path: Option<String>,
+) -> Result<(), String> {
+    // On the heap, as [`save_xmp_sidecar`]'s future.
+    Box::pin(name_version(&state, name, adjustments, expected_photo_path)).await
+}
+
+async fn name_version(
+    state: &AppState,
+    name: String,
+    adjustments: DevelopSettings,
+    expected_photo_path: Option<String>,
+) -> Result<(), String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("a version needs a name".into());
+    }
+    let snapshot = snapshot_xmp_save(&state.manual_edit)?;
+    check_save_path(&snapshot, expected_photo_path.as_deref())?;
+    let photo_path = snapshot.photo_path;
+    let mask_assets = bound_mask_assets(state, &photo_path).await?;
+    let store = master_develop_store(state, super::library::library_pool(), &photo_path).await?;
+    let _writing = sidecar_writes().lock().await;
+    store
+        .name_history_version(
+            &photo_path,
+            adjustments,
+            name.to_string(),
+            chrono::Utc::now(),
+            mask_assets,
+        )
+        .await
+        .map_err(|error| format!("failed to save the version: {error}"))
+}
+
+/// Give a version of the open photo another name, or take it off the list with
+/// none: its step stays in the history. A name is not a develop, so a photo that
+/// has got copies since keeps the versions it had.
+#[tauri::command]
+pub async fn label_develop_version(
+    state: State<'_, AppState>,
+    step_id: String,
+    name: Option<String>,
+    expected_photo_path: Option<String>,
+) -> Result<(), String> {
+    let snapshot = snapshot_xmp_save(&state.manual_edit)?;
+    check_save_path(&snapshot, expected_photo_path.as_deref())?;
+    let name = name
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty());
+    let pool = super::library::library_pool()
+        .await
+        .map_err(|error| format!("history persistence could not start: {error}"))?;
+    let store =
+        redlnx_catalog::Store::new(pool).with_collateral_placement(state.collateral_placement()?);
+    let _writing = sidecar_writes().lock().await;
+    store
+        .label_history_step(&snapshot.photo_path, &step_id, name)
+        .await
+        .map_err(|error| format!("failed to change the version: {error}"))
 }
 
 /// Name `adjustments`, the develop of the open photo, as a version of it.

@@ -76,6 +76,90 @@ pub(crate) struct ExifFields {
     pub gps: Vec<ExifField>,
 }
 
+/// Generated matrix profiles also identify the encoder in the ICC creator,
+/// description and copyright. Keep the licence and all colour data in place.
+pub(crate) fn export_icc(
+    profile: Option<crate::color::OutputProfile>,
+    metadata: Option<&ExportMetadata>,
+) -> Cow<'static, [u8]> {
+    let mut bytes = match profile {
+        Some(profile) => crate::icc::icc_bytes(profile),
+        None => Cow::Owned(crate::icc::linear_rec2020_icc()),
+    };
+    if metadata.is_some_and(|m| m.exif.is_none() && m.xmp.is_none()) {
+        let data = bytes.to_mut();
+        data[80..84].fill(0);
+        // Only the generated v2 desc and text tags carry a product name.
+        let count = u32::from_be_bytes(data[128..132].try_into().unwrap()) as usize;
+        for at in (132..132 + 12 * count).step_by(12) {
+            let header = match &data[at..at + 4] {
+                b"desc" => 12,
+                b"cprt" => 8,
+                _ => continue,
+            };
+            let offset = u32::from_be_bytes(data[at + 4..at + 8].try_into().unwrap()) as usize;
+            let text = &mut data[offset + header..];
+            if text.starts_with(b"RedLnx ") {
+                text[..7].fill(b' ');
+            }
+        }
+    }
+    bytes
+}
+
+/// The creator and the copyright of the photo's sidecar stand over the ones the
+/// camera wrote, in EXIF as in the packet beside it.
+pub(crate) fn credit_from_packet(exif: &mut ExifMetadata, packet: Option<&[u8]>) {
+    let fields = packet
+        .and_then(|packet| std::str::from_utf8(packet).ok())
+        .and_then(|packet| redlnx_xmp::read_iptc(packet).ok());
+    if let Some(mut fields) = fields {
+        exif.artist = fields.remove("creator").or(exif.artist.take());
+        exif.copyright = fields.remove("copyright").or(exif.copyright.take());
+    }
+}
+
+/// Assemble export EXIF and XMP metadata from the source file, its sidecar
+/// (when present) and optional catalog-only IPTC fields (`in_xmp = false`).
+///
+/// A field the sidecar holds wins; the catalog's fill in the ones it does not.
+/// Location privacy stripping runs downstream in [`xmp_packet`] and
+/// [`exif_fields`], identically for sidecar and catalog-sourced fields.
+pub fn build_export_metadata(
+    raw_path: &std::path::Path,
+    mut exif: ExifMetadata,
+    catalog_iptc: Option<&redlnx_xmp::IptcFields>,
+) -> ExportMetadata {
+    let sidecar =
+        redlnx_xmp::existing_sidecar_path(raw_path).and_then(|path| std::fs::read(path).ok());
+    let xmp = match (sidecar, catalog_iptc.filter(|fields| !fields.is_empty())) {
+        (None, Some(fields)) => redlnx_xmp::apply_iptc_to_packet(None, fields)
+            .map(String::into_bytes)
+            .ok(),
+        (Some(bytes), Some(fields)) => {
+            let merged = std::str::from_utf8(&bytes).ok().and_then(|text| {
+                let mut missing = fields.clone();
+                for key in redlnx_xmp::read_iptc(text).ok()?.keys() {
+                    missing.remove(key);
+                }
+                (!missing.is_empty())
+                    .then(|| redlnx_xmp::apply_iptc_to_packet(Some(text), &missing).ok())
+                    .flatten()
+                    .map(String::into_bytes)
+            });
+            Some(merged.unwrap_or(bytes))
+        }
+        (sidecar, None) => sidecar,
+    };
+    credit_from_packet(&mut exif, xmp.as_deref());
+    complete_identity(&mut exif, raw_path);
+    let has_exif = exif.has_any_data() || exif.artist.is_some() || exif.copyright.is_some();
+    ExportMetadata {
+        exif: has_exif.then_some(exif),
+        xmp,
+    }
+}
+
 /// Fill the artist, copyright and, with the location opt-in, GPS fields the
 /// primary EXIF reader left empty. The camera preview APP1 sits in the
 /// container's first kilobytes (RAF's header points at it), so this costs one
@@ -113,7 +197,7 @@ pub(crate) fn exif_payload(metadata: Option<&ExportMetadata>) -> Option<Vec<u8>>
 
 /// The sidecar packet to embed, its develop and orientation marked as baked
 /// into the pixels (`redlnx_xmp::xmp_writer::export_packet`). Without the
-/// location opt-in its GPS properties are removed; a packet that cannot be
+/// location opt-in its location properties are removed; a packet that cannot be
 /// cleaned is dropped.
 pub(crate) fn xmp_packet(metadata: Option<&ExportMetadata>) -> Option<Cow<'_, [u8]>> {
     let xmp = metadata
@@ -305,7 +389,7 @@ pub(crate) fn software() -> String {
 }
 
 fn build_exif_fields(exif: &ExifMetadata, location: bool) -> Option<ExifFields> {
-    if !exif.has_any_data() {
+    if !exif.has_any_data() && exif.artist.is_none() && exif.copyright.is_none() {
         return None;
     }
     let mut fields = ExifFields::default();

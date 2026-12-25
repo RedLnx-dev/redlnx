@@ -37,6 +37,17 @@ let appWindow = null;
 let unlistenClose = null;
 let flushing = false;
 let discarding = false;
+// Other places that hold what the user typed: { hasPending, flush }.
+const writers = new Set();
+
+/// Has the window wait for `writer` before it closes, until the returned
+/// function is called.
+export function guardClose(writer) {
+  writers.add(writer);
+  return () => writers.delete(writer);
+}
+
+const hasPending = () => controller.hasPending() || [...writers].some((writer) => writer.hasPending());
 
 function withTimeout(promise, timeoutMs, message) {
   return new Promise((resolve, reject) => {
@@ -51,14 +62,14 @@ async function attemptFlush() {
   controller.releaseGestures();
   try {
     await withTimeout(
-      controller.flush(),
+      Promise.all([controller.flush(), ...[...writers].map((writer) => writer.flush())]),
       CLOSE_FLUSH_TIMEOUT_MS,
       t('manualEdit.autosave.closeTimeout'),
     );
   } catch (error) {
     return error;
   }
-  return controller.hasPending() ? new Error(t('manualEdit.autosave.closeStillPending')) : null;
+  return hasPending() ? new Error(t('manualEdit.autosave.closeStillPending')) : null;
 }
 
 async function flushPending() {
@@ -148,7 +159,7 @@ export async function installDevelopCloseGuard(deps) {
       event.preventDefault();
       return;
     }
-    if (!controller.hasPending()) return;
+    if (!hasPending()) return;
     event.preventDefault();
     await drainThenClose();
   });

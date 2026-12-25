@@ -132,7 +132,7 @@ pub fn encode_lossy_to_vec_fitting(
     let buffer = to_output_u8_dithered(image, profile);
     let convert_quantize_us = started.elapsed().as_micros() as u64;
     let started = std::time::Instant::now();
-    let icc = (!profile.is_srgb()).then(|| crate::icc::icc_bytes(profile));
+    let icc = (!profile.is_srgb()).then(|| metadata::export_icc(Some(profile), export_metadata));
     let exif = metadata::exif_payload(export_metadata);
     let xmp = metadata::xmp_packet(export_metadata);
     let encoded = super::fit_quality(max_bytes, |quality| {
@@ -163,7 +163,7 @@ fn with_metadata(
     profile: OutputProfile,
     export_metadata: Option<&ExportMetadata>,
 ) -> Result<Vec<u8>> {
-    let icc = (!profile.is_srgb()).then(|| crate::icc::icc_bytes(profile));
+    let icc = (!profile.is_srgb()).then(|| metadata::export_icc(Some(profile), export_metadata));
     metadata::webp_container(
         simple,
         buffer.width(),

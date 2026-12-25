@@ -892,11 +892,13 @@ fn develop_decoded(
     }
     if prepared_options.metadata.is_none() {
         let mut exif = exif;
+        let xmp = redlnx_xmp::existing_sidecar_path(raw_path)
+            .and_then(|sidecar| std::fs::read(sidecar).ok());
+        encoders::metadata::credit_from_packet(&mut exif, xmp.as_deref());
         encoders::metadata::complete_identity(&mut exif, raw_path);
         prepared_options.metadata = Some(ExportMetadata {
             exif: exif.has_any_data().then_some(exif),
-            xmp: redlnx_xmp::existing_sidecar_path(raw_path)
-                .and_then(|sidecar| std::fs::read(sidecar).ok()),
+            xmp,
         });
     }
     Ok(PreparedRender {

@@ -29,6 +29,7 @@ const IMPORT_MODE_KEY = 'redlnx.library.import.mode';
 const IMPORT_DESTINATION_KEY = 'redlnx.library.import.destination';
 const IMPORT_COLLECTION_KEY = 'redlnx.library.import.collection';
 const IMPORT_APPLY_STYLE_KEY = 'redlnx.library.import.applyStyle';
+const IMPORT_IPTC_TEMPLATE_KEY = 'redlnx.library.import.iptcTemplate';
 const FAVOURITES_COLLECTION_KEY = 'redlnx.library.favouritesCollection';
 const TARGET_COLLECTION_KEY = 'redlnx.library.targetCollection';
 
@@ -45,6 +46,7 @@ export const librarySettings = $state({
   importDestination: localStorage.getItem(IMPORT_DESTINATION_KEY) || '',
   importCollectionId: localStorage.getItem(IMPORT_COLLECTION_KEY) || '',
   importApplyStyleId: localStorage.getItem(IMPORT_APPLY_STYLE_KEY) || '',
+  importIptcTemplate: localStorage.getItem(IMPORT_IPTC_TEMPLATE_KEY) || '',
   favouritesCollectionId: localStorage.getItem(FAVOURITES_COLLECTION_KEY) || '',
   targetCollectionId: localStorage.getItem(TARGET_COLLECTION_KEY) || '',
 });
@@ -62,6 +64,11 @@ export function setTargetCollection(collectionId) {
 export function setImportApplyStyle(styleId) {
   librarySettings.importApplyStyleId = styleId || '';
   localStorage.setItem(IMPORT_APPLY_STYLE_KEY, librarySettings.importApplyStyleId);
+}
+
+export function setImportIptcTemplate(name) {
+  librarySettings.importIptcTemplate = name || '';
+  localStorage.setItem(IMPORT_IPTC_TEMPLATE_KEY, librarySettings.importIptcTemplate);
 }
 
 export function setAutoIndex(on) {

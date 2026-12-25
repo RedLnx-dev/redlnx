@@ -273,7 +273,7 @@
 <style>
   .ctx-menu {
     position: fixed;
-    z-index: calc(var(--z-float) + 2);
+    z-index: calc(var(--z-modal) + 1);
     display: flex;
     min-width: calc(var(--space-xl) * 4);
     max-width: calc(var(--space-xl) * 9);

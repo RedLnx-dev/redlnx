@@ -26,6 +26,9 @@
 <script>
   import { basename } from '../../shared/path.js';
   import { withRenamedPath } from '../lib/renamed-photo.js';
+  import { openIptcEditor } from '../lib/iptc.svelte.js';
+  import { openPhotoRename } from '../lib/photo-rename.svelte.js';
+  import { atPathsNow, onPhotosMoved } from '../lib/moved-photos.js';
   import { openPhotoRename } from '../lib/photo-rename.svelte.js';
   import { atPathsNow, onPhotosMoved } from '../lib/moved-photos.js';
   import AssetLayout from '../lib/library/AssetLayout.svelte';
@@ -1764,6 +1767,8 @@
       hasClipboard,
       editInBatch: () => {
         const outcome = sendAssetsToBatch(targets);
+      editIptc: () => openIptcEditor(targets),
+      renamePhotos: () => openPhotoRename(targets),
         if (outcome.error) showToast(t(`catalog.${outcome.error}`), 'warning');
       },
       renamePhotos: () => openPhotoRename(targets),
@@ -1796,6 +1801,10 @@
     if (selected.length && (!asset || isSelected(selectionKeyOf(asset)))) return selected;
     if (asset) return [asset];
     if (viewerOpen && viewerItems[viewerIndex]) return [viewerItems[viewerIndex]];
+  $effect(() => onPhotosMoved((pathNow) => {
+    if (searchResults) searchResults = atPathsNow(searchResults, pathNow);
+    viewerItems = atPathsNow(viewerItems, pathNow);
+  }));
     return [];
   }
 
@@ -1850,6 +1859,11 @@
     const copyEnabled = () => Object.values(librarySelection.assets).filter(isEditablePhoto).length === 1;
     const pasteEnabled = () => hasClipboard && pasteTargetsFor(null).length > 0;
     const cleanups = [
+      registerShortcutHandler('cull.rename', {
+        when: visible,
+        enabled: () => Object.values(librarySelection.assets).some(isEditablePhoto),
+        run: () => openPhotoRename(Object.values(librarySelection.assets).filter(isEditablePhoto)),
+      }),
       ...GRADING_SHORTCUTS.map(([id, kind, value]) =>
         registerShortcutHandler(id, {
           when: visible,

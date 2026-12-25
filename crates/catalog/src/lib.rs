@@ -74,6 +74,7 @@ pub mod import;
 pub mod ingest;
 pub mod ingress;
 pub mod ingress_walk;
+pub mod iptc;
 pub mod job_policy;
 pub(crate) mod keywords;
 pub mod lifecycle;
@@ -198,6 +199,7 @@ pub use ingress::{
 pub use ingress_walk::{
     PhotoWalk, WalkOptions, walk_all, walk_photo_files, walk_photo_paths, walk_volume,
 };
+pub use iptc::{IPTC_BACKFILL_STAGE, IptcBackfillProgress, IptcBackfillSource, StoredIptc};
 pub use job_policy::{JobPolicy, JobSchedule};
 pub use lifecycle::{Catalog, connect_pool};
 pub use mask_selection_file::referenced_rasters;

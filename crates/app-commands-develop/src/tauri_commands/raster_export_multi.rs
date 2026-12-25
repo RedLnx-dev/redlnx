@@ -266,6 +266,20 @@ pub(super) async fn run_request(
         SeamVersion::None
     };
     let catalog_develops = catalog_develops_for_paths(&photos).await?;
+    let any_embed_metadata = targets
+        .iter()
+        .any(|target| target.embed_metadata.unwrap_or(true));
+    let catalog_iptc = if any_embed_metadata {
+        match super::raster_export::catalog_iptc_for_paths(&photos).await {
+            Ok(iptc) => iptc,
+            Err(error) => {
+                control().set_running(false);
+                return Err(error);
+            }
+        }
+    } else {
+        HashMap::new()
+    };
     let variant_develops = variant_develops_for(&app, &photos, variant_ids.as_deref()).await;
     let variant_develops = match variant_develops {
         Ok(develops) => develops,
@@ -321,6 +335,7 @@ pub(super) async fn run_request(
                     catalog: catalog_develops,
                     variants: variant_develops,
                 },
+                catalog_iptc,
                 denoise,
                 existing_files,
                 collision_suffix,
@@ -505,6 +520,7 @@ fn run_multi(
     seam: SeamVersion,
     watermark_name: Option<String>,
     develops: Develops,
+    catalog_iptc: HashMap<String, redlnx_xmp::IptcFields>,
     denoise: bool,
     existing_files: ExistingFilesPolicy,
     collision_suffix: Option<String>,
@@ -650,11 +666,18 @@ fn run_multi(
         let xmp_arg: Option<&Path> = variant.is_none().then_some(xmp.as_path());
         let catalog_develop = variant.or_else(|| catalog_develops.get(raw_str));
         let date = capture_date(exif.date_taken.as_deref());
-        let photo_ctx = WatermarkContext {
-            exif: &exif,
-            source_stem: stem,
-            date: &date,
-        };
+        let any_embed = plans.iter().any(|plan| plan.metadata.is_none());
+        let built_metadata = any_embed.then(|| {
+            redlnx_render::encoders::metadata::build_export_metadata(
+                raw,
+                exif.clone(),
+                catalog_iptc.get(raw_str),
+            )
+        });
+        let embed_exif = built_metadata
+            .as_ref()
+            .and_then(|metadata| metadata.exif.as_ref())
+            .unwrap_or(&exif);
         let mut masters = DevelopMasterCache::default();
         let mut photo_ok = false;
         for (slot, plan) in plans.iter().enumerate() {
@@ -676,6 +699,21 @@ fn run_multi(
                 PreClaim::Unresolved => None,
             };
             wait_while_paused();
+            let photo_ctx = WatermarkContext {
+                photo: Some(raw),
+                exif: if plan.metadata.is_none() {
+                    embed_exif
+                } else {
+                    &exif
+                },
+                source_stem: stem,
+                date: &date,
+            };
+            let target_metadata = plan
+                .metadata
+                .is_none()
+                .then_some(built_metadata.as_ref())
+                .flatten();
             match render_target(
                 raw,
                 xmp_arg,
@@ -685,6 +723,7 @@ fn run_multi(
                 stem,
                 plan,
                 &photo_ctx,
+                target_metadata,
                 &photo_seed,
                 mask_placement.as_ref(),
                 seam,
@@ -1018,6 +1057,7 @@ fn render_target(
     stem: &str,
     plan: &TargetPlan,
     photo_ctx: &WatermarkContext,
+    built_metadata: Option<&ExportMetadata>,
     photo_seed: &RenderOptions,
     mask_placement: Option<&redlnx_catalog::CollateralPlacement>,
     seam: SeamVersion,
@@ -1043,6 +1083,9 @@ fn render_target(
         mask_placement.cloned(),
     )?;
     let mut options = plan.render_options(photo, watermark);
+    if options.metadata.is_none() {
+        options.metadata = built_metadata.cloned();
+    }
     if let Some(key) = photo
         .adjustments
         .lens_corrections

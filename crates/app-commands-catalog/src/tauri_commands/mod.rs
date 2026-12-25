@@ -56,6 +56,7 @@ pub mod library_fingerprint;
 pub mod library_import;
 pub mod library_import_duplicate_scan;
 pub mod library_ingest;
+pub mod library_iptc;
 pub mod library_keywords;
 pub mod library_map;
 mod library_map_scope;

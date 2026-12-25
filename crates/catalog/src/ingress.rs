@@ -79,6 +79,8 @@ pub struct PhotoMeta {
     /// Keyword paths (root→leaf) from the photo's XMP sidecar, indexed on the
     /// same terms as `ratings_flags` above.
     pub keywords: Vec<Vec<String>>,
+    /// The IPTC fields of the photo's XMP, indexed on the same terms.
+    pub iptc: redlnx_xmp::IptcFields,
 }
 
 #[derive(Debug, Default, Clone, Copy, serde::Serialize)]
@@ -425,7 +427,8 @@ pub(crate) async fn register_photo(
 }
 
 /// The photo's rows in one statement (the foreign keys are checked at its
-/// end), then its keywords; returns the keyword paths resolved on the way.
+/// end), then its keywords and its IPTC fields, if it has any; returns the
+/// keyword paths resolved on the way.
 async fn insert_photo(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     path: &str,
@@ -496,5 +499,8 @@ async fn insert_photo(
     } else {
         crate::keywords::tag_asset_with_paths(tx, asset_id, &meta.keywords, keyword_ids).await?
     };
+    if !meta.iptc.is_empty() {
+        crate::iptc::index(tx, asset_id, &meta.iptc).await?;
+    }
     Ok((asset_id, resolved))
 }

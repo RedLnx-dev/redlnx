@@ -46,3 +46,4 @@ pub use xmp_parser::{
 };
 pub use xmp_writer::XmpWriter;
 pub use xmp_writer::camera::encode_camera_profile;
+pub use xmp_writer::iptc::{IptcFields, apply_iptc_to_packet, read_iptc};

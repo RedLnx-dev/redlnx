@@ -50,6 +50,8 @@
     styles = [],
     applyStyleId = '',
     autoCull = false,
+    iptcTemplates = [],
+    iptcTemplate = '',
     onmode,
     ondestination,
     onpickdestination,
@@ -58,6 +60,7 @@
     onduplicates,
     onapplystyle,
     onautocull,
+    oniptctemplate,
   } = $props();
 
   let creating = $state(false);
@@ -211,6 +214,21 @@
         defaultLabel={t('catalog.importApplyDefault')}
         onchange={(value) => onapplystyle?.(value)}
       />
+    </div>
+  {/if}
+
+  {#if iptcTemplates.length}
+    <div class="import-option-group">
+      <h3>{t('iptc.title')}</h3>
+      <select
+        class="kit-select"
+        aria-label={t('iptc.template')}
+        value={iptcTemplate}
+        onchange={(event) => oniptctemplate?.(event.currentTarget.value)}
+      >
+        <option value="">{t('iptc.templateNone')}</option>
+        {#each iptcTemplates as entry (entry.name)}<option value={entry.name}>{entry.name}</option>{/each}
+      </select>
     </div>
   {/if}
 

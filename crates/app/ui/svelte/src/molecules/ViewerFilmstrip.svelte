@@ -41,6 +41,7 @@
     items = [],
     index = 0,
     placeholderFor = () => null,
+    badge,
     onnavigate,
     onmore,
     loadingMore = false,
@@ -198,6 +199,7 @@
           {#if at === index}
             <span class="strip-active-el" bind:this={activeEl}></span>
           {/if}
+          {@render badge?.(item)}
         </button>
       {/each}
 

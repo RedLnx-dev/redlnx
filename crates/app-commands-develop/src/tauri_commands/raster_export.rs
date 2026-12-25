@@ -29,7 +29,7 @@
 // Progress goes out as the `processing-progress` event (`ProgressUpdate`):
 // once at 0/total, then after each photo.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -95,6 +95,11 @@ pub async fn export_processed_photos(
     let _plugin_run = redlnx_app::plugins::begin_export(!plugins.is_empty());
     let denoise = denoise.unwrap_or(false);
     let catalog_develops = catalog_develops_for_paths(&photos).await?;
+    let catalog_iptc = if embed_metadata.unwrap_or(true) {
+        catalog_iptc_for_paths(&photos).await?
+    } else {
+        HashMap::new()
+    };
     // A watched folder above the export folder leaves it out.
     redlnx_catalog::Store::new(super::library::library_pool().await?)
         .record_export_destination(&output_directory)
@@ -133,6 +138,7 @@ pub async fn export_processed_photos(
                 existing_files.unwrap_or_default(),
                 collision_suffix,
                 catalog_develops,
+                catalog_iptc,
             )
         },
     )
@@ -155,8 +161,23 @@ pub fn cancel_raster_export() -> bool {
     true
 }
 
+/// Load catalog-only IPTC fields (`in_xmp = false`) for every photo of an
+/// export run in one batch query.
+pub(super) async fn catalog_iptc_for_paths(
+    photos: &[String],
+) -> Result<HashMap<String, redlnx_xmp::IptcFields>, String> {
+    if photos.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let pool = super::library::library_pool().await?;
+    redlnx_catalog::Store::new(pool)
+        .catalog_only_iptc_for_paths(photos)
+        .await
+        .map_err(|error| format!("failed to resolve catalog IPTC for export: {error}"))
+}
+
 #[allow(clippy::too_many_arguments)]
-fn run_export(
+pub(super) fn run_export(
     app: AppHandle,
     photos: Vec<String>,
     output_directory: String,
@@ -174,7 +195,8 @@ fn run_export(
     plugins: Vec<redlnx_common::plugins::PluginSelection>,
     existing_files: ExistingFilesPolicy,
     collision_suffix: Option<String>,
-    catalog_develops: std::collections::HashMap<String, redlnx_catalog::ImportedDevelop>,
+    catalog_develops: HashMap<String, redlnx_catalog::ImportedDevelop>,
+    catalog_iptc: HashMap<String, redlnx_xmp::IptcFields>,
 ) -> Result<(ExportResult, Vec<(String, DenoisePlaneOutcome)>), String> {
     if let Some(missing) = photos.iter().map(Path::new).find(|path| !path.is_file()) {
         return Err(super::library_file_ops::source_missing_error(missing));
@@ -332,9 +354,23 @@ fn run_export(
         photo_options.lens_profile =
             redlnx_engine::lens_profile::resolve_for_source(raw, &exif, 3.0 / 2.0, None)
                 .map(|(_, correction)| correction);
+        if photo_options.metadata.is_none() {
+            photo_options.metadata =
+                Some(redlnx_render::encoders::metadata::build_export_metadata(
+                    raw,
+                    exif.clone(),
+                    catalog_iptc.get(raw_str),
+                ));
+        }
+        let watermark_exif = photo_options
+            .metadata
+            .as_ref()
+            .and_then(|metadata| metadata.exif.as_ref())
+            .unwrap_or(&exif);
         let date = super::watermark::capture_date(exif.date_taken.as_deref());
         let photo_ctx = WatermarkContext {
-            exif: &exif,
+            photo: Some(raw),
+            exif: watermark_exif,
             source_stem: raw.file_stem().and_then(|name| name.to_str()).unwrap_or(""),
             date: &date,
         };
@@ -547,6 +583,11 @@ fn run_export(
                 lr_seam_v1,
             )
             .map_err(|error| error.to_string())?;
+                catalog_develops.get(photo),
+                &options,
+                lr_seam_v1,
+            )
+            .map_err(|error| error.to_string())?;
             let mut memory =
                 redlnx_app::export_budget::estimate_photo_memory(raw, &[options.max_dimension])
                     .unwrap_or(redlnx_app::export_budget::PhotoMemory {
@@ -676,6 +717,7 @@ fn run_export(
             failures: failures_vec,
             older_render: older_render.into_inner().unwrap_or_default(),
         },
+    raw: &Path,
         planes.into_inner().unwrap_or_default(),
     ))
 }
@@ -686,7 +728,7 @@ fn resolve_export_photo(
     catalog_develop: Option<&redlnx_catalog::ImportedDevelop>,
     photo_seed: &RenderOptions,
     lr_seam_v1: bool,
-) -> Result<ResolvedPhotoRender, redlnx_render::RenderError> {
+    resolve_photo_render(raw, xmp_arg, catalog_develop, photo_seed, seam)
     let seam = if lr_seam_v1 {
         SeamVersion::V1Calibrated
     } else {

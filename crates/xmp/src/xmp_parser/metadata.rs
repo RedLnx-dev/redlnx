@@ -84,7 +84,7 @@ pub fn parse_import_grading(content: &str) -> std::result::Result<XmpImportGradi
         }
         None
     }
-    crate::xmp_writer::keywords::scan(content)?;
+    let subject = crate::xmp_writer::keywords::scan(content)?.subject;
     let mut reader = NsReader::from_str(content);
     let mut version = XmlVersion::Implicit1_0;
     let mut depth = 0usize;
@@ -101,7 +101,10 @@ pub fn parse_import_grading(content: &str) -> std::result::Result<XmpImportGradi
                 let empty = matches!(event, Event::Empty(_));
                 let level = depth + 1;
                 let (ns, _) = reader.resolver().resolve_element(start.name());
-                if rdf_depth.is_none() && named(&ns, start.name().as_ref(), RDF, b"rdf:RDF") {
+                if !empty
+                    && rdf_depth.is_none()
+                    && named(&ns, start.name().as_ref(), RDF, b"rdf:RDF")
+                {
                     rdf_depth = Some(level);
                 }
                 if rdf_depth == Some(depth)
@@ -115,18 +118,21 @@ pub fn parse_import_grading(content: &str) -> std::result::Result<XmpImportGradi
                     for attr in &attributes {
                         let (ns, _) = reader.resolver().resolve_attribute(attr.key);
                         if named(&ns, attr.key.as_ref(), RDF, b"rdf:nodeID")
+                            || named(&ns, attr.key.as_ref(), RDF, b"rdf:ID")
                             || (named(&ns, attr.key.as_ref(), RDF, b"rdf:about")
-                                && !attr
+                                && attr
                                     .decoded_and_normalized_value(version, reader.decoder())
                                     .map_err(|e| e.to_string())?
-                                    .is_empty())
+                                    .as_ref()
+                                    != subject.as_str())
                         {
                             primary = false;
                         }
                     }
                     if primary {
                         description.get_or_insert((
-                            reader.buffer_position() as usize,
+                            crate::xmp_writer::keywords::byte_order_mark(content)
+                                + reader.buffer_position() as usize,
                             String::from_utf8_lossy(start.name().as_ref()).into_owned(),
                             empty,
                         ));

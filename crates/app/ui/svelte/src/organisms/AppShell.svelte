@@ -49,6 +49,8 @@
   import TrainingLock from '../molecules/TrainingLock.svelte';
   import LibraryFailureModal from './LibraryFailureModal.svelte';
   import CatalogChooser from './CatalogChooser.svelte';
+  import IptcDialog from '../molecules/IptcDialog.svelte';
+  import PhotoRenameModal from '../molecules/PhotoRenameModal.svelte';
   import PhotoRenameModal from '../molecules/PhotoRenameModal.svelte';
   import PhotoMergeModal from '../molecules/PhotoMergeModal.svelte';
   import EditModeSwitch from '../molecules/EditModeSwitch.svelte';
@@ -171,6 +173,8 @@
 
 <LibraryFailureModal {lang} />
 <CatalogChooser {lang} />
+<IptcDialog />
+<PhotoRenameModal />
 <PhotoMergeModal />
 <PhotoRenameModal />
 

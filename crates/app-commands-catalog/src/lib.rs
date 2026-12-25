@@ -111,6 +111,8 @@ pub fn owns_command(command: &str) -> bool {
             | "library_previews_retry_failed"
             | "library_preview_large"
             | "library_asset_details"
+            | "library_iptc"
+            | "library_iptc_update"
             | "library_keywords"
             | "library_keywords_update"
             | "library_map_extent"
@@ -202,6 +204,8 @@ pub fn owns_command(command: &str) -> bool {
             | "library_fileops_plan_folder"
             | "library_fileops_move"
             | "library_rename_photo"
+            | "library_rename_photos"
+            | "library_rename_scope"
             | "library_rename_photos"
             | "library_rename_scope"
             | "library_fileops_move_folder"
@@ -344,6 +348,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::library_previews::library_previews_stats,
         tauri_commands::library_previews::library_previews_purge,
         tauri_commands::library_previews::library_previews_retry_failed,
+        tauri_commands::library_iptc::library_iptc,
+        tauri_commands::library_iptc::library_iptc_update,
         tauri_commands::library::library_preview_large,
         tauri_commands::library::library_asset_details,
         tauri_commands::library_keywords::library_keywords,
@@ -435,6 +441,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::library_file_ops::library_remove_from_catalog,
         tauri_commands::library_fileops_plan::library_fileops_plan,
         tauri_commands::library_fileops_plan::library_fileops_plan_folder,
+        tauri_commands::library_fileops_apply::library_rename_photos,
+        tauri_commands::library_fileops_plan::library_rename_scope,
         tauri_commands::library_fileops_apply::library_fileops_move,
         tauri_commands::library_fileops_apply::library_rename_photo,
         tauri_commands::library_fileops_apply::library_rename_photos,

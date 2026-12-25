@@ -277,7 +277,8 @@ fn encode_16bit_into<W: Write + Seek>(
             .with_compression(compression.encoder_compression());
         // ICC for wide-gamut output. sRGB stays untagged: the pixels are the legacy
         // bytes and the no-ICC-for-sRGB convention (shared with PNG) holds.
-        let icc = (!profile.is_srgb()).then(|| crate::icc::icc_bytes(profile));
+        let icc =
+            (!profile.is_srgb()).then(|| metadata::export_icc(Some(profile), export_metadata));
         let image = begin_with_metadata::<u16, _>(
             &mut encoder,
             (buffer.width(), buffer.height()),
@@ -355,7 +356,7 @@ fn encode_32bit_float_into<W: Write + Seek>(
             (image.width, image.height),
             compression,
             export_metadata,
-            Some(crate::icc::linear_rec2020_icc().as_slice()),
+            Some(metadata::export_icc(None, export_metadata).as_ref()),
             resolution_dpi,
             "tiff32f",
         )?;
@@ -422,8 +423,7 @@ where
 /// Open the image directory with everything but the pixels: EXIF and GPS
 /// sub-IFDs first, then IFD0 with their pointers, the EXIF IFD0 fields, XMP
 /// (tag 700), ICC (tag 34675) and resolution. The crate's BTreeMap directory
-/// keeps tags in ascending order as the spec requires. Without EXIF the Software
-/// stamp still identifies the file.
+/// keeps tags in ascending order as the spec requires.
 fn begin_with_metadata<'a, T, W: Write + Seek>(
     encoder: &'a mut TiffEncoder<W>,
     (width, height): (u32, u32),
@@ -439,9 +439,8 @@ fn begin_with_metadata<'a, T, W: Write + Seek>(
     let mut image = RgbImage::begin::<T>(encoder, width, height, compression)
         .map_err(|e| RenderError::Encode(format!("{label}: {e}")))?;
     let dir = &mut image.dir;
-    match &fields {
-        Some(fields) => write_exif_fields(dir, &fields.ifd0)?,
-        None => write_ascii_tag(dir, Tag::Software, Some(&metadata::software()))?,
+    if let Some(fields) = &fields {
+        write_exif_fields(dir, &fields.ifd0)?;
     }
     if let Some(offset) = exif_ifd {
         dir.write_tag(Tag::ExifDirectory, offset)

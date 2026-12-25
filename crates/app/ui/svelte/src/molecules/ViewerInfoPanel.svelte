@@ -39,6 +39,7 @@
   import { libraryRenamePhoto, showToast, t } from '../lib/library-bridge.js';
   import { revealInFileManager } from '../lib/reveal-action.js';
   import { loadKeywords, updateKeywords } from '../lib/keyword-bridge.js';
+  import { IPTC_FIELDS, loadIptc, openIptcEditor, rememberIptcValues, writeIptcChanges } from '../lib/iptc.svelte.js';
 
   let { details = null, error = '', onsimilar, oncollection, onfacet, onmap, onperson, onrenamed } = $props();
 
@@ -54,6 +55,86 @@
       .catch(() => {});
     return () => (live = false);
   });
+
+  // The IPTC fields of the photo on show, read again when they are edited.
+  const editable = ['title', 'caption', 'creator', 'copyright', 'sublocation', 'city', 'country'];
+  let iptc = $state.raw(null);
+  let iptcError = $state('');
+  let editing = $state('');
+  let text = $state('');
+  let writing = $state(0);
+  let iptcRevision = $state(0);
+  const iptcRows = $derived(
+    IPTC_FIELDS.filter((key) => key !== 'copyrightStatus' && !editable.includes(key) && iptc?.[key]).map((key) => ({
+      label: t(`iptc.fields.${key}`),
+      value: iptc[key],
+    })),
+  );
+  let shownPath = '';
+  $effect(() => {
+    void iptcRevision;
+    const path = details?.path;
+    // Read again after a write, the field being typed in stays.
+    if (path !== shownPath) {
+      shownPath = path;
+      iptc = null;
+      iptcError = editing = '';
+    }
+    if (!path) return;
+    let live = true;
+    loadIptc([path])
+      .then(([fields]) => live && (iptc = fields))
+      .catch((failure) => { if (live) iptcError = String(failure); });
+    return () => (live = false);
+  });
+  $effect(() => {
+    const updated = ({ detail }) => {
+      if (detail.paths.includes(details?.path)) iptcRevision += 1;
+    };
+    window.addEventListener('redlnx:iptc-updated', updated);
+    return () => window.removeEventListener('redlnx:iptc-updated', updated);
+  });
+
+  function editKey(event) {
+    if (event.isComposing || event.shiftKey || !['Escape', 'Enter'].includes(event.key)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (event.repeat) return;
+    if (event.key === 'Escape') editing = '';
+    else saveField();
+  }
+
+  // One write at a time, in the order the fields were left.
+  let writes = Promise.resolve();
+
+  /// Writes the field being left; only Escape leaves it as it was.
+  function saveField() {
+    const key = editing;
+    const path = details?.path;
+    const value = text.trim();
+    editing = '';
+    if (!key || !iptc || value === (iptc[key] ?? '')) return;
+    const before = iptc[key];
+    const change = { [key]: value };
+    iptc = { ...iptc, ...change };
+    iptcError = '';
+    writing += 1;
+    writes = writes.then(async () => {
+      const failed = await writeIptcChanges([{ path, change }]);
+      writing -= 1;
+      if (!failed.has(path)) {
+        rememberIptcValues(change);
+        return;
+      }
+      if (details?.path !== path) {
+        showToast(`${basename(path)}: ${failed.get(path)}`, 'error');
+        return;
+      }
+      iptc = { ...iptc, [key]: before };
+      iptcError = failed.get(path);
+      if (!editing) [editing, text] = [key, value];
+    });
+  }
 
   let keywordSnapshot = $state(null);
   let keywordDraft = $state('');
@@ -567,6 +648,40 @@
         {/if}
       </section>
 
+    <section class="info-section">
+      <div class="info-section-head">
+        <h3>{t('iptc.title')}</h3>
+        <Button size="sm" disabled={writing > 0} onclick={() => openIptcEditor([details])}>
+          {t('iptc.edit')}
+        </Button>
+      </div>
+      {#if iptcError}<p class="info-error" role="alert">{iptcError}</p>{/if}
+      {#each editable as key (key)}
+        {@const label = t(`iptc.fields.${key}`)}
+        <div class="info-row">
+          <span class="info-label">{label}</span>
+          {#if editing === key}
+            {#if key === 'caption'}
+              <textarea class="form-input" rows="4" aria-label={label} bind:value={text} use:focusSelect
+                onkeydown={editKey} onblur={saveField}></textarea>
+            {:else}
+              <input class="form-input" aria-label={label} bind:value={text} use:focusSelect
+                onkeydown={editKey} onblur={saveField} />
+            {/if}
+          {:else}
+            <button type="button" class="info-value info-link" disabled={!iptc}
+              aria-label={`${label} ${iptc?.[key] ?? ''}`}
+              onclick={() => { text = iptc[key] ?? ''; editing = key; iptcError = ''; }}>
+              {iptc?.[key] || '—'}
+            </button>
+          {/if}
+        </div>
+      {/each}
+      {#each iptcRows as row (row.label)}
+        {@render valueRow(row)}
+      {/each}
+    </section>
+
     <ViewerSimilarStrip
       assetId={details.asset_id}
       inCollection={details.collections.length > 0}
@@ -652,6 +767,13 @@
     transition: background var(--dur-fast) var(--ease-hover);
   }
 
+  .info-row .form-input {
+    min-width: 0;
+    width: 100%;
+    padding: var(--space-2xs);
+    font: 500 var(--fs-xs) / 1.4 var(--mono);
+  }
+
   .info-row:hover {
     background: var(--bg-subtle);
   }
@@ -678,7 +800,7 @@
     min-width: 0;
     color: var(--text-bright);
     font: 600 var(--fs-xs) / 1.35 var(--mono);
-    text-align: right;
+    text-align: end;
     overflow-wrap: anywhere;
   }
 

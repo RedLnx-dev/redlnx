@@ -44,6 +44,7 @@ pub mod face_grouping;
 pub mod governor;
 pub mod gpx_geotag;
 pub mod import_grading;
+pub mod iptc_authoring;
 pub mod job_runner;
 pub mod keyword_authoring;
 pub mod library_faces;

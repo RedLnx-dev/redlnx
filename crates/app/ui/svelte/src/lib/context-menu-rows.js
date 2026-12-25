@@ -241,6 +241,19 @@ export function photoMenu(ctx) {
         label: t('catalog.batchEditInBatch'),
         onselect: ctx.editInBatch,
       },
+      ctx.editIptc && {
+        id: 'edit-iptc',
+        icon: 'person',
+        label: t('iptc.edit'),
+        onselect: ctx.editIptc,
+      },
+      ctx.renamePhotos && {
+        id: 'rename-photos',
+        icon: 'rename',
+        label: t('catalog.renamePhotos'),
+        shortcut: keys === 'cull' ? 'cull.rename' : null,
+        onselect: ctx.renamePhotos,
+      },
       ctx.renamePhotos && {
         id: 'rename-photos',
         icon: 'rename',

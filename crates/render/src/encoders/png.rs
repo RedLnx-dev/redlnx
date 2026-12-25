@@ -78,7 +78,7 @@ pub fn encode_8bit_to_vec(
     // viewers read the gamut correctly.
     if !profile.is_srgb() {
         encoder
-            .set_icc_profile(crate::icc::icc_bytes(profile).into_owned())
+            .set_icc_profile(metadata::export_icc(Some(profile), export_metadata).into_owned())
             .map_err(|e| RenderError::Encode(format!("png icc: {e}")))?;
     }
     encoder
@@ -144,7 +144,7 @@ pub fn encode_16bit_to_vec(
     }
     if !profile.is_srgb() {
         encoder
-            .set_icc_profile(crate::icc::icc_bytes(profile).into_owned())
+            .set_icc_profile(metadata::export_icc(Some(profile), export_metadata).into_owned())
             .map_err(|e| RenderError::Encode(format!("png16 icc: {e}")))?;
     }
     encoder

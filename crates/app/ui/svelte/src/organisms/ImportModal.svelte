@@ -105,6 +105,7 @@
   } from '../lib/library/import-preflight.svelte.js';
   import { importGridView } from '../lib/library/import-view.svelte.js';
   import { importIngress } from '../lib/library/library-ingress.svelte.js';
+  import { iptcTemplate, iptcTemplates, writeIptcTemplate } from '../lib/iptc.svelte.js';
   import { catalogFolder } from '../lib/catalog-folder.svelte.js';
   import { bumpLibraryData, bumpLibraryLive, libraryFilter } from '../lib/library/library-filter.svelte.js';
   import {
@@ -112,6 +113,7 @@
     setImportApplyStyle,
     setImportDefaults,
     setImportDestination,
+    setImportIptcTemplate,
   } from '../lib/library/library-settings.svelte.js';
   import {
     libraryWorkspace,
@@ -179,6 +181,8 @@
   let cursor = $state(0);
   let cullReport = $state(null);
   let cullPaths = $state([]);
+  // The IPTC fields each running job's photos get when it ends.
+  const pendingIptc = new Map();
   const pendingApply = new Map();
   const pendingCull = new Set();
   // A folder new to the catalog is not in the tree yet when the import opens
@@ -230,6 +234,20 @@
       failedThumbs.add(path);
     } finally {
       pendingThumbs.delete(path);
+    }
+  }
+
+  async function launchIptc(jobId, fields) {
+    try {
+      const photos = await libraryImportJobPhotos(jobId);
+      if (!photos.length) return;
+      const failed = await writeIptcTemplate(photos, fields);
+      if (failed.size) {
+        const [path, reason] = failed.entries().next().value;
+        showToast(`${t('iptc.failed', { count: failed.size })} ${path}: ${reason}`, 'error');
+      }
+    } catch (failure) {
+      showToast(String(failure), 'error');
     }
   }
 
@@ -498,10 +516,17 @@
       const landed = pendingLanding.get(progress.jobId);
       pendingLanding.delete(progress.jobId);
       if (landed && atFolderRoot()) reopenLanding = landed;
+      const iptcFields = pendingIptc.get(progress.jobId);
+      if (iptcFields) {
+        pendingIptc.delete(progress.jobId);
+      }
+      // A style leaves out a photo whose sidecar changes under it: the IPTC
+      // fields go in first.
+      const written = iptcFields ? launchIptc(progress.jobId, iptcFields) : Promise.resolve();
       const styleId = pendingApply.get(progress.jobId);
       if (styleId) {
         pendingApply.delete(progress.jobId);
-        void launchApply(progress.jobId, styleId);
+        void written.then(() => launchApply(progress.jobId, styleId));
       }
       if (pendingCull.has(progress.jobId)) {
         pendingCull.delete(progress.jobId);
@@ -682,6 +707,8 @@
         skipDuplicates,
         mergeWorkspaces,
       });
+      const template = iptcTemplate(librarySettings.importIptcTemplate);
+      if (template && jobId) pendingIptc.set(jobId, $state.snapshot(template.fields));
       if (applyStyleId && jobId) pendingApply.set(jobId, applyStyleId);
       if (autoCull && jobId) pendingCull.add(jobId);
       const landing = mode === 'inplace' ? sourceScope : destination.trim();
@@ -789,6 +816,9 @@
           {styles}
           {applyStyleId}
           {autoCull}
+          iptcTemplates={iptcTemplates.list}
+          iptcTemplate={iptcTemplate(librarySettings.importIptcTemplate)?.name ?? ''}
+          oniptctemplate={setImportIptcTemplate}
           onmode={(value) => (mode = value)}
           ondestination={(value) => (destination = value)}
           onpickdestination={chooseDestination}

@@ -184,6 +184,7 @@ pub(crate) fn remove_simple_property(content: &str, key: &str) -> String {
 fn drop_other_property_forms(content: &str, key: &str) -> String {
     use quick_xml::{Reader, events::Event};
 
+    let mark = super::keywords::byte_order_mark(content);
     let mut reader = Reader::from_str(content);
     reader.config_mut().check_end_names = false;
     let mut ranges: Vec<(usize, usize)> = Vec::new();
@@ -192,9 +193,9 @@ fn drop_other_property_forms(content: &str, key: &str) -> String {
     let mut stack: Vec<(bool, Option<usize>)> = Vec::new();
     let mut descriptions = 0usize;
     loop {
-        let start = reader.buffer_position() as usize;
+        let start = mark + reader.buffer_position() as usize;
         let event = reader.read_event();
-        let end = reader.buffer_position() as usize;
+        let end = mark + reader.buffer_position() as usize;
         let (tag, empty) = match &event {
             Ok(Event::Start(tag)) => (tag, false),
             Ok(Event::Empty(tag)) => (tag, true),

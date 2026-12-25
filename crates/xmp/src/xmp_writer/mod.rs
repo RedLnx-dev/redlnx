@@ -33,6 +33,7 @@ mod editor;
 mod format;
 pub mod gps;
 mod grading;
+pub mod iptc;
 pub(crate) mod keywords;
 mod lens_blur;
 mod mask_groups;
