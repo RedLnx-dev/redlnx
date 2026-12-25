@@ -95,6 +95,8 @@ pub struct MultiExportTargetReport {
     pub id: String,
     pub name: String,
     pub successful: usize,
+    #[serde(default)]
+    pub skipped: usize,
     pub failed: usize,
     pub directory: String,
 }
@@ -102,6 +104,8 @@ pub struct MultiExportTargetReport {
 #[derive(Debug, Serialize)]
 pub struct MultiExportReport {
     pub successful: usize,
+    #[serde(default)]
+    pub skipped: usize,
     pub failed: usize,
     pub output_directory: String,
     pub duration_ms: u128,
@@ -134,6 +138,8 @@ pub enum ExistingFilesPolicy {
     Suffix,
     /// Replace the existing file atomically (never clobbering another output of the same run).
     Overwrite,
+    /// Leave existing files untouched and do not render or write them.
+    Skip,
 }
 
 /// An export as it was asked, kept with its run so a resume runs the same one.
@@ -531,6 +537,7 @@ fn run_multi(
     let total = photo_count.saturating_mul(plans.len());
     let started = Instant::now();
     let successful = AtomicUsize::new(0);
+    let skipped = AtomicUsize::new(0);
     let failed = AtomicUsize::new(0);
     let master_renders = AtomicUsize::new(0);
     let older_render: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -538,9 +545,15 @@ fn run_multi(
     // Denoise-plane collaterals this run wrote or reused, for the caller to
     // census in the catalog once the renders are done and it is async again.
     let planes: Mutex<Vec<(String, DenoisePlaneOutcome)>> = Mutex::new(Vec::new());
-    let per_target: Vec<(AtomicUsize, AtomicUsize)> = plans
+    let per_target: Vec<(AtomicUsize, AtomicUsize, AtomicUsize)> = plans
         .iter()
-        .map(|_| (AtomicUsize::new(0), AtomicUsize::new(0)))
+        .map(|_| {
+            (
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+                AtomicUsize::new(0),
+            )
+        })
         .collect();
     // Two threads must not resolve the same free name before either writes, nor
     // take a name an earlier pass of the run claimed and did not finish.
@@ -611,13 +624,20 @@ fn run_multi(
         .map_err(|e| e.to_string())?
         .ai_denoise_model;
 
+    enum PreClaim {
+        Unresolved,
+        Skip,
+        Claimed(PathBuf),
+    }
+
     let process_one = |index: usize,
                        raw_str: &String,
                        exif: redlnx_common::ExifMetadata,
                        photo_seed: RenderOptions,
                        mut resolved: Option<Result<ResolvedPhotoRender, String>>,
                        fingerprint: &str,
-                       written: &[bool]| {
+                       written: &[bool],
+                       mut pre_claimed: Vec<PreClaim>| {
         wait_while_paused();
         if control().cancel_requested() {
             return;
@@ -646,6 +666,15 @@ fn run_multi(
                 per_target[slot].0.fetch_add(1, Ordering::Relaxed);
                 continue;
             }
+            let pre_output = match std::mem::replace(&mut pre_claimed[slot], PreClaim::Unresolved) {
+                PreClaim::Skip => {
+                    skipped.fetch_add(1, Ordering::Relaxed);
+                    per_target[slot].2.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+                PreClaim::Claimed(path) => Some(path),
+                PreClaim::Unresolved => None,
+            };
             wait_while_paused();
             match render_target(
                 raw,
@@ -662,6 +691,7 @@ fn run_multi(
                 &taken,
                 existing_files,
                 collision_suffix.as_deref(),
+                pre_output,
                 ledger,
                 &mut resolved,
                 &mut masters,
@@ -670,11 +700,15 @@ fn run_multi(
                     let _ = app.emit("plugin-job-progress", progress);
                 },
             ) {
-                Ok(()) => {
+                Ok(true) => {
                     ledger.finish(index, slot, Ok(fingerprint));
                     photo_ok = true;
                     successful.fetch_add(1, Ordering::Relaxed);
                     per_target[slot].0.fetch_add(1, Ordering::Relaxed);
+                }
+                Ok(false) => {
+                    skipped.fetch_add(1, Ordering::Relaxed);
+                    per_target[slot].2.fetch_add(1, Ordering::Relaxed);
                 }
                 Err(error) => {
                     ledger.finish(index, slot, Err(&error));
@@ -719,7 +753,7 @@ fn run_multi(
         emit(
             &app,
             total,
-            successful.load(Ordering::Relaxed),
+            successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed),
             failed.load(Ordering::Relaxed),
             raw.file_name().and_then(|s| s.to_str()).map(str::to_string),
             started,
@@ -734,6 +768,49 @@ fn run_multi(
     let dispatch_one = |index: usize, photo: &String| {
         let result = (|| -> Result<(), String> {
             let raw = Path::new(photo);
+            let stem = raw.file_stem().and_then(|s| s.to_str()).unwrap_or("output");
+            let mut pre_claimed = Vec::with_capacity(plans.len());
+            if existing_files == ExistingFilesPolicy::Skip {
+                for (slot, plan) in plans.iter().enumerate() {
+                    if ledger.claimed(index, slot).is_some() {
+                        pre_claimed.push(PreClaim::Unresolved);
+                    } else {
+                        match claim_output(
+                            plan,
+                            index,
+                            stem,
+                            &taken,
+                            existing_files,
+                            collision_suffix.as_deref(),
+                        )? {
+                            Some(path) => pre_claimed.push(PreClaim::Claimed(path)),
+                            None => pre_claimed.push(PreClaim::Skip),
+                        }
+                    }
+                }
+                if pre_claimed
+                    .iter()
+                    .all(|slot| matches!(slot, PreClaim::Skip))
+                {
+                    skipped.fetch_add(plans.len(), Ordering::Relaxed);
+                    for counters in &per_target {
+                        counters.2.fetch_add(1, Ordering::Relaxed);
+                    }
+                    emit(
+                        &app,
+                        total,
+                        successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed),
+                        failed.load(Ordering::Relaxed),
+                        raw.file_name().and_then(|s| s.to_str()).map(str::to_string),
+                        started,
+                    );
+                    return Ok(());
+                }
+            } else {
+                for _ in 0..plans.len() {
+                    pre_claimed.push(PreClaim::Unresolved);
+                }
+            }
             let exif = raw_processor.extract_exif_metadata(raw);
             let photo_seed = RenderOptions {
                 lens_profile: redlnx_engine::lens_profile::resolve_for_source(
@@ -798,7 +875,7 @@ fn run_multi(
                 emit(
                     &app,
                     total,
-                    successful.load(Ordering::Relaxed),
+                    successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed),
                     failed.load(Ordering::Relaxed),
                     raw.file_name().and_then(|s| s.to_str()).map(str::to_string),
                     started,
@@ -834,6 +911,7 @@ fn run_multi(
                                 resolved,
                                 &fingerprint,
                                 &written,
+                                pre_claimed,
                             )
                         })
                     },
@@ -852,7 +930,7 @@ fn run_multi(
             emit(
                 &app,
                 total,
-                successful.load(Ordering::Relaxed),
+                successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed),
                 failed.load(Ordering::Relaxed),
                 Some(photo.clone()),
                 started,
@@ -887,7 +965,7 @@ fn run_multi(
         emit(
             &app,
             total,
-            successful.load(Ordering::Relaxed),
+            successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed),
             failed.load(Ordering::Relaxed),
             None,
             started,
@@ -895,6 +973,7 @@ fn run_multi(
     }
     let report = MultiExportReport {
         successful: successful.load(Ordering::Relaxed),
+        skipped: skipped.load(Ordering::Relaxed),
         failed: failed.load(Ordering::Relaxed),
         output_directory,
         duration_ms: started.elapsed().as_millis(),
@@ -908,6 +987,7 @@ fn run_multi(
                 id: plan.target.id.clone(),
                 name: plan.target.name.clone(),
                 successful: counters.0.load(Ordering::Relaxed),
+                skipped: counters.2.load(Ordering::Relaxed),
                 failed: counters.1.load(Ordering::Relaxed),
                 directory: plan.dir.display().to_string(),
             })
@@ -916,8 +996,9 @@ fn run_multi(
     };
     redlnx_common::trace_event!(
         "export_multi_done",
-        "successful={} failed={} master_renders={} duration_ms={} cancelled={}",
+        "successful={} skipped={} failed={} master_renders={} duration_ms={} cancelled={}",
         report.successful,
+        report.skipped,
         report.failed,
         report.master_renders,
         report.duration_ms,
@@ -942,12 +1023,13 @@ fn render_target(
     taken: &Mutex<HashSet<PathBuf>>,
     existing_files: ExistingFilesPolicy,
     collision_suffix: Option<&str>,
+    pre_claimed: Option<PathBuf>,
     ledger: &ExportLedger,
     resolved: &mut Option<Result<ResolvedPhotoRender, String>>,
     masters: &mut DevelopMasterCache,
     selected: Option<&WatermarkDefinition>,
     plugin_progress: &(dyn Fn(redlnx_engine::plugins::PluginProgress) + Send + Sync),
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let watermark =
         super::watermark::resolve_request(&plan.watermark_request(selected), photo_ctx)?;
     let photo = resolved_photo(
@@ -977,11 +1059,20 @@ fn render_target(
     // A file an earlier pass of the run claimed is written again under its name.
     let output = match ledger.claimed(index, slot) {
         Some(output) => output.to_path_buf(),
-        None => {
-            let output = claim_output(plan, index, stem, taken, existing_files, collision_suffix)?;
-            ledger.claim(index, slot, &output);
-            output
-        }
+        None => match pre_claimed {
+            Some(output) => {
+                ledger.claim(index, slot, &output);
+                output
+            }
+            None => match claim_output(plan, index, stem, taken, existing_files, collision_suffix)?
+            {
+                Some(output) => {
+                    ledger.claim(index, slot, &output);
+                    output
+                }
+                None => return Ok(false),
+            },
+        },
     };
     let prepared = prepare_develop_master(masters, key, raw, photo, &options)?;
     let encode_options = target_encode_options(prepared, &options);
@@ -993,7 +1084,8 @@ fn render_target(
             &plan.target.plugins,
             plugin_progress,
         )
-    })
+    })?;
+    Ok(true)
 }
 
 /// Reduced to a file name so it cannot steer the write out of the folder.
@@ -1004,7 +1096,7 @@ fn claim_output(
     taken: &Mutex<HashSet<PathBuf>>,
     existing_files: ExistingFilesPolicy,
     collision_suffix: Option<&str>,
-) -> Result<PathBuf, String> {
+) -> Result<Option<PathBuf>, String> {
     let extension = plan.format.extension();
     let requested = plan
         .target
@@ -1092,7 +1184,9 @@ pub(super) fn sanitize_collision_suffix(raw: Option<&str>) -> Option<String> {
 
 /// Resolve `stem.ext` under `dir` according to `policy`. `taken` holds paths
 /// already claimed in this run so two concurrent or sibling outputs never
-/// clobber each other even under [`ExistingFilesPolicy::Overwrite`].
+/// clobber each other even under [`ExistingFilesPolicy::Overwrite`]. Returns
+/// `None` only when [`ExistingFilesPolicy::Skip`] finds the resolved file
+/// already on disk.
 pub(super) fn resolve_output_with_policy(
     dir: &Path,
     stem: &str,
@@ -1100,7 +1194,7 @@ pub(super) fn resolve_output_with_policy(
     policy: ExistingFilesPolicy,
     collision_suffix: Option<&str>,
     taken: &mut HashSet<PathBuf>,
-) -> PathBuf {
+) -> Option<PathBuf> {
     let format_name = |name: &str| {
         if ext.is_empty() {
             dir.join(name)
@@ -1113,6 +1207,22 @@ pub(super) fn resolve_output_with_policy(
         is_taken(taken, candidate) || (check_disk && candidate.exists())
     };
     let chosen = match policy {
+        ExistingFilesPolicy::Skip => {
+            let candidate = if !busy(&base, false) {
+                base
+            } else {
+                let mut n = 1u32;
+                loop {
+                    let candidate = format_name(&format!("{stem}-{n}"));
+                    if !busy(&candidate, false) {
+                        break candidate;
+                    }
+                    n += 1;
+                }
+            };
+            taken.insert(taken_key(&candidate));
+            return (!candidate.exists()).then_some(candidate);
+        }
         ExistingFilesPolicy::Overwrite => {
             if !busy(&base, false) {
                 base
@@ -1172,7 +1282,7 @@ pub(super) fn resolve_output_with_policy(
         }
     };
     taken.insert(taken_key(&chosen));
-    chosen
+    Some(chosen)
 }
 
 /// `stem.ext` under `dir`, or the first free `stem-N.ext`: an existing file is
@@ -1185,6 +1295,7 @@ pub(super) fn resolve_unique_output(
     taken: &mut HashSet<PathBuf>,
 ) -> PathBuf {
     resolve_output_with_policy(dir, stem, ext, ExistingFilesPolicy::Unique, None, taken)
+        .expect("unique policy always resolves a path")
 }
 
 fn wait_while_paused() {

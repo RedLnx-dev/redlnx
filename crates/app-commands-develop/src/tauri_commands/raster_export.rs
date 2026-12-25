@@ -55,6 +55,8 @@ use crate::types::ProgressUpdate;
 #[derive(Debug, Serialize)]
 pub struct ExportResult {
     pub successful: usize,
+    #[serde(default)]
+    pub skipped: usize,
     pub failed: usize,
     pub output_directory: String,
     pub duration_ms: u128,
@@ -274,6 +276,7 @@ fn run_export(
     let total = photos.len();
     let started = Instant::now();
     let successful = AtomicUsize::new(0);
+    let skipped = AtomicUsize::new(0);
     let failed = AtomicUsize::new(0);
     let older_render: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let failures: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -304,7 +307,7 @@ fn run_export(
 
     let names = output_names.as_deref();
     let taken: Mutex<HashSet<PathBuf>> = Mutex::new(HashSet::new());
-    let process_one = |index: usize, raw_str: &String, mut photo: ResolvedPhotoRender| {
+    let process_one = |raw_str: &String, mut photo: ResolvedPhotoRender, out: PathBuf| {
         if redlnx_app::plugins::cancelled() {
             return;
         }
@@ -315,16 +318,6 @@ fn run_export(
         let mask_fingerprint = super::recipe_master::uses_raster_masks(&photo.adjustments)
             .then(|| super::mask_producer::MaskSourceIdentity::for_decoded(raw))
             .transpose();
-        let out = resolve_output_path(
-            &dir,
-            names,
-            index,
-            raw,
-            fmt.extension(),
-            existing_files,
-            collision_suffix.as_deref(),
-            &taken,
-        );
         let mut photo_options = photo.options;
         if options.denoise || photo.adjustments.ai_denoise.enabled {
             photo_options.denoise_plane = placement
@@ -504,7 +497,7 @@ fn run_export(
 
         // Relaxed loads: in parallel the displayed count may skip a value; the
         // UI shows a snapshot, not a serial sequence.
-        let completed_now = successful.load(Ordering::Relaxed);
+        let completed_now = successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed);
         let failed_now = failed.load(Ordering::Relaxed);
         let current_file = raw.file_name().and_then(|s| s.to_str()).map(str::to_string);
         emit_progress(
@@ -521,6 +514,27 @@ fn run_export(
     let dispatch_one = |index: usize, photo: &String| {
         let outcome = (|| -> Result<(), String> {
             let raw = Path::new(photo);
+            let Some(out) = resolve_output_path(
+                &dir,
+                names,
+                index,
+                raw,
+                fmt.extension(),
+                existing_files,
+                collision_suffix.as_deref(),
+                &taken,
+            ) else {
+                skipped.fetch_add(1, Ordering::Relaxed);
+                emit_progress(
+                    &app,
+                    total,
+                    successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed),
+                    failed.load(Ordering::Relaxed),
+                    raw.file_name().and_then(|s| s.to_str()).map(str::to_string),
+                    started,
+                );
+                return Ok(());
+            };
             let xmp = get_xmp_path(raw);
             // A missing sidecar still reads the develop a DNG, TIFF or JPEG
             // carries inside the file.
@@ -552,7 +566,7 @@ fn run_export(
                     redlnx_render::admission_lane::Lane::Background,
                     || {
                         redlnx_render::export_cancel::scope(SINGLE_EXPORT_CANCEL.clone(), || {
-                            claim.run(|| process_one(index, photo, resolved))
+                            claim.run(|| process_one(photo, resolved, out))
                         })
                     },
                 )
@@ -566,7 +580,7 @@ fn run_export(
             emit_progress(
                 &app,
                 total,
-                successful.load(Ordering::Relaxed),
+                successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed),
                 failed.load(Ordering::Relaxed),
                 Path::new(photo)
                     .file_name()
@@ -622,7 +636,7 @@ fn run_export(
                     emit_progress(
                         &app,
                         total,
-                        successful.load(Ordering::Relaxed),
+                        successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed),
                         failed.load(Ordering::Relaxed),
                         None,
                         started,
@@ -640,7 +654,7 @@ fn run_export(
         emit_cancelled(
             &app,
             total,
-            successful.load(Ordering::Relaxed),
+            successful.load(Ordering::Relaxed) + skipped.load(Ordering::Relaxed),
             failed.load(Ordering::Relaxed),
         );
     }
@@ -650,6 +664,7 @@ fn run_export(
     Ok((
         ExportResult {
             successful: successful.load(Ordering::Relaxed),
+            skipped: skipped.load(Ordering::Relaxed),
             failed: failed.load(Ordering::Relaxed),
             output_directory,
             duration_ms,
@@ -690,7 +705,7 @@ fn resolve_output_path(
     existing_files: ExistingFilesPolicy,
     collision_suffix: Option<&str>,
     taken: &Mutex<HashSet<PathBuf>>,
-) -> PathBuf {
+) -> Option<PathBuf> {
     let requested = names
         .and_then(|list| list.get(index))
         .map(String::as_str)

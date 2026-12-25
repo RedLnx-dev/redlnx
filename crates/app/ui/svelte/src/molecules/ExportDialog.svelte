@@ -381,11 +381,12 @@
     return async (onprogress) => {
       showToast(t('manualEdit.toolbar.exporting'), 'info');
       const report = await exportMultiTarget({ ...args, onprogress });
+      const skipped = Number(report?.skipped || 0);
       showToast(
         t('post.exportDialogDone', {
           count: report?.successful || 0,
           failed: report?.failed || 0,
-        }),
+        }) + (skipped ? t('post.exportRecapSkipped', { count: skipped }) : ''),
         report?.failed ? 'error' : 'success',
       );
       warnOlderRender(report);
@@ -558,7 +559,7 @@
       </section>
     {:else if result}
       <p class="export-result">
-        {t('post.exportDialogDone', { count: result.successful, failed: result.failed })}
+        {t('post.exportDialogDone', { count: result.successful, failed: result.failed })}{result.skipped ? t('post.exportRecapSkipped', { count: result.skipped }) : ''}
       </p>
     {/if}
   </div>{/if}
@@ -607,6 +608,7 @@
             <option value="unique">{t('workbench.exportExistingUnique')}</option>
             <option value="suffix">{t('workbench.exportExistingSuffix')}</option>
             <option value="overwrite">{t('workbench.exportExistingOverwrite')}</option>
+            <option value="skip">{t('workbench.exportExistingSkip')}</option>
           </select>
           {#if existingFiles === 'suffix'}
             <input

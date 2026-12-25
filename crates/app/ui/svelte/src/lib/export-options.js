@@ -28,7 +28,7 @@ const FORMATS = new Set(['jpg', 'webp', 'webp-lossless', 'avif', 'jxl', 'png', '
 const LOSSY_FORMATS = new Set(['jpg', 'webp', 'avif', 'jxl']);
 const PROFILES = new Set(['srgb', 'display-p3', 'adobe-rgb', 'rec2020', 'prophoto']);
 const RESOLUTION_FORMATS = new Set(['jpg', 'png', 'png16', 'tiff', 'tiff32f']);
-const EXISTING_FILES_POLICIES = new Set(['unique', 'suffix', 'overwrite']);
+const EXISTING_FILES_POLICIES = new Set(['unique', 'suffix', 'overwrite', 'skip']);
 
 export const DEFAULT_EXPORT_RESOLUTION_DPI = 300;
 export const DEFAULT_EXPORT_MAX_SIZE_KB = 500;

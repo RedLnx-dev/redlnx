@@ -144,6 +144,7 @@ export async function executeExport({
     });
     const result = {
       successful: Number(report?.successful || 0),
+      skipped: Number(report?.skipped || 0),
       failed: Number(report?.failed || 0),
       destination: report?.output_directory || destination,
       failures: report?.failures || [],
@@ -152,7 +153,7 @@ export async function executeExport({
       t('post.exportDialogDone', {
         count: result.successful,
         failed: result.failed,
-      }),
+      }) + (result.skipped ? t('post.exportRecapSkipped', { count: result.skipped }) : ''),
       result.failed ? 'error' : 'success',
     );
     warnOlderRender(report);

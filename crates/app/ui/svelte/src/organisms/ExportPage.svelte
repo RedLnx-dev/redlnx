@@ -247,7 +247,7 @@
       );
       if (report?.error) updateJob(job.id, { status: 'failed', error: report.error });
       else if (report?.cancelled || cancelling(job.id)) updateJob(job.id, { status: 'cancelled' });
-      else updateJob(job.id, { status: 'done', completed: Number(report?.successful || 0), failed: Number(report?.failed || 0) });
+      else updateJob(job.id, { status: 'done', completed: Number(report?.successful || 0), skipped: Number(report?.skipped || 0), failed: Number(report?.failed || 0) });
     } catch (error) {
       if (cancelling(job.id)) {
         updateJob(job.id, { status: 'cancelled' });

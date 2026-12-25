@@ -55,7 +55,7 @@
     if (job.status === 'running') return `${job.completed}/${job.total}`;
     if (job.status === 'cancelled') return t('workbench.exportCancelled');
     if (job.status === 'failed') return job.error;
-    return t('post.exportDialogDone', { count: job.completed, failed: job.failed });
+    return t('post.exportDialogDone', { count: job.completed, failed: job.failed }) + (job.skipped ? t('post.exportRecapSkipped', { count: job.skipped }) : '');
   }
 </script>
 

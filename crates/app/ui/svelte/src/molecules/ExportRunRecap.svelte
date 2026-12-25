@@ -41,7 +41,7 @@
   <p class="headline" class:warn={report.failed > 0 || report.cancelled}>
     {report.cancelled
       ? tr('post.exportRecapCancelled', { count: report.successful, failed: report.failed })
-      : tr('post.exportDialogDone', { count: report.successful, failed: report.failed })}
+      : tr('post.exportDialogDone', { count: report.successful, failed: report.failed })}{report.skipped ? tr('post.exportRecapSkipped', { count: report.skipped }) : ''}
     {#if report.master_renders > 0}
       <span class="renders">
         {tr('post.exportRecapRenders', {
@@ -69,7 +69,7 @@
         <li>
           <span class="name">{target.name}</span>
           <span class="counts" class:warn={target.failed > 0}>
-            {tr('post.exportRecapCounts', { count: target.successful, failed: target.failed })}
+            {tr('post.exportRecapCounts', { count: target.successful, failed: target.failed })}{target.skipped ? tr('post.exportRecapSkipped', { count: target.skipped }) : ''}
           </span>
           <Button variant="ghost" onclick={() => revealPath(target.directory)}>
             {tr('post.exportRecapOpen')}
