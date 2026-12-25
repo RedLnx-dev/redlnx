@@ -35,7 +35,7 @@ use crate::collateral_path::photo_sidecar_path;
 use crate::error::{CatalogError, Result};
 use crate::history_file::{
     HistoryAssetRef, HistorySource, HistoryStep, HistoryStepInput, HistoryVariantRef,
-    append_history_steps, latest_history_step, read_history_file,
+    append_history_steps, label_history_step, latest_history_step, read_history_file,
 };
 use crate::store::Store;
 
@@ -130,28 +130,91 @@ impl Store {
         saved_at: DateTime<Utc>,
         mask_assets: Vec<String>,
     ) -> Result<Option<NativeHistoryAppend>> {
-        let path_text = crate::path_text::canonical_path_of(photo_path);
-        let identity = load_native_identity(&self.pool, &path_text).await?;
-        let (_, input) = history_input(
-            identity.as_ref(),
-            path_text,
-            adjustments.clone(),
-            saved_at,
-            HistorySource::User,
-        );
-        let carrier = photo_sidecar_path(photo_path, &self.collateral)?;
-        let latest =
-            tokio::task::spawn_blocking(move || latest_history_step(&carrier, &input.variant.key))
-                .await
-                .map_err(|error| {
-                    CatalogError::Invalid(format!("history read task failed: {error}"))
-                })??;
+        let latest = self.latest_native_step(photo_path).await?;
         if latest.is_some_and(|step| step.adjustments == adjustments) {
             return Ok(None);
         }
         self.append_user_history_citing(photo_path, adjustments, saved_at, mask_assets, None)
             .await
             .map(Some)
+    }
+
+    /// The latest step of the photo's own develop, read from its carrier.
+    async fn latest_native_step(&self, photo_path: &Path) -> Result<Option<HistoryStep>> {
+        let path_text = crate::path_text::canonical_path_of(photo_path);
+        let identity = load_native_identity(&self.pool, &path_text).await?;
+        let (_, input) = history_input(
+            identity.as_ref(),
+            path_text,
+            DevelopSettings::default(),
+            Utc::now(),
+            HistorySource::User,
+        );
+        let carrier = photo_sidecar_path(photo_path, &self.collateral)?;
+        tokio::task::spawn_blocking(move || latest_history_step(&carrier, &input.variant.key))
+            .await
+            .map_err(|error| CatalogError::Invalid(format!("history read task failed: {error}")))?
+    }
+
+    /// Names `adjustments` a version of the photo: the name goes on the latest
+    /// step when that one holds them and is free, else on a step of their own.
+    /// A step with a name is another version, and one a catalog brought is
+    /// written again by its next import.
+    pub async fn name_history_version(
+        &self,
+        photo_path: &Path,
+        adjustments: DevelopSettings,
+        name: String,
+        saved_at: DateTime<Utc>,
+        mask_assets: Vec<String>,
+    ) -> Result<()> {
+        let latest = self
+            .latest_native_step(photo_path)
+            .await?
+            .filter(|step| step.label.is_none() && step.origin_source_id.is_none())
+            .filter(|step| step.adjustments == adjustments);
+        let step_id = match latest {
+            Some(step) => step.step_id,
+            None => {
+                let append = self
+                    .append_user_history_citing(
+                        photo_path,
+                        adjustments,
+                        saved_at,
+                        mask_assets,
+                        None,
+                    )
+                    .await?;
+                self.project_native_history(&append).await?;
+                append.step.step_id
+            }
+        };
+        self.label_history_step(photo_path, &step_id, Some(name))
+            .await
+    }
+
+    /// Sets the name of one step, or takes it off, in the carrier and then in
+    /// its projection.
+    pub async fn label_history_step(
+        &self,
+        photo_path: &Path,
+        step_id: &str,
+        label: Option<String>,
+    ) -> Result<()> {
+        let carrier = photo_sidecar_path(photo_path, &self.collateral)?;
+        let id = step_id.to_string();
+        let step = tokio::task::spawn_blocking(move || label_history_step(&carrier, &id, label))
+            .await
+            .map_err(|error| {
+                CatalogError::Invalid(format!("history write task failed: {error}"))
+            })??;
+        sqlx::query("UPDATE develop_history_step SET label = $2, step = $3 WHERE step_id = $1")
+            .bind(&step.step_id)
+            .bind(&step.label)
+            .bind(serde_json::to_value(&step)?)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     /// An XMP changed elsewhere after a RedLnx save, as one step of the

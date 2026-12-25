@@ -61,6 +61,7 @@ const EMPTY_STATE = Object.freeze({
   /// What the before/after view renders: the photo base, or a history step
   /// chosen with `setBeforeFromHistory`. Neither edits nor saves move it.
   beforeAdjustments: null,
+  beforeVersionId: null,
   /// Before/after view on: the preview shows `beforeAdjustments` composed by
   /// `compareMode`. Session only, never in the XMP.
   showBaseline: false,
@@ -611,6 +612,7 @@ export function adoptPhoto(payload) {
     baselineAdjustments: payload.adjustments ? { ...payload.adjustments } : null,
     baseAdjustments: photoBase(payload),
     beforeAdjustments: photoBase(payload),
+    beforeVersionId: null,
     showBaseline: false,
     // As-shot Kelvin, shown while `adjustments.temperature` holds the As-Shot
     // sentinel (<= 0). 0 = degenerate estimate: the slider falls back to 5500.
@@ -707,10 +709,14 @@ export function cycleCompareMode() {
 /// Compare against a history step (`index` as `jumpToHistory` takes it), or
 /// against the photo base again with `null`.
 export function setBeforeFromHistory(index) {
-  const states = timelineStates(currentState.adjustments);
-  const before = index === null ? currentState.baseAdjustments : states[index];
+  setBefore(index === null ? null : timelineStates(currentState.adjustments)[index]);
+}
+
+/// Compare against any develop of the photo, or the photo base with `null`.
+export function setBefore(adjustments, beforeVersionId = null) {
+  const before = adjustments ?? currentState.baseAdjustments;
   if (!before || before === currentState.beforeAdjustments) return;
-  currentState = { ...currentState, beforeAdjustments: before };
+  currentState = { ...currentState, beforeAdjustments: before, beforeVersionId };
   currentState = { ...currentState, ...historyState() };
   notify();
 }
@@ -844,6 +850,7 @@ export function setPhotoVariants(variants, activeVariantId = null, adoptAdjustme
       adjustments: selected.adjustments,
       baselineAdjustments: selected.adjustments,
       beforeAdjustments: currentState.baseAdjustments ?? selected.adjustments,
+      beforeVersionId: null,
       showBaseline: false,
       saveState: 'saved',
       ...historyState(selected.adjustments),

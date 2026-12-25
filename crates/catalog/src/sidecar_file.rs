@@ -31,7 +31,7 @@
 //! steps. A serialized document past `SIDECAR_MAX_BYTES` fails instead of
 //! being written.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use crate::cull_choice::CullRecord;
@@ -122,6 +122,21 @@ pub fn merge_sidecar(from: &Path, to: &Path) -> Result<bool> {
         document.variants.len(),
         document.cull.len(),
     );
+    // A step both hold and only one names keeps the name.
+    let names: HashMap<&str, &String> = incoming
+        .history
+        .iter()
+        .filter_map(|step| Some((step.step_id.as_str(), step.label.as_ref()?)))
+        .collect();
+    let mut named = false;
+    for step in &mut document.history {
+        if step.label.is_none()
+            && let Some(name) = names.get(step.step_id.as_str())
+        {
+            step.label = Some((*name).clone());
+            named = true;
+        }
+    }
     let steps: HashSet<String> = document
         .history
         .iter()
@@ -155,12 +170,12 @@ pub fn merge_sidecar(from: &Path, to: &Path) -> Result<bool> {
             .into_iter()
             .filter(|record| !sessions.contains(&record.session_id)),
     );
-    let changed = before
-        != (
-            document.history.len(),
-            document.variants.len(),
-            document.cull.len(),
-        );
+    let after = (
+        document.history.len(),
+        document.variants.len(),
+        document.cull.len(),
+    );
+    let changed = named || before != after;
     if changed {
         write_sidecar(to, &document)?;
     }

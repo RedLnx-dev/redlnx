@@ -324,6 +324,15 @@ export function developHistory() {
   return requireInvoke()('develop_history');
 }
 
+export function nameDevelopVersion(name, adjustments, expectedPhotoPath) {
+  return requireInvoke()('name_develop_version', { name, adjustments, expectedPhotoPath });
+}
+
+/// A null `name` takes the version off the list.
+export function labelDevelopVersion(stepId, name, expectedPhotoPath) {
+  return requireInvoke()('label_develop_version', { stepId, name, expectedPhotoPath });
+}
+
 export function listPhotoVariants() {
   return requireInvoke()('list_photo_variants');
 }

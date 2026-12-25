@@ -24,12 +24,16 @@
 -->
 
 <script>
+  import Button from './atoms/Button.svelte';
+  import Input from './atoms/Input.svelte';
   import Tooltip from './atoms/Tooltip.svelte';
   import { t } from './lib/i18n.js';
   import { manualEdit, manualEditStore } from './lib/store-bridge.js';
   import { registerShortcutHandler } from './lib/shortcut-bridge.js';
   import { historyStepLabel, historyStepParts } from './lib/history-step-label.js';
-  import { developHistory } from '../../features/manual-edit/api.js';
+  import { developHistory, nameDevelopVersion, labelDevelopVersion } from '../../features/manual-edit/api.js';
+  import { flushDevelopAutosave } from '../../features/manual-edit/autosave.js';
+  import { showToast } from '../../shared/toast.js';
   import { dragHeight, loadHeight } from './lib/height-drag.js';
 
   const HEIGHT_KEY = 'redlnx.manualEdit.history.height';
@@ -162,21 +166,89 @@
     manualEdit.setBeforeFromHistory(entry.before ? null : entry.index);
   }
 
+  // The named versions of the photo: the steps that carry a name of the
+  // photographer's, not one an imported catalog gave them.
+  let versions = $state.raw([]);
+  let naming = $state(false);
+  let renameId = $state(null);
+  let versionName = $state('');
+  let versionBusy = $state(false);
+  // Copies keep their own develops. Earlier master versions stay available.
+  const canName = $derived(Boolean($manualEditStore.adjustments) && !$manualEditStore.photoVariants?.length);
+
+  const namedSteps = (steps) =>
+    (steps || []).filter((step) => step.label && ['user', 'auto', 'external'].includes(step.source)).reverse();
+
+  async function changeVersions(change) {
+    if (versionBusy) return false;
+    versionBusy = true;
+    const { photoPath, baseAdjustments } = manualEdit.getState();
+    try {
+      await change(photoPath);
+      if (opened !== baseAdjustments) return false;
+      const steps = await developHistory();
+      if (opened !== baseAdjustments) return false;
+      versions = namedSteps(steps);
+      return true;
+    } catch (error) {
+      showToast(String(error?.message ?? error), 'error');
+      return false;
+    } finally {
+      versionBusy = false;
+    }
+  }
+
+  function editName(version) {
+    renameId = version?.step_id ?? null;
+    versionName = version?.label ?? '';
+    naming = true;
+  }
+
+  async function saveVersion(event) {
+    event.preventDefault();
+    const name = versionName.trim();
+    if (!name) return;
+    const saved = await changeVersions(async (photoPath) => {
+      if (renameId) return labelDevelopVersion(renameId, name, photoPath);
+      const { adjustments, baseAdjustments } = manualEdit.getState();
+      await flushDevelopAutosave();
+      if (opened === baseAdjustments) await nameDevelopVersion(name, adjustments, photoPath);
+    });
+    if (!saved) return;
+    naming = false;
+    versionName = '';
+  }
+
+  async function removeVersion({ step_id }) {
+    const removed = await changeVersions((path) => labelDevelopVersion(step_id, null, path));
+    if (!removed) return;
+    if (renameId === step_id) naming = false;
+    if ($manualEditStore.beforeVersionId === step_id) manualEdit.setBefore(null);
+  }
+
   // One object per photo open (re-opening the same photo included). The effect
   // must not read the store itself: every store change would re-run it and
   // cancel the pending read.
   const opened = $derived($manualEditStore.baseAdjustments);
 
   $effect(() => {
+    versions = [];
+    naming = false;
+    renameId = null;
+    versionName = '';
     if (!opened) return;
     let live = true;
     developHistory()
       .then((steps) => {
         if (!live || !steps?.length) return;
+        versions = namedSteps(steps);
+        if ($manualEditStore.activeVariantId) return;
         const seed = timelineFrom(steps, $manualEditStore.adjustments);
         if (seed) manualEdit.seedHistory(seed.states, seed.keys);
       })
-      .catch(() => {});
+      .catch((error) => {
+        if (live) showToast(String(error), 'error');
+      });
     return () => {
       live = false;
     };
@@ -262,6 +334,86 @@
   {#if !$manualEditStore.adjustments}
     <p class="history-empty">{t('manualEdit.history.empty')}</p>
   {:else}
+    {#if naming && (canName || renameId)}
+      <form class="version-form" onsubmit={saveVersion}>
+        <Input
+          bind:value={versionName}
+          placeholder={t('manualEdit.history.versionName')}
+          aria-label={t('manualEdit.history.versionName')}
+          maxlength={80}
+          disabled={versionBusy}
+          autofocus
+          onkeydown={(event) => event.key === 'Escape' && (naming = false)}
+        />
+        <Button type="submit" size="sm" disabled={versionBusy || !versionName.trim()}>
+          {t('manualEdit.variants.save')}
+        </Button>
+      </form>
+    {:else if canName}
+      <button type="button" class="history-action save-version" disabled={versionBusy} onclick={() => editName()}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M4 2.5h8v11L8 10.4 4 13.5Z" />
+        </svg>
+        {t('manualEdit.history.saveVersion')}
+      </button>
+    {/if}
+    {#if versions.length}
+      <ul class="history-list history-versions" aria-label={t('manualEdit.history.versions')}>
+        {#each versions as version (version.step_id)}
+          {@const before = $manualEditStore.beforeVersionId === version.step_id}
+          <li>
+            <span class="history-gutter">
+              <button
+                type="button"
+                class="history-revert"
+                disabled={versionBusy}
+                aria-label={t('manualEdit.history.removeVersion')}
+                title={t('manualEdit.history.removeVersion')}
+                onclick={() => removeVersion(version)}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+              </button>
+            </span>
+            <button
+              class="history-row"
+              type="button"
+              title={`${version.label}, ${new Date(version.occurred_at).toLocaleString()}`}
+              onclick={() => manualEdit.setAdjustments(version.adjustments, { glide: true })}
+            >
+              <span class="version-name">{version.label}</span>
+            </button>
+            <button
+              type="button"
+              class="history-before"
+              disabled={versionBusy}
+              title={t('manualEdit.variants.rename')}
+              aria-label={t('manualEdit.variants.rename')}
+              onclick={() => editName(version)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M10.5 2.5 13.5 5.5 5.5 13.5H2.5V10.5zM9 4 12 7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="history-before"
+              class:active={before}
+              aria-pressed={before}
+              aria-label={t(before ? 'manualEdit.history.beforeIsBase' : 'manualEdit.history.useAsBefore')}
+              title={t(before ? 'manualEdit.history.beforeIsBase' : 'manualEdit.history.useAsBefore')}
+              onclick={() => before ? manualEdit.setBefore(null) : manualEdit.setBefore(version.adjustments, version.step_id)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M1.8 8s2.3-3.8 6.2-3.8S14.2 8 14.2 8 11.9 11.8 8 11.8 1.8 8 1.8 8Z" />
+                <circle cx="8" cy="8" r="1.9" />
+              </svg>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     <ol class="history-list" aria-label={t('manualEdit.history.steps')} bind:this={list} use:applyStoredHeight>
       {#each rows as entry (entry.id)}
         {@render row(entry, () => manualEdit.jumpToHistory(entry.index))}
@@ -314,7 +466,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2xs);
-    padding: 0 var(--space-sm) var(--space-xs) 0;
+    padding-block-end: var(--space-xs);
+    padding-inline-end: var(--space-sm);
   }
 
   .history-empty {
@@ -407,6 +560,44 @@
     list-style: none;
   }
 
+  /* The versions sit above the steps, parted by a hairline. */
+  .history-versions {
+    max-height: calc(var(--space-xl) * 4);
+    padding-bottom: var(--space-2xs);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .history-versions li {
+    grid-template-columns: var(--space-md) minmax(0, 1fr) repeat(2, var(--space-md));
+    background: var(--primary-bg);
+    border-radius: var(--radius-sm);
+  }
+  .history-versions .history-before {
+    opacity: 1;
+  }
+  .version-name {
+    overflow: hidden;
+    text-transform: none;
+    color: var(--text-bright);
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .version-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2xs);
+  }
+  .version-form :global(.kit-field-input) {
+    min-width: 0;
+  }
+  .history-action.save-version {
+    gap: var(--space-2xs);
+    color: var(--text-bright);
+    font: 600 var(--fs-xs) / 1 var(--sans);
+  }
+
   .history-resize {
     height: var(--space-2xs);
     border-bottom: 1px solid var(--border);
@@ -430,7 +621,7 @@
     background: transparent;
     color: var(--text-muted);
     font: 500 var(--fs-2xs) / 1.5 var(--mono);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
   }
 

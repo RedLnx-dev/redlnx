@@ -268,6 +268,30 @@ pub fn append_history_steps(path: &Path, steps: &[HistoryStep]) -> Result<Histor
     })
 }
 
+/// Names one step, or takes its name off when `label` is `None`. Its id was
+/// taken when it was written and stays, so the steps after it keep their parent.
+pub(crate) fn label_history_step(
+    path: &Path,
+    step_id: &str,
+    label: Option<String>,
+) -> Result<HistoryStep> {
+    let mut document = read_sidecar(path)?;
+    let step = document
+        .history
+        .iter_mut()
+        .find(|step| step.step_id == step_id)
+        .ok_or_else(|| {
+            CatalogError::Invalid(format!(
+                "sidecar {} has no history step {step_id}",
+                path.display()
+            ))
+        })?;
+    step.label = label;
+    let step = step.clone();
+    write_sidecar(path, &document)?;
+    Ok(step)
+}
+
 pub fn previous_history_step(
     path: &Path,
     variant_key: &str,
