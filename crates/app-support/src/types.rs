@@ -354,6 +354,10 @@ pub struct RuntimeSettings {
     /// empty keeps the system's. The login is optional, sent as HTTP Basic.
     #[serde(default)]
     pub proxy_url: String,
+    /// The program "Edit in" opens a photo with: its path, picked in a file
+    /// dialog and never taken from the interface. Empty until one is picked.
+    #[serde(default)]
+    pub external_editor: String,
     #[serde(default)]
     pub proxy_username: String,
     #[serde(default)]
@@ -439,6 +443,7 @@ impl Default for RuntimeSettings {
             export_identity_metadata: false,
             allow_online_maps: false,
             proxy_url: String::new(),
+            external_editor: String::new(),
             proxy_username: String::new(),
             proxy_password: String::new(),
         }

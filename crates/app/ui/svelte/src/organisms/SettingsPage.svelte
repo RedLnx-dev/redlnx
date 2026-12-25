@@ -64,6 +64,7 @@
   import KeyboardShortcutsSettings from './KeyboardShortcutsSettings.svelte';
   import WatermarkStudio from './WatermarkStudio.svelte';
   import PluginsSettings from './PluginsSettings.svelte';
+  import { canStartPrograms, chooseExternalEditor, externalEditorName, externalEditorPath } from '../lib/external-editor.svelte.js';
   import { reorder } from '../lib/motion-transitions.js';
   import { catalogFolder, chooseMoveTarget, loadCatalogStatus, openCatalog } from '../lib/catalog-folder.svelte.js';
   import CatalogPlacementNote from '../molecules/CatalogPlacementNote.svelte';
@@ -1023,6 +1024,15 @@
   });
 
   let category = $state('system');
+  let installedEditors = $state([]);
+  $effect(() => {
+    if (!shown || category !== 'storage') return;
+    let active = true;
+    invoke('installed_external_editors')
+      .then((paths) => { if (active) installedEditors = paths || []; })
+      .catch((error) => { if (active) showToast(String(error), 'error'); });
+    return () => { active = false; };
+  });
   let query = $state('');
   let visited = $state([]);
   let heading = $state(null);
@@ -1638,6 +1648,40 @@
           </article>
           <article class="surface-panel">
             <p class="panel-title">{tr('settings.navExport')}</p>
+            {#if canStartPrograms()}
+            <div class="setting-row">
+              <div>
+                <b>{tr('settings.externalEditor')}</b>
+                {#if !installedEditors.length}
+                  <small title={externalEditorPath()}>{externalEditorName() || tr('settings.externalEditorNone')}</small>
+                {/if}
+              </div>
+              <div class="previews-actions">
+                {#if installedEditors.length}
+                  <select
+                    class="kit-select setting-select"
+                    aria-label={tr('settings.externalEditor')}
+                    title={externalEditorPath()}
+                    value={externalEditorPath()}
+                    onchange={(event) => {
+                      const select = event.currentTarget;
+                      const path = select.value;
+                      select.value = externalEditorPath();
+                      void chooseExternalEditor(path);
+                    }}
+                  >
+                    {#if !installedEditors.includes(externalEditorPath())}
+                      <option value={externalEditorPath()} disabled>{externalEditorName() || tr('settings.externalEditorNone')}</option>
+                    {/if}
+                    {#each installedEditors as path (path)}
+                      <option value={path} title={path}>{externalEditorName(path)}</option>
+                    {/each}
+                  </select>
+                {/if}
+                <Button variant="secondary" size="sm" onclick={() => void chooseExternalEditor()}>{tr('settings.externalEditorChoose')}</Button>
+              </div>
+            </div>
+            {/if}
             <div class="setting-row">
               <div><b>{tr('settings.trashMovedOriginals')}</b></div>
               <Checkbox checked={settings.trashMovedOriginals} onchange={(e) => applyPatch({ trashMovedOriginals: e.currentTarget.checked })} />

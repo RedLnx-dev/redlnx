@@ -57,6 +57,7 @@ pub(crate) use redlnx_app_commands_develop::display_cm;
 pub(crate) use redlnx_app_commands_develop::linux_wayland_preview_host;
 mod app_icon;
 mod appearance;
+mod external_editor;
 mod media_watcher;
 #[cfg(target_os = "linux")]
 mod resource_telemetry;
@@ -795,6 +796,10 @@ fn main() -> std::process::ExitCode {
         get_build_info,
         app_icon::apply_app_icon,
         hold_window_close,
+        external_editor::installed_external_editors,
+        external_editor::choose_external_editor,
+        external_editor::check_external_editor,
+        external_editor::open_in_external_editor,
     ];
 
     let app = tauri::Builder::default()

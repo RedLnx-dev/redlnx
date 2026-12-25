@@ -390,9 +390,13 @@ pub fn update_runtime_settings(
     settings: RuntimeSettings,
     state: State<'_, AppState>,
 ) -> Result<RuntimeSettings, String> {
-    let normalized = settings.normalized();
+    let mut normalized = settings.normalized();
     {
         let mut runtime_settings = state.runtime_settings.lock().map_err(|e| e.to_string())?;
+        // Set by its own file dialog alone (`choose_external_editor`).
+        normalized
+            .external_editor
+            .clone_from(&runtime_settings.external_editor);
         *runtime_settings = normalized.clone();
     }
 

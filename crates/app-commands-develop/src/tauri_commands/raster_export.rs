@@ -147,6 +147,119 @@ pub async fn export_processed_photos(
     Ok(result)
 }
 
+/// Render the saved develop of `photo` to a 16-bit TIFF beside it, for an
+/// outside editor, and give its path. The folder is not recorded as an export
+/// destination: a watched folder would leave its photos out.
+#[tauri::command]
+pub async fn render_for_editor(app: AppHandle, photo: String) -> Result<String, String> {
+    let source = Path::new(&photo);
+    if !source.is_absolute() || !redlnx_catalog::is_ingress_photo(source) {
+        return Err(format!("unsupported photo: {photo}"));
+    }
+    let folder = source
+        .parent()
+        .ok_or_else(|| format!("no folder holds {photo}"))?
+        .to_path_buf();
+    let stem = source
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    // The encoder replaces only our private sibling. The final name is claimed
+    // without replacement after rendering, even across concurrent exports.
+    let mut staged = tempfile::Builder::new()
+        .prefix(".redlnx-editor-")
+        .suffix(".tmp")
+        .tempfile_in(&folder)
+        .map_err(|error| format!("{}: {error}", folder.display()))?
+        .into_temp_path();
+    let name = staged.file_name().unwrap().to_string_lossy().into_owned();
+    let directory = folder.to_string_lossy().into_owned();
+    SINGLE_EXPORT_CANCEL.store(false, Ordering::SeqCst);
+    redlnx_app::plugins::reset_cancel();
+    let catalog_develops = catalog_develops_for_paths(std::slice::from_ref(&photo)).await?;
+    // The copy takes its place in the library by the date it carries.
+    let catalog_iptc = catalog_iptc_for_paths(std::slice::from_ref(&photo)).await?;
+    let cache_dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| format!("resolve app cache: {error}"))?
+        .join("nr-worker");
+    let nr_plan = app.state::<crate::state::AppState>().nr_plan();
+    let (result, planes) = redlnx_app::nr_worker_client::run_with_denoise_worker(
+        false,
+        1,
+        cache_dir,
+        nr_plan,
+        "editor copy",
+        move || {
+            run_export(
+                app,
+                vec![photo],
+                directory,
+                "tiff".to_string(),
+                None,
+                None,
+                Some(false),
+                None,
+                None,
+                Some("prophoto".to_string()),
+                Some(true),
+                false,
+                Some(vec![name]),
+                None,
+                Vec::new(),
+                ExistingFilesPolicy::Overwrite,
+                None,
+                catalog_develops,
+                catalog_iptc,
+            )
+        },
+    )
+    .await?;
+    super::denoise_census::record(planes).await;
+    if result.successful == 0 {
+        return Err(result
+            .failures
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| "the photo could not be rendered".into()));
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&staged)
+        .and_then(|file| file.sync_all())
+        .map_err(|error| format!("{}: {error}", staged.display()))?;
+    for n in 1..=u32::MAX {
+        let target = folder.join(match n {
+            1 => format!("{stem}-Edit.tiff"),
+            n => format!("{stem}-Edit-{n}.tiff"),
+        });
+        if redlnx_xmp::existing_sidecar_path(&target).is_some() {
+            continue;
+        }
+        match staged.persist_noclobber(&target) {
+            Ok(()) => return Ok(target.to_string_lossy().into_owned()),
+            Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => {
+                staged = error.path;
+            }
+            // ENOTSUP: exFAT and SMB volumes on macOS cannot refuse to replace,
+            // so the name is looked at first.
+            Err(error) if cfg!(target_os = "macos") && error.error.raw_os_error() == Some(45) => {
+                staged = error.path;
+                if !target.exists() {
+                    return staged
+                        .persist(&target)
+                        .map(|()| target.to_string_lossy().into_owned())
+                        .map_err(|error| format!("{}: {error}", target.display()));
+                }
+            }
+            Err(error) => return Err(format!("{}: {error}", target.display())),
+        }
+    }
+    Err(format!("no free editor copy name for {stem}"))
+}
+
 /// Raised by [`cancel_raster_export`]; the single-photo export renders under
 /// it (`redlnx_render::export_cancel::scope`) and clears it when it starts.
 pub(crate) static SINGLE_EXPORT_CANCEL: std::sync::LazyLock<
@@ -583,11 +696,6 @@ pub(super) fn run_export(
                 lr_seam_v1,
             )
             .map_err(|error| error.to_string())?;
-                catalog_develops.get(photo),
-                &options,
-                lr_seam_v1,
-            )
-            .map_err(|error| error.to_string())?;
             let mut memory =
                 redlnx_app::export_budget::estimate_photo_memory(raw, &[options.max_dimension])
                     .unwrap_or(redlnx_app::export_budget::PhotoMemory {
@@ -717,7 +825,6 @@ pub(super) fn run_export(
             failures: failures_vec,
             older_render: older_render.into_inner().unwrap_or_default(),
         },
-    raw: &Path,
         planes.into_inner().unwrap_or_default(),
     ))
 }
@@ -728,7 +835,7 @@ fn resolve_export_photo(
     catalog_develop: Option<&redlnx_catalog::ImportedDevelop>,
     photo_seed: &RenderOptions,
     lr_seam_v1: bool,
-    resolve_photo_render(raw, xmp_arg, catalog_develop, photo_seed, seam)
+) -> Result<ResolvedPhotoRender, redlnx_render::RenderError> {
     let seam = if lr_seam_v1 {
         SeamVersion::V1Calibrated
     } else {

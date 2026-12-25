@@ -56,13 +56,13 @@ const ACTIONS = [
   { id: 'cull.copySettings', labelKey: 'shortcuts.actions.copySettings', context: 'cull', defaultShortcut: 'Ctrl+KeyC' },
   { id: 'cull.pasteSettings', labelKey: 'shortcuts.actions.pasteSettings', context: 'cull', defaultShortcut: 'Ctrl+KeyV' },
   { id: 'cull.viewerInfo', labelKey: 'shortcuts.actions.viewerInfo', context: 'cull', defaultShortcut: 'KeyI' },
+  { id: 'cull.editExternal', labelKey: 'shortcuts.actions.editExternal', context: 'cull', defaultShortcut: 'Ctrl+KeyE' },
   { id: 'cull.rename', labelKey: 'catalog.renamePhotos', context: 'cull', defaultShortcut: 'Shift+KeyN' },
   { id: 'cull.develop', labelKey: 'shortcuts.actions.developPhoto', context: 'cull', defaultShortcut: 'KeyD' },
   { id: 'cull.targetCollection', labelKey: 'shortcuts.actions.targetCollection', context: 'cull', defaultShortcut: 'KeyB' },
   { id: 'develop.beforeAfter', labelKey: 'shortcuts.actions.beforeAfter', context: 'develop', defaultShortcut: 'Backslash', kind: 'hold' },
   { id: 'develop.compareCycle', labelKey: 'shortcuts.actions.compareCycle', context: 'develop', defaultShortcut: 'KeyY' },
   { id: 'develop.referenceView', labelKey: 'shortcuts.actions.referenceView', context: 'develop', defaultShortcut: 'Shift+KeyR' },
-  { id: 'develop.clipping', labelKey: 'shortcuts.actions.clipping', context: 'develop', defaultShortcut: 'KeyJ' },
   { id: 'develop.clipping', labelKey: 'shortcuts.actions.clipping', context: 'develop', defaultShortcut: 'KeyJ' },
   { id: 'develop.temporaryZoom', labelKey: 'shortcuts.actions.temporaryZoom', context: 'develop', defaultShortcut: 'Space', kind: 'hold' },
   { id: 'develop.brushLarger', labelKey: 'shortcuts.actions.brushLarger', context: 'develop', defaultShortcut: 'Ctrl+WheelUp' },
@@ -102,6 +102,7 @@ const ACTIONS = [
   { id: 'develop.newVariant', labelKey: 'manualEdit.variants.new', context: 'develop', defaultShortcut: 'Ctrl+KeyN' },
   { id: 'develop.previousCopy', labelKey: 'manualEdit.clipboard.previous', context: 'develop', defaultShortcut: '' },
   { id: 'develop.nextCopy', labelKey: 'manualEdit.clipboard.next', context: 'develop', defaultShortcut: '' },
+  { id: 'develop.editExternal', labelKey: 'shortcuts.actions.editExternal', context: 'develop', defaultShortcut: 'Ctrl+KeyE' },
   { id: 'develop.saveXmp', labelKey: 'shortcuts.actions.saveXmp', context: 'develop', defaultShortcut: null },
   { id: 'develop.export', labelKey: 'shortcuts.actions.export', context: 'develop', defaultShortcut: 'KeyE' },
   { id: 'develop.resetXmp', labelKey: 'shortcuts.actions.resetXmp', context: 'develop', defaultShortcut: null },
@@ -371,13 +372,9 @@ function onShortcutPress(event) {
   if (!shortcut) return;
   withOwnerSnapshot(() => {
     const context = actionContext();
+    const inDialog = ownerIsDialog();
     // The context before global, then a key the user assigned before a default
     // one (an action added since can default to it), then the physical key before
-    // the character.
-    const assigned = (action) => Number(Object.hasOwn(overrides, action.id));
-    // The context before global, then a key the user assigned before a default
-    // one (an action added since can default to it), then the physical key before
-        || assigned(right) - assigned(left)
     // the character.
     const assigned = (action) => Number(Object.hasOwn(overrides, action.id));
     const candidates = ACTIONS.filter((candidate) => answers(candidate, context, inDialog) && equivalentShortcut(shortcutFor(candidate), event))

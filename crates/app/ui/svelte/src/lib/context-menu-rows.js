@@ -254,13 +254,6 @@ export function photoMenu(ctx) {
         shortcut: keys === 'cull' ? 'cull.rename' : null,
         onselect: ctx.renamePhotos,
       },
-      ctx.renamePhotos && {
-        id: 'rename-photos',
-        icon: 'rename',
-        label: t('catalog.renamePhotos'),
-        shortcut: keys === 'cull' ? 'cull.rename' : null,
-        onselect: ctx.renamePhotos,
-      },
       ctx.timeSync && {
         id: 'time-sync',
         icon: 'time',
@@ -308,6 +301,26 @@ export function photoMenu(ctx) {
         label: t('manualEdit.selectionTray.useAsReference'),
         shortcut: `${keys}.referenceView`,
         onselect: ctx.useAsReference,
+      },
+      ctx.editExternally?.label && {
+        id: 'edit-external',
+        icon: 'transfer',
+        label: ctx.editExternally.label,
+        shortcut: `${keys}.editExternal`,
+        onselect: ctx.editExternally.run,
+      },
+      ctx.editExternally?.reopenLabel && {
+        id: 'edit-external-reopen',
+        icon: 'transfer',
+        label: ctx.editExternally.reopenLabel,
+        onselect: ctx.editExternally.reopen,
+      },
+      ctx.editExternally && {
+        id: 'edit-external-other',
+        icon: 'transfer',
+        label: t('catalog.editInOther'),
+        submenu: ctx.editExternally.programs,
+        onselect: ctx.editExternally.browse,
       },
       ctx.reveal && {
         id: 'reveal',

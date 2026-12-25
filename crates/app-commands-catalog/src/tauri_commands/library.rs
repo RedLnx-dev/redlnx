@@ -461,6 +461,93 @@ pub async fn library_import_paths(
     .map_err(|error| format!("ingress task failed: {error}"))?
 }
 
+/// Keep a bounded sample as well as file times. A replacement on a share
+/// can have the same size and timestamp as the file it replaced.
+fn editor_stamp(path: &std::path::Path) -> std::io::Result<String> {
+    let metadata = std::fs::metadata(path)?;
+    let signature = redlnx_core::content_identity::ends_signature(path)?;
+    let digest = redlnx_common::fingerprint::tag_fingerprint(&signature);
+    #[cfg(unix)]
+    let identity = {
+        use std::os::unix::fs::MetadataExt;
+        (metadata.ino(), metadata.ctime(), metadata.ctime_nsec())
+    };
+    #[cfg(windows)]
+    let identity = metadata.created().ok();
+    Ok(format!(
+        "{digest}:{identity:?}:{:?}",
+        metadata.modified().ok()
+    ))
+}
+
+/// A saved copy stays attached to its catalog asset across renames. Only
+/// acknowledge a new stamp once the catalog and its previews are invalidated.
+#[tauri::command]
+pub async fn library_refresh_files(
+    app: tauri::AppHandle,
+    asset_ids: Vec<uuid::Uuid>,
+    stamps: std::collections::HashMap<String, String>,
+) -> Result<std::collections::HashMap<String, String>, String> {
+    let store = Store::new(library_pool().await?);
+    let targets = store
+        .catalog_file_targets(&asset_ids)
+        .await
+        .map_err(|e| e.to_string())?;
+    let (mut stamps, changed) = tauri::async_runtime::spawn_blocking(move || {
+        let mut changed = Vec::new();
+        for target in targets {
+            let path = std::path::Path::new(&target.path);
+            if !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("tiff"))
+            {
+                continue;
+            }
+            let stamp = match editor_stamp(path) {
+                Ok(stamp) => stamp,
+                Err(error) => {
+                    tracing::debug!(path = %path.display(), %error, "editor copy unavailable");
+                    continue;
+                }
+            };
+            let id = target.asset_id.to_string();
+            if stamps.get(&id) != Some(&stamp) {
+                changed.push((
+                    id,
+                    stamp,
+                    target.file_id,
+                    redlnx_catalog::file_stat(path),
+                    target.path,
+                ));
+            }
+        }
+        (stamps, changed)
+    })
+    .await
+    .map_err(|error| format!("file check failed: {error}"))?;
+    if changed.is_empty() {
+        return Ok(stamps);
+    }
+    for (id, stamp, file, stat, path) in changed {
+        store
+            .requeue_drifted_file(file, stat)
+            .await
+            .map_err(|error| error.to_string())?;
+        redlnx_core::preview_store::remove(&previews_root(), &id);
+        app.emit(
+            "library-preview-updated",
+            serde_json::json!({ "assetId": id, "photoPath": path }),
+        )
+        .map_err(|error| error.to_string())?;
+        stamps.insert(id, stamp);
+    }
+    drop_warm_results();
+    if !super::library_fingerprint::is_running() {
+        super::library_fingerprint::start_backfill(app, library_database_url().await?)?;
+    }
+    Ok(stamps)
+}
+
 #[tauri::command]
 pub async fn library_folder_tree() -> Result<Vec<redlnx_catalog::FolderCount>, String> {
     let _timing = super::library_timing::PhaseTimer::start("folder_tree");

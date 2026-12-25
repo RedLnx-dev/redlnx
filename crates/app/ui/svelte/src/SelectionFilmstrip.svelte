@@ -72,9 +72,8 @@
     variantState,
   } from './lib/photo-variants.svelte.js';
   import { photoMenu } from './lib/context-menu-rows.js';
+  import { canEditExternally, editExternally, externalEditEntries } from './lib/external-editor.svelte.js';
   import { openIptcEditor } from './lib/iptc.svelte.js';
-  import { openPhotoRename } from './lib/photo-rename.svelte.js';
-  import { atPathsNow, onPhotosMoved } from './lib/moved-photos.js';
   import { openPhotoRename } from './lib/photo-rename.svelte.js';
   import { atPathsNow, onPhotosMoved } from './lib/moved-photos.js';
   import { isEditablePhoto, photoMenuTargets } from './lib/library/photo-menu.js';
@@ -812,14 +811,6 @@
       openAsset(asset);
       return () => restoreTraySelection(marks);
     };
-  $effect(() => onPhotosMoved((pathNow) => {
-    pagedAssets = atPathsNow(pagedAssets, pathNow);
-    const marked = traySelectionAssets();
-    const moved = atPathsNow(marked, pathNow);
-    if (moved !== marked) updateTrayAssets(moved);
-    navigationPath = pathNow(navigationPath) ?? navigationPath;
-  }));
-
   }
 
   $effect(() => onPhotosMoved((pathNow) => {
@@ -871,8 +862,6 @@
       copySettings: () => void pasting.copyFrom(asset),
       pasteSettings: () => pasting.openPaste(targets),
       hasClipboard: pasting.paste.hasClipboard,
-      editIptc: () => openIptcEditor(targets),
-      renamePhotos: () => openPhotoRename(targets),
       newVariant: mine ? () => openVariantPrompt('create') : null,
       duplicateVariant: mine && live ? () => openVariantPrompt('duplicate', live) : null,
       renameVariant: mine && copy ? () => openVariantPrompt('rename', live) : null,
@@ -883,7 +872,9 @@
       useAsReference: mine
         ? null
         : () => manualEdit.setReferencePhoto({ assetId: String(asset.asset_id), path: asset.path }),
+      editIptc: () => openIptcEditor(targets),
       renamePhotos: () => openPhotoRename(targets),
+      editExternally: copy ? null : externalEditEntries(targets),
       reveal: () => revealInFileManager(asset.path),
       deleteFromDisk: targets.some((target) => !isFilmstripCopy(target)) ? () => deletePhotos(targets) : null,
       deleteCount: targets.filter((target) => !isFilmstripCopy(target)).length,
@@ -1026,6 +1017,11 @@
         when: visible,
         enabled: () => selectableAssets.length > 0,
         run: () => void selectAll({ toggle: true }),
+      }),
+      registerShortcutHandler('develop.editExternal', {
+        when: visible,
+        enabled: () => canEditExternally(gradedTargets().filter(Boolean)),
+        run: () => void editExternally(gradedTargets().filter(Boolean)),
       }),
       registerShortcutHandler('develop.newVariant', {
         when: visible,
