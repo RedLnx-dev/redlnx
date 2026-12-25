@@ -120,6 +120,7 @@ const ENTRYPOINTS = [
   './src/onboarding-svelte-entry.js',
   './src/library-grid-svelte-entry.js',
   './src/launcher-motion-entry.js',
+  './src/print-entry.js',
 ];
 const ENTRY_NAMES = ENTRYPOINTS.map((entry) => basename(entry, extname(entry)));
 

@@ -85,7 +85,7 @@
   .me-tabstrip-thumb {
     position: absolute;
     inset-block: 0;
-    left: 0;
+    inset-inline-start: 0;
     width: calc(100% / var(--tab-count, 1));
     background: var(--bg-elevated);
     box-shadow: inset 0 -2px var(--tab-active-color, var(--primary));
@@ -94,6 +94,9 @@
       transform var(--dur-base) var(--ease-out),
       box-shadow var(--dur-fade) var(--ease-hover);
     pointer-events: none;
+  }
+  .me-tabstrip-thumb:dir(rtl) {
+    transform: translateX(calc(var(--tab-index, 0) * -100%));
   }
   .me-tabstrip-thumb.is-empty {
     opacity: 0;

@@ -52,6 +52,7 @@ pub mod mood_jobs;
 pub mod mood_look;
 pub mod plugins;
 pub mod point_color;
+pub mod print_sheet;
 pub mod quarter_turn;
 pub mod raster_export;
 pub mod raster_export_multi;

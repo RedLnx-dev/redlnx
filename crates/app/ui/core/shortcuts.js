@@ -33,6 +33,7 @@ const ACTIONS = [
   { id: 'global.settings', labelKey: 'shortcuts.actions.settings', context: 'global', defaultShortcut: 'Ctrl+Digit6' },
   { id: 'global.selectFolders', labelKey: 'shortcuts.actions.selectFolders', context: 'global', defaultShortcut: 'Ctrl+KeyO' },
   { id: 'global.import', labelKey: 'home.importAction', context: 'global', defaultShortcut: '' },
+  { id: 'global.print', labelKey: 'shortcuts.actions.print', context: 'global', defaultShortcut: 'Ctrl+KeyP' },
   { id: 'global.dismiss', labelKey: 'shortcuts.actions.dismiss', context: 'global', defaultShortcut: 'Escape', hidden: true },
   { id: 'home.resumeDevelop', labelKey: 'shortcuts.actions.resumeDevelop', context: 'home', defaultShortcut: 'KeyD' },
   { id: 'cull.selectAll', labelKey: 'shortcuts.actions.selectAll', context: 'cull', defaultShortcut: 'Ctrl+KeyA' },

@@ -25,6 +25,7 @@
 
 <script>
   import Button from '../atoms/Button.svelte';
+  import MenuIcon from '../atoms/MenuIcon.svelte';
   import BatchCompareModal from '../molecules/BatchCompareModal.svelte';
   import CatalogSourcesSidebar from '../molecules/CatalogSourcesSidebar.svelte';
   import ExportDialog from '../molecules/ExportDialog.svelte';
@@ -36,6 +37,7 @@
   import { appearance, setSidebarWidth } from '../lib/library/library-appearance.svelte.js';
   import { dndTarget, libraryDrag, startSourceDrag } from '../lib/library/library-dnd.svelte.js';
   import { bumpLibraryData } from '../lib/library/library-filter.svelte.js';
+  import { openPrintSheet } from '../lib/print-sheet.svelte.js';
   import { runStyleBatch, undoStyleBatch } from '../lib/style-batch.js';
   import {
     cancelExport,
@@ -317,6 +319,21 @@
       error: after.status === 'rejected' ? String(after.reason) : '',
     };
   }
+
+  function openPrintFromExport() {
+    const list = sources.fromFiles
+      ? sources.photoPaths.map((path) => ({ path }))
+      : sources.photos;
+    if (!list?.length) return;
+    openPrintSheet(list);
+  }
+
+  $effect(() => {
+    if (!open) return;
+    const onShortcut = () => openPrintFromExport();
+    window.addEventListener('redlnx:print-from-export', onShortcut);
+    return () => window.removeEventListener('redlnx:print-from-export', onShortcut);
+  });
 </script>
 
 <div class="export-page">
@@ -360,6 +377,15 @@
         <span>{t('post.loadDrop')}</span>
         <Button size="sm" variant="ghost" onclick={pickFolder}>{t('workbench.browse')}</Button>
         <Button size="sm" variant="ghost" onclick={watchFolder}>{t('post.hotFolder')}</Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!sources.photoPaths.length}
+          onclick={openPrintFromExport}
+        >
+          <MenuIcon name="print" size={14} />
+          {t('print.open')}
+        </Button>
       </div>
       {#if applied}
         <div class="export-applied">

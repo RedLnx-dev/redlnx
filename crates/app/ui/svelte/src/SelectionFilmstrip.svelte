@@ -76,6 +76,7 @@
   import { openIptcEditor } from './lib/iptc.svelte.js';
   import { openPhotoRename } from './lib/photo-rename.svelte.js';
   import { atPathsNow, onPhotosMoved } from './lib/moved-photos.js';
+  import { openPrintSheet } from './lib/print-sheet.svelte.js';
   import { isEditablePhoto, photoMenuTargets } from './lib/library/photo-menu.js';
   import {
     canMergePhotos,
@@ -875,6 +876,7 @@
       editIptc: () => openIptcEditor(targets),
       renamePhotos: () => openPhotoRename(targets),
       editExternally: copy ? null : externalEditEntries(targets),
+      printSheet: () => openPrintSheet(targets, resolveAllScopeAssets),
       reveal: () => revealInFileManager(asset.path),
       deleteFromDisk: targets.some((target) => !isFilmstripCopy(target)) ? () => deletePhotos(targets) : null,
       deleteCount: targets.filter((target) => !isFilmstripCopy(target)).length,
@@ -1022,6 +1024,11 @@
         when: visible,
         enabled: () => canEditExternally(gradedTargets().filter(Boolean)),
         run: () => void editExternally(gradedTargets().filter(Boolean)),
+      }),
+      registerShortcutHandler('global.print', {
+        when: () => activeStrip,
+        enabled: () => gradedTargets().some(Boolean),
+        run: () => openPrintSheet(gradedTargets().filter(Boolean), resolveAllScopeAssets),
       }),
       registerShortcutHandler('develop.newVariant', {
         when: visible,

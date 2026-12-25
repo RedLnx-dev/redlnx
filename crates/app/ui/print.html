@@ -1,0 +1,120 @@
+<!doctype html>
+<!-- Dedicated print page for WebviewWindow::print(), outside index.shell.html. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>RedLnx — Print</title>
+  <script src="a11y-boot.js"></script>
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <style id="print-page-rules">
+    @page {
+      margin: 0;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+    }
+    .print-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-xs) var(--space-md);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+    .print-toolbar-meta {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3xs);
+      min-width: 0;
+    }
+    .print-toolbar-meta strong {
+      color: var(--text-bright);
+      font-size: var(--fs-xs);
+    }
+    .print-toolbar-meta span {
+      color: var(--warning);
+      font-size: var(--fs-2xs);
+    }
+    .print-toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      flex: none;
+    }
+    .print-btn {
+      padding: var(--space-2xs) var(--space-sm);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--text);
+      font: 600 var(--fs-xs) / 1.2 var(--mono);
+      cursor: pointer;
+    }
+    .print-btn:hover {
+      background: var(--surface-hover);
+      color: var(--text-bright);
+    }
+    .print-btn.primary {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: var(--primary-contrast);
+    }
+    .print-sheets {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-md);
+      padding: var(--space-md);
+    }
+    .print-sheet {
+      display: block;
+      box-shadow: var(--brut-shadow);
+      background: var(--viewer-bg-white);
+      max-width: calc(100vw - var(--space-xl));
+      height: auto;
+    }
+    @media print {
+      html, body {
+        background: transparent;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-toolbar {
+        display: none;
+      }
+      .print-sheets {
+        display: block;
+        padding: 0;
+        gap: 0;
+      }
+      .print-sheet {
+        display: block;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        break-after: page;
+        page-break-after: always;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .print-sheet:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="print-root"></div>
+  <script type="module" src="./svelte/dist/print-entry.js"></script>
+</body>
+</html>

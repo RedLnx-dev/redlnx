@@ -81,6 +81,7 @@
   import { commonGrading, saveAssetGrading, toggledGrading } from '../lib/library/library-grading.js';
   import { openContextMenu } from '../lib/context-menu.svelte.js';
   import { openGpxGeotag } from '../lib/library/gpx-geotag.svelte.js';
+  import { openPrintSheet } from '../lib/print-sheet.svelte.js';
   import { canMergePhotos, mergeHdr, mergePanorama } from '../lib/library/photo-merge.js';
   import { cullAssist } from '../lib/library/cull-assist.svelte.js';
 
@@ -278,6 +279,12 @@
         icon: 'location',
         label: t('catalog.gpxAction'),
         run: () => openGpxGeotag(selectedAssets),
+      },
+      {
+        id: 'print',
+        icon: 'print',
+        label: t('print.open'),
+        run: () => openPrintSheet(selectedAssets),
       },
       {
         id: 'remove-catalog',

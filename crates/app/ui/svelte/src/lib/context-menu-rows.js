@@ -322,6 +322,13 @@ export function photoMenu(ctx) {
         submenu: ctx.editExternally.programs,
         onselect: ctx.editExternally.browse,
       },
+      ctx.printSheet && {
+        id: 'print',
+        icon: 'print',
+        label: t('print.open'),
+        shortcut: 'global.print',
+        onselect: ctx.printSheet,
+      },
       ctx.reveal && {
         id: 'reveal',
         icon: 'reveal',

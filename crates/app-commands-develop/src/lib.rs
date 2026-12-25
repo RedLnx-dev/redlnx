@@ -62,6 +62,18 @@ pub fn owns_command(command: &str) -> bool {
         "plugin_install" => true,
         "plugin_consent" => true,
         "cancel_raster_export" => true,
+        "print_photo_sizes"
+        | "print_sheet_write"
+        | "print_layouts_list"
+        | "print_layout_save"
+        | "print_layout_rename"
+        | "print_layout_delete"
+        | "print_jobs_list"
+        | "print_job_save"
+        | "print_job_rename"
+        | "print_job_delete"
+        | "print_watermark_asset_bytes"
+        | "print_soft_proof_lut" => true,
         "export_multi_target" => true,
         "multi_export_pause" => true,
         "multi_export_cancel" => true,
@@ -155,6 +167,8 @@ pub fn owns_command(command: &str) -> bool {
         "render_look_pack_thumbnails" => true,
         "publish_develop_preview" => true,
         #[cfg(feature = "gpu")]
+        "refresh_develop_preview" => true,
+        #[cfg(feature = "gpu")]
         "set_native_preview_viewport" => true,
         #[cfg(feature = "gpu")]
         "set_native_reference" => true,
@@ -204,6 +218,18 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::plugins::plugin_install,
         tauri_commands::plugins::plugin_consent,
         tauri_commands::raster_export::cancel_raster_export,
+        tauri_commands::print_sheet::print_photo_sizes,
+        tauri_commands::print_sheet::print_sheet_write,
+        tauri_commands::print_sheet::print_layouts_list,
+        tauri_commands::print_sheet::print_layout_save,
+        tauri_commands::print_sheet::print_layout_rename,
+        tauri_commands::print_sheet::print_layout_delete,
+        tauri_commands::print_sheet::print_jobs_list,
+        tauri_commands::print_sheet::print_job_save,
+        tauri_commands::print_sheet::print_job_rename,
+        tauri_commands::print_sheet::print_job_delete,
+        tauri_commands::print_sheet::print_watermark_asset_bytes,
+        tauri_commands::print_sheet::print_soft_proof_lut,
         tauri_commands::raster_export_multi::export_multi_target,
         tauri_commands::raster_export_multi::multi_export_pause,
         tauri_commands::raster_export_multi::multi_export_cancel,
@@ -298,6 +324,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::mood::mood_write,
         tauri_commands::mood::mood_visible,
         tauri_commands::develop_preview::publish_develop_preview,
+        #[cfg(feature = "gpu")]
+        tauri_commands::develop_preview::refresh_develop_preview,
         #[cfg(feature = "gpu")]
         native_preview_presenter::set_native_preview_viewport,
         #[cfg(feature = "gpu")]

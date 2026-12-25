@@ -280,6 +280,97 @@ async fn open_path(path: String) -> Result<(), String> {
     open::that(&path_to_open).map_err(|e| format!("Failed to open path: {}", e))
 }
 
+/// Open the sheet last written for printing in the system's PDF application.
+#[tauri::command]
+async fn open_print_sheet() -> Result<(), String> {
+    let sheet = redlnx_app::print_sheet::PRINTED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+        .ok_or("no sheet to print")?;
+    tauri::async_runtime::spawn_blocking(move || open::that_detached(&sheet))
+        .await
+        .map_err(|error| format!("open the sheet: {error}"))?
+        .map_err(|error| format!("open the sheet: {error}"))
+}
+
+/// On Windows the webviews of one process share a browser environment, and one
+/// created with other arguments than the configured windows' is refused.
+pub(crate) fn window_builder<'a>(
+    app: &'a tauri::AppHandle,
+    label: &str,
+    page: &str,
+) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
+    let builder = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(page.into()));
+    let windows = &app.config().app.windows;
+    match windows
+        .iter()
+        .find_map(|window| window.additional_browser_args.as_deref())
+    {
+        Some(args) => builder.additional_browser_args(args),
+        None => builder,
+    }
+}
+
+const PRINT_WINDOW_LABEL: &str = "print";
+
+/// Open the dedicated print window holding only the rendered sheets at exact
+/// `@page` dimensions. Visible by default because macOS WKWebView attaches
+/// `NSPrintOperation` modally to the webview's window.
+#[tauri::command]
+async fn print_open_native_dialog(app: tauri::AppHandle) -> Result<(), String> {
+    if redlnx_app::print_sheet::current_print_session().is_none() {
+        return Err("no print session ready".to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        // Left open from the last job: it reads the new session again. Closing
+        // it would take that session with it.
+        if let Some(open) = app.get_webview_window(PRINT_WINDOW_LABEL) {
+            open.reload()
+                .map_err(|error| format!("reload print window: {error}"))?;
+            let _ = open.set_focus();
+            return Ok(());
+        }
+        window_builder(&app, PRINT_WINDOW_LABEL, "print.html")
+            .title("RedLnx — Print")
+            .inner_size(760.0, 620.0)
+            .center()
+            .disable_drag_drop_handler()
+            .build()
+            .map_err(|error| format!("open print window: {error}"))?;
+        Ok(())
+    })
+    .await
+    .map_err(|error| format!("open print window task failed: {error}"))?
+}
+
+#[tauri::command]
+fn print_session_pages() -> Result<redlnx_app::print_sheet::PrintSession, String> {
+    redlnx_app::print_sheet::current_print_session()
+        .ok_or_else(|| "no print session active".to_string())
+}
+
+/// Trigger the platform's native print dialog on the dedicated print window
+/// (Windows WebView2 `window.print()`, macOS `NSPrintOperation`, Linux
+/// `WebKitPrintOperation`).
+#[tauri::command]
+fn print_trigger_window(app: tauri::AppHandle) -> Result<(), String> {
+    let window = app
+        .get_webview_window(PRINT_WINDOW_LABEL)
+        .ok_or_else(|| "print window is not open".to_string())?;
+    window
+        .print()
+        .map_err(|error| format!("trigger system print: {error}"))
+}
+
+#[tauri::command]
+fn print_close_session(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window(PRINT_WINDOW_LABEL) {
+        let _ = window.destroy();
+    }
+    redlnx_app::print_sheet::cleanup_print_session();
+}
+
 #[tauri::command]
 async fn select_photo_files(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     use tauri_plugin_dialog::DialogExt;
@@ -795,7 +886,12 @@ fn main() -> std::process::ExitCode {
         crate::display_cm::display_cm_status,
         get_build_info,
         app_icon::apply_app_icon,
+        open_print_sheet,
         hold_window_close,
+        print_open_native_dialog,
+        print_session_pages,
+        print_trigger_window,
+        print_close_session,
         external_editor::installed_external_editors,
         external_editor::choose_external_editor,
         external_editor::check_external_editor,
@@ -913,6 +1009,15 @@ fn main() -> std::process::ExitCode {
     // Await native render/collateral work before silencing ORT teardown logs.
     // Dawn's device-lost callback must not reach destroyed tracing thread locals.
     app.run(move |app_handle, event| {
+        if let tauri::RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Destroyed,
+            ..
+        } = &event
+            && label == PRINT_WINDOW_LABEL
+        {
+            redlnx_app::print_sheet::cleanup_print_session();
+        }
         // A close-requested listener blocks the close; a frontend path that
         // never closes would hang the process. Past the grace period the
         // window is destroyed here, which also lets the exit hook run.
@@ -921,6 +1026,7 @@ fn main() -> std::process::ExitCode {
             event: tauri::WindowEvent::CloseRequested { .. },
             ..
         } = &event
+            && label != PRINT_WINDOW_LABEL
         {
             log_info(format!("window '{label}' close requested"));
             #[cfg(feature = "gpu")]
@@ -961,6 +1067,7 @@ fn main() -> std::process::ExitCode {
             crate::shutdown::request(app_handle, api, *code);
         }
         if matches!(event, tauri::RunEvent::Exit) {
+            redlnx_app::print_sheet::cleanup_print_session();
             redlnx_ml::begin_ort_shutdown();
             // macOS Quit (Cmd+Q) and a Windows session end reach Exit without
             // ExitRequested, and the process ends when this returns: the

@@ -50,6 +50,10 @@ use crate::state::AppState;
 
 pub const LIBRARY_PREVIEW_UPDATED_EVENT: &str = "library-preview-updated";
 
+/// The picture handed to a view that keeps it only while it shows it.
+#[cfg(feature = "gpu")]
+const SHOWN_JPEG_QUALITY: u8 = 90;
+
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
 pub fn install(app: AppHandle) {
@@ -147,6 +151,24 @@ pub(crate) fn publish_if_dirty(state: &AppState) -> Option<tauri::async_runtime:
     }
 }
 
+/// The stored previews of `id` are the develop `sidecar` holds: written no
+/// earlier than it, and both kept. The viewer tier is LRU-capped: an evicted
+/// developed Large would come back from the camera while the grid still shows
+/// the develop.
+fn stored_is_current(root: &std::path::Path, id: &str, sidecar: &std::path::Path) -> bool {
+    use redlnx_core::preview_store::{self, Tier};
+    let modified = |path: &std::path::Path| {
+        std::fs::metadata(path)
+            .and_then(|meta| meta.modified())
+            .ok()
+    };
+    let edited_at = modified(sidecar);
+    preview_store::has(root, id, Tier::Large)
+        && preview_store::stored_path(root, id, Tier::Thumb)
+            .and_then(|thumb| modified(&thumb))
+            .is_some_and(|written| edited_at.is_none_or(|edited| written >= edited))
+}
+
 /// Opening an edited photo (a catalog develop, an XMP develop, saved RedLnx
 /// history, or a virtual copy): when its stored files are not that develop yet,
 /// mark the session dirty so leaving it or switching variants publishes it.
@@ -187,22 +209,10 @@ pub async fn publish_develop_preview(
     let root = super::library::previews_root();
     if let Some(variant_uuid) = owner {
         let vid = variant_uuid.to_string();
-        let stale = tauri::async_runtime::spawn_blocking(move || {
-            use redlnx_core::preview_store::{self, Tier};
-            let modified = |path: &std::path::Path| {
-                std::fs::metadata(path)
-                    .and_then(|meta| meta.modified())
-                    .ok()
-            };
-            let edited_at = modified(&sidecar);
-            let thumb_at = preview_store::stored_path(&root, &vid, Tier::Thumb)
-                .and_then(|thumb| modified(&thumb));
-            let large_kept = preview_store::has(&root, &vid, Tier::Large);
-            !(large_kept
-                && thumb_at.is_some_and(|written| edited_at.is_none_or(|edited| written >= edited)))
-        })
-        .await
-        .map_err(|error| format!("preview freshness task panicked: {error}"))?;
+        let stale =
+            tauri::async_runtime::spawn_blocking(move || !stored_is_current(&root, &vid, &sidecar))
+                .await
+                .map_err(|error| format!("preview freshness task panicked: {error}"))?;
         if stale {
             mark_dirty_for_owner(&state, &path, Some(variant_uuid));
         }
@@ -214,28 +224,12 @@ pub async fn publish_develop_preview(
         .map_err(|error| error.to_string())?;
     let id = asset_uuid.to_string();
     let stale = tauri::async_runtime::spawn_blocking(move || {
-        use redlnx_core::preview_store::{self, Tier};
-        let modified = |path: &std::path::Path| {
-            std::fs::metadata(path)
-                .and_then(|meta| meta.modified())
-                .ok()
-        };
-        let edited_at = modified(&sidecar);
-        let thumb_at =
-            preview_store::stored_path(&root, &id, Tier::Thumb).and_then(|thumb| modified(&thumb));
-        // The viewer tier is LRU-capped: an evicted developed Large would come
-        // back from the camera while the grid still shows the develop.
-        let large_kept = preview_store::has(&root, &id, Tier::Large);
-        // Dates first: developed files at least as new as the history are
-        // current, and the history is parsed only when a publish is in question.
-        if developed
-            && large_kept
-            && thumb_at.is_some_and(|written| edited_at.is_none_or(|edited| written >= edited))
-        {
+        // Dates first: the history is parsed only when a publish is in question.
+        if developed && stored_is_current(&root, &id, &sidecar) {
             return false;
         }
         loaded_develop
-            || (edited_at.is_some()
+            || (sidecar.exists()
                 && redlnx_catalog::read_history_file(&sidecar).is_ok_and(|steps| !steps.is_empty()))
     })
     .await
@@ -273,6 +267,52 @@ async fn publish(
     }
 }
 
+/// Write a developed photo's viewer preview and thumbnail under `store_id`.
+#[cfg(feature = "gpu")]
+fn write_tiers(
+    store_id: &str,
+    large: &image::DynamicImage,
+    thumb: &image::DynamicImage,
+) -> Result<(), String> {
+    use redlnx_core::preview_store::{self, Tier};
+    use redlnx_core::previews::DEFAULT_WEBP_QUALITY;
+
+    let root = super::library::previews_root();
+    let written =
+        preview_store::write_webp(&root, store_id, Tier::Large, large, DEFAULT_WEBP_QUALITY)
+            .map_err(|error| format!("failed to write the viewer preview: {error}"))?;
+    let bytes = std::fs::metadata(&written)
+        .map(|meta| meta.len())
+        .unwrap_or(0);
+    let cap_bytes = super::library_previews::configured_cap_bytes();
+    preview_store::enforce_lru_amortized(&root, cap_bytes, bytes);
+    preview_store::write_webp(&root, store_id, Tier::Thumb, thumb, DEFAULT_WEBP_QUALITY)
+        .map(|_| ())
+        .map_err(|error| format!("failed to write the thumbnail: {error}"))
+}
+
+/// A settled develop at the two sizes the library stores.
+#[cfg(feature = "gpu")]
+fn tiers(
+    source: super::look_thumbs::SettledSource,
+    pack: Option<redlnx_render::PostLut>,
+    large_dim: u32,
+) -> Result<(image::DynamicImage, image::DynamicImage), String> {
+    let sizes = [large_dim, redlnx_core::previews::THUMB_MAX_DIM];
+    let mut fitted = super::look_thumbs::render_settled(source, pack, &sizes)?
+        .into_iter()
+        .map(|image| {
+            image::DynamicImage::ImageRgb8(redlnx_render::pipeline::to_output_u8_dithered(
+                &image,
+                redlnx_render::color::OutputProfile::Srgb,
+            ))
+        });
+    fitted
+        .next()
+        .zip(fitted.next())
+        .ok_or_else(|| "develop preview not rendered".to_string())
+}
+
 #[cfg(feature = "gpu")]
 async fn write_settled_tiers(
     store_id: String,
@@ -280,40 +320,14 @@ async fn write_settled_tiers(
     pack: Option<redlnx_render::PostLut>,
     large_dim: u32,
 ) -> Result<(), String> {
-    use redlnx_core::preview_store::{self, Tier};
-    use redlnx_core::previews::{DEFAULT_WEBP_QUALITY, THUMB_MAX_DIM};
-
-    let root = super::library::previews_root();
     let quota = redlnx_app::governor::governor()
         .acquire(redlnx_app::governor::JobKind::DevelopPreview)
         .await;
-    let cap_bytes = super::library_previews::configured_cap_bytes();
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
         let _quota = quota;
         let started = std::time::Instant::now();
-        let mut fitted =
-            super::look_thumbs::render_settled(source, pack, &[large_dim, THUMB_MAX_DIM])?
-                .into_iter();
-        let (Some(large), Some(thumb)) = (fitted.next(), fitted.next()) else {
-            return Err("develop preview not rendered".to_string());
-        };
-        let large = image::DynamicImage::ImageRgb8(redlnx_render::pipeline::to_output_u8_dithered(
-            &large,
-            redlnx_render::color::OutputProfile::Srgb,
-        ));
-        let written =
-            preview_store::write_webp(&root, &store_id, Tier::Large, &large, DEFAULT_WEBP_QUALITY)
-                .map_err(|error| format!("failed to write the viewer preview: {error}"))?;
-        let bytes = std::fs::metadata(&written)
-            .map(|meta| meta.len())
-            .unwrap_or(0);
-        preview_store::enforce_lru_amortized(&root, cap_bytes, bytes);
-        let thumb = image::DynamicImage::ImageRgb8(redlnx_render::pipeline::to_output_u8_dithered(
-            &thumb,
-            redlnx_render::color::OutputProfile::Srgb,
-        ));
-        preview_store::write_webp(&root, &store_id, Tier::Thumb, &thumb, DEFAULT_WEBP_QUALITY)
-            .map_err(|error| format!("failed to write the thumbnail: {error}"))?;
+        let (large, thumb) = tiers(source, pack, large_dim)?;
+        write_tiers(&store_id, &large, &thumb)?;
         redlnx_common::trace_event!(
             "develop_preview",
             "total_ms={} large_dim={}",
@@ -358,11 +372,211 @@ pub(crate) async fn publish_asset(
     let photo_path = source.photo_path.to_string_lossy().into_owned();
     let asset_id = asset_uuid.to_string();
     write_settled_tiers(asset_id.clone(), source, pack, large_dim).await?;
-    super::scene_sample::published(&photo_path);
+    written(store, asset_uuid, &photo_path).await;
+    Ok(asset_id)
+}
+
+/// The stored previews of `asset_uuid` were just written from its develop.
+#[cfg(feature = "gpu")]
+async fn written(store: &redlnx_catalog::Store, asset_uuid: uuid::Uuid, photo_path: &str) {
+    super::scene_sample::published(photo_path);
     // The rebuild in Settings spares what this marks.
     if let Err(error) = store.mark_develop_preview_done(asset_uuid).await {
         tracing::warn!(%error, "develop preview mark failed");
     }
-    notify_library_preview(&asset_id, &photo_path);
-    Ok(asset_id)
+    notify_library_preview(&asset_uuid.to_string(), photo_path);
+}
+
+/// Bring a photo's stored previews up to its saved develop now, for a view that
+/// must show what a render makes of it (the print sheet): the open photo from
+/// its settled frame, any other developed here once the open photo's renders
+/// are quiet. [`LIBRARY_PREVIEW_UPDATED_EVENT`] announces the new files.
+///
+/// The library shows the camera's picture of a RAW nobody developed, and holds
+/// nothing of a photo outside the catalog: their develop comes back as a JPEG,
+/// stored nowhere. The answer is empty for any other photo.
+#[cfg(feature = "gpu")]
+#[tauri::command]
+pub async fn refresh_develop_preview(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    photo_path: String,
+    variant_id: Option<String>,
+) -> Result<tauri::ipc::Response, String> {
+    let owner = variant_id
+        .map(|id| {
+            uuid::Uuid::parse_str(&id).map_err(|error| format!("photo variant {id}: {error}"))
+        })
+        .transpose()?;
+    // Whether the open photo, this one, has settled since its last edit; none
+    // without an edit to publish.
+    let edited = || -> Result<Option<bool>, String> {
+        let guard = state
+            .manual_edit
+            .0
+            .lock()
+            .map_err(|_| "manual-edit session lock poisoned")?;
+        Ok(guard
+            .as_ref()
+            .filter(|session| {
+                session.preview_dirty
+                    && session.photo_path == std::path::Path::new(&photo_path)
+                    && session.active_mask_owner == owner
+            })
+            .map(|session| session.preview_settled))
+    };
+    let Some(settled) = edited()? else {
+        return refresh_closed(&app, &state, photo_path, owner)
+            .await
+            .map(tauri::ipc::Response::new);
+    };
+    if !settled {
+        super::develop_prefetch::render_quiet_for(|| true).await;
+    }
+    if edited()? == Some(true)
+        && let Some(publish) = publish_if_dirty(&state)
+    {
+        publish
+            .await
+            .map_err(|error| format!("develop preview task panicked: {error}"))?;
+    }
+    Ok(tauri::ipc::Response::new(Vec::new()))
+}
+
+/// [`refresh_develop_preview`] of a photo, or of a virtual copy of it, with no
+/// edit on screen.
+#[cfg(feature = "gpu")]
+async fn refresh_closed(
+    app: &AppHandle,
+    state: &AppState,
+    photo_path: String,
+    owner: Option<uuid::Uuid>,
+) -> Result<Vec<u8>, String> {
+    let path = std::path::PathBuf::from(&photo_path);
+    let placement = state.collateral_placement()?;
+    let env = super::mood::MoodEnv::for_app(app, state).await?;
+    let text = |error: redlnx_catalog::CatalogError| error.to_string();
+    let asset = env
+        .store
+        .asset_ids_for_paths(std::slice::from_ref(&photo_path))
+        .await
+        .map_err(text)?
+        .get(&photo_path)
+        .copied();
+    let (develop, published) = match (owner, asset) {
+        (Some(variant), _) => {
+            let record = super::settings_paste::variant_record(
+                &env.store,
+                &photo_path,
+                &variant.to_string(),
+            )
+            .await?;
+            let develop = redlnx_catalog::ImportedDevelop {
+                adjustments: record.adjustments,
+                lrcat_touched_unix: None,
+                redlnx_saved: true,
+                // The sidecar belongs to the photo: stamped as already read, it
+                // stays out of the copy's develop.
+                xmp_stamp: redlnx_catalog::XmpStamp::of(&redlnx_core::files::get_xmp_path(&path)),
+                render_version: record.render_version,
+            };
+            (Some(develop), true)
+        }
+        (None, Some(asset)) => (
+            env.store
+                .imported_master_develop_for_path(&photo_path)
+                .await
+                .map_err(text)?,
+            env.store.develop_preview_done(asset).await.map_err(text)?,
+        ),
+        (None, None) => (None, false),
+    };
+    let stored = owner.or(asset).map(|id| id.to_string());
+    let sidecar = redlnx_catalog::photo_sidecar_path(&path, &placement)
+        .map_err(|error| format!("failed to resolve the sidecar path: {error}"))?;
+    let (task_develop, task_stored) = (develop.clone(), stored.clone());
+    // The develop to show and whether somebody made it; none where the stored
+    // previews already show it.
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        let root = super::library::previews_root();
+        if published && task_stored.is_some_and(|id| stored_is_current(&root, &id, &sidecar)) {
+            return Ok(None);
+        }
+        let xmp = redlnx_core::files::get_xmp_path(&path);
+        let develop = task_develop.as_ref();
+        let edited = develop.is_some()
+            || matches!(
+                redlnx_catalog::ImportedDevelop::load_sidecar(develop, &xmp),
+                redlnx_xmp::XmpLoadState::Parsed(_)
+            );
+        if !path.is_file() || !(edited || super::manual_edit::is_raw(&path)) {
+            return Ok(None);
+        }
+        super::mood::resolve_develop(&path, develop)
+            .map(|(adjustments, _)| Some((adjustments, edited)))
+    })
+    .await
+    .map_err(|error| format!("develop read task panicked: {error}"))??;
+    let Some((adjustments, edited)) = found else {
+        return Ok(Vec::new());
+    };
+    let stored = stored.filter(|_| edited);
+    let kept = stored.is_some();
+
+    let large_dim = super::library_previews::configured_large_target();
+    // Only a full render draws the masks a model makes.
+    let settled = if super::recipe_master::uses_raster_masks(&adjustments) {
+        super::develop_prefetch::render_quiet_for(|| true).await;
+        None
+    } else {
+        let developed =
+            super::mood_jobs::develop_when_quiet(&env, &photo_path, &adjustments, large_dim);
+        Some(developed.await?)
+    };
+    let quota = redlnx_app::governor::governor()
+        .acquire(redlnx_app::governor::JobKind::DevelopPreview)
+        .await;
+    let nr_plan = state.nr_plan();
+    let (task_path, task_app) = (photo_path.clone(), app.clone());
+    let picture = tauri::async_runtime::spawn_blocking(move || {
+        let pool = super::mood_jobs::share_pool(&quota)?;
+        let _quota = quota;
+        let (large, thumb) = pool.install(|| match settled {
+            Some((source, pack)) => tiers(source, pack, large_dim),
+            None => super::print_sheet::developed_picture(
+                &task_app, task_path, develop, &placement, &nr_plan, large_dim,
+            )
+            .map(|large| {
+                let thumb = large.resize(
+                    redlnx_core::previews::THUMB_MAX_DIM,
+                    redlnx_core::previews::THUMB_MAX_DIM,
+                    image::imageops::FilterType::Lanczos3,
+                );
+                (large, thumb)
+            }),
+        })?;
+        if let Some(id) = stored {
+            return write_tiers(&id, &large, &thumb).map(|()| Vec::new());
+        }
+        let large = large.into_rgb8();
+        redlnx_core::preview_jpeg::encode_rgb8(
+            large.as_raw(),
+            large.width(),
+            large.height(),
+            SHOWN_JPEG_QUALITY,
+        )
+        .map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| format!("develop preview task panicked: {error}"))??;
+    match (owner, asset.filter(|_| kept)) {
+        (Some(variant), Some(asset)) => notify_library_preview_variant(
+            &asset.to_string(),
+            &photo_path,
+            Some(&variant.to_string()),
+        ),
+        (None, Some(asset)) => written(&env.store, asset, &photo_path).await,
+        _ => {}
+    }
+    Ok(picture)
 }

@@ -28,6 +28,7 @@
   import ManualEditMenu from './ManualEditMenu.svelte';
   import EditHistoryControls from './EditHistoryControls.svelte';
   import Button from './atoms/Button.svelte';
+  import MenuIcon from './atoms/MenuIcon.svelte';
   import Tooltip from './atoms/Tooltip.svelte';
   import ExportDialog from './molecules/ExportDialog.svelte';
   import PhotoVariantPrompt from './molecules/PhotoVariantPrompt.svelte';
@@ -44,7 +45,7 @@
   } from '../../features/manual-edit/preview-zoom.js';
   import { t } from './lib/i18n.js';
   import { showToast } from '../../shared/toast.js';
-  import { registerShortcutHandler } from './lib/shortcut-bridge.js';
+  import { executeShortcutAction, registerShortcutHandler } from './lib/shortcut-bridge.js';
   import { formatShutter, manualEditPhotoInfo } from './manual-edit-photo-info.js';
   import { developScope, resolveDevelopScope } from './lib/library/develop-scope.svelte.js';
   import { openLibraryCollection, openLibraryFolder } from './lib/library/library-navigate.js';
@@ -537,6 +538,16 @@
           {@render proofIcon()}
         </button>
       {/if}
+      <Button
+        variant="ghost"
+        size="lg"
+        disabled={!hasPhoto}
+        aria-label={t('print.open')}
+        title={t('print.open')}
+        onclick={() => executeShortcutAction('global.print')}
+      >
+        <MenuIcon name="print" size={18} />
+      </Button>
       <Button
         variant="primary"
         size="lg"

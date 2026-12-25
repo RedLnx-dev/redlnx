@@ -25,7 +25,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const RUNTIME_FILES: [&str; 8] = [
+const RUNTIME_FILES: [&str; 9] = [
     "a11y-boot.js",
     "app.js",
     "favicon.svg",
@@ -33,6 +33,7 @@ const RUNTIME_FILES: [&str; 8] = [
     "index.html",
     "launcher.html",
     "launcher.js",
+    "print.html",
     "styles.css",
 ];
 

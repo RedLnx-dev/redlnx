@@ -51,8 +51,8 @@
   import CatalogChooser from './CatalogChooser.svelte';
   import IptcDialog from '../molecules/IptcDialog.svelte';
   import PhotoRenameModal from '../molecules/PhotoRenameModal.svelte';
-  import PhotoRenameModal from '../molecules/PhotoRenameModal.svelte';
   import PhotoMergeModal from '../molecules/PhotoMergeModal.svelte';
+  import PrintWorkspace from './PrintWorkspace.svelte';
   import EditModeSwitch from '../molecules/EditModeSwitch.svelte';
 
   let active = $state('home');
@@ -173,10 +173,10 @@
 
 <LibraryFailureModal {lang} />
 <CatalogChooser {lang} />
+<PhotoMergeModal />
 <IptcDialog />
 <PhotoRenameModal />
-<PhotoMergeModal />
-<PhotoRenameModal />
+<PrintWorkspace />
 
 <header class="topbar-final">
   <button type="button" class="brand" aria-label="RedLnx" onclick={() => navigateTo('home')}>

@@ -30,6 +30,7 @@
   import { openIptcEditor } from '../lib/iptc.svelte.js';
   import { openPhotoRename } from '../lib/photo-rename.svelte.js';
   import { atPathsNow, onPhotosMoved } from '../lib/moved-photos.js';
+  import { openPrintSheet } from '../lib/print-sheet.svelte.js';
   import AssetLayout from '../lib/library/AssetLayout.svelte';
   import Spinner from '../atoms/Spinner.svelte';
   import { LibraryScrollManager } from '../lib/library/library-scroll-manager.svelte.js';
@@ -1784,6 +1785,7 @@
             }
           : null,
       editExternally: targets.some(isUnavailable) ? null : externalEditEntries(targets),
+      printSheet: () => openPrintSheet(targets),
       reveal: () => revealInFileManager(asset.path),
       relocate: isUnavailable(asset)
         ? () => (fileAction = { mode: 'relocate', targets: [asset] })

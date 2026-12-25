@@ -52,7 +52,7 @@ export function beginPointerDrag(event, { threshold = 5, onstart, onmove, onfini
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', finish);
     window.removeEventListener('pointercancel', cancel);
-    window.removeEventListener('keydown', keydown);
+    window.removeEventListener('keydown', keydown, true);
     window.removeEventListener('blur', cancel);
     surface?.removeEventListener?.('lostpointercapture', cancel);
     if (frame !== null) cancelAnimationFrame(frame);
@@ -64,13 +64,19 @@ export function beginPointerDrag(event, { threshold = 5, onstart, onmove, onfini
 
   const cancel = (end) => finish(end, true);
   const keydown = (pressed) => {
-    if (pressed.key === 'Escape') cancel(pressed);
+    if (pressed.key !== 'Escape') return;
+    // It ends the drag, not the window the drag is in.
+    if (dragging) {
+      pressed.preventDefault();
+      pressed.stopPropagation();
+    }
+    cancel(pressed);
   };
 
   window.addEventListener('pointermove', move, { passive: false });
   window.addEventListener('pointerup', finish);
   window.addEventListener('pointercancel', cancel);
-  window.addEventListener('keydown', keydown);
+  window.addEventListener('keydown', keydown, true);
   window.addEventListener('blur', cancel);
   surface?.addEventListener?.('lostpointercapture', cancel);
 }

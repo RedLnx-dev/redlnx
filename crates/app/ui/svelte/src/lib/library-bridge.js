@@ -41,6 +41,7 @@ export { lastDir, rememberDir } from '../../core/last-dir.js';
 export { showToast } from '../../shared/toast.js';
 export { revealPath } from '../../shared/reveal-path.js';
 export { invoke, listen };
+export { basename } from '../../shared/path.js';
 export { PreviewPurpose, loadPhotoPreviews };
 export {
   folderSummary,

@@ -561,7 +561,7 @@ fn display_rgb(image: &LinearImage) -> image::DynamicImage {
 
 /// The Governor's share of the cores for one background step: its parallel
 /// work runs there, never on the global pool the open photo renders on.
-fn share_pool(quota: &redlnx_app::governor::Quota) -> Result<rayon::ThreadPool, String> {
+pub(crate) fn share_pool(quota: &redlnx_app::governor::Quota) -> Result<rayon::ThreadPool, String> {
     redlnx_app::job_runner::build_worker_pool("mood", quota.decode_workers)
 }
 
@@ -649,6 +649,58 @@ async fn thumbs(env: &MoodEnv, paths: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
+/// A photo that is not open, developed at the viewer size on the Governor's
+/// share. [`STEPPED_ASIDE`] when the open photo asked for the device.
+#[cfg(feature = "gpu")]
+async fn develop_large(
+    env: &MoodEnv,
+    path: &str,
+    adjustments: DevelopSettings,
+    large_dim: u32,
+) -> Result<
+    (
+        super::look_thumbs::SettledSource,
+        Option<redlnx_render::PostLut>,
+    ),
+    String,
+> {
+    let quota = governor().acquire(JobKind::DevelopPreview).await;
+    let (env, path) = (env.clone(), path.to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        let pool = share_pool(&quota)?;
+        let _quota = quota;
+        pool.install(|| {
+            let base = develop_base(&env, &path, &adjustments, large_dim)?;
+            settled(&path, &base, &adjustments, &env.packs)
+        })
+    })
+    .await
+    .map_err(|error| format!("mood preview task panicked: {error}"))?
+}
+
+/// [`develop_large`] as many times as the open photo interrupts it.
+#[cfg(feature = "gpu")]
+pub(crate) async fn develop_when_quiet(
+    env: &MoodEnv,
+    path: &str,
+    adjustments: &DevelopSettings,
+    large_dim: u32,
+) -> Result<
+    (
+        super::look_thumbs::SettledSource,
+        Option<redlnx_render::PostLut>,
+    ),
+    String,
+> {
+    loop {
+        super::develop_prefetch::render_quiet_for(|| true).await;
+        match develop_large(env, path, adjustments.clone(), large_dim).await {
+            Err(error) if error == STEPPED_ASIDE => {}
+            developed => return developed,
+        }
+    }
+}
+
 /// The viewer preview and the thumbnail of each photo, as Manual publishes the
 /// photo it leaves (`develop_preview::publish_asset`): a base at the viewer
 /// size developed on the device, one photo at a time once the open photo's
@@ -661,20 +713,7 @@ async fn large(env: &MoodEnv, paths: Vec<String>) -> Result<(), String> {
         if is_open(env, &path) {
             continue;
         }
-        let quota = governor().acquire(JobKind::DevelopPreview).await;
-        let env_inner = env.clone();
-        let task_path = path.clone();
-        let developed = tauri::async_runtime::spawn_blocking(move || {
-            let pool = share_pool(&quota)?;
-            let _quota = quota;
-            pool.install(|| {
-                let base = develop_base(&env_inner, &task_path, &adjustments, large_dim)?;
-                settled(&task_path, &base, &adjustments, &env_inner.packs)
-            })
-        })
-        .await
-        .map_err(|error| format!("mood preview task panicked: {error}"))?;
-        let published = match developed {
+        let published = match develop_large(env, &path, adjustments, large_dim).await {
             Ok((source, pack)) => {
                 super::develop_preview::publish_asset(
                     &env.store,

@@ -314,6 +314,7 @@
     grab = null;
     window.removeEventListener('pointerup', endDrag, true);
     window.removeEventListener('pointercancel', endDrag, true);
+    spec.onEnd?.();
   }
   function cancelDrag() {
     endScrub();
@@ -507,6 +508,7 @@
     line-height: 1;
     font-variant-numeric: tabular-nums;
     text-align: right;
+    text-transform: none;
     white-space: nowrap;
     cursor: ew-resize;
     touch-action: none;

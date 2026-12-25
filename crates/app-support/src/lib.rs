@@ -59,6 +59,7 @@ pub mod nr_worker_client;
 pub mod photo_merge;
 pub mod place_search;
 pub mod plugins;
+pub mod print_sheet;
 pub mod privacy;
 pub mod profiling_core;
 pub mod runtime_capability;

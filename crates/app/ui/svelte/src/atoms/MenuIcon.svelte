@@ -45,6 +45,30 @@
       <circle cx="9" cy="7" r="2" />
       <circle cx="15" cy="12" r="2" />
       <circle cx="7" cy="17" r="2" />
+    {:else if name === 'print'}
+      <path d="M7.5 9V4.5h9V9" />
+      <path d="M7.5 16.5h-2a1 1 0 01-1-1V10a1 1 0 011-1h13a1 1 0 011 1v5.5a1 1 0 01-1 1h-2" />
+      <path d="M7.5 13.5h9v6h-9zM16.5 11.3h.01" />
+    {:else if name === 'link'}
+      <path d="M10.5 13.5l3-3" />
+      <path d="M9.5 10.5l-3 3a2.8 2.8 0 004 4l3-3M14.5 13.5l3-3a2.8 2.8 0 00-4-4l-3 3" />
+    {:else if name === 'lock'}
+      <path d="M6.5 11h11v8h-11zM9 11V8a3 3 0 016 0v3" />
+    {:else if name === 'undo'}
+      <path d="M8.5 5L5 8.5 8.5 12" />
+      <path d="M5 8.5h9a5 5 0 010 10H9" />
+    {:else if name === 'redo'}
+      <path d="M15.5 5L19 8.5 15.5 12" />
+      <path d="M19 8.5h-9a5 5 0 000 10h5" />
+    {:else if name === 'first'}
+      <path d="M17.5 6l-6 6 6 6M7 6v12" />
+    {:else if name === 'last'}
+      <path d="M6.5 6l6 6-6 6M17 6v12" />
+    {:else if name === 'move'}
+      <path d="M12 4.5v15M4.5 12h15M9.5 7L12 4.5 14.5 7M9.5 17l2.5 2.5 2.5-2.5M7 9.5L4.5 12 7 14.5M17 9.5l2.5 2.5-2.5 2.5" />
+    {:else if name === 'turn'}
+      <path d="M8 9.5h9.5v9H8z" />
+      <path d="M4.5 13V9a4 4 0 014-4H13M10.5 2.5L13 5l-2.5 2.5" />
     {:else if name === 'pick'}
       <path d="M7 4v16M7 5.5h10l-2.6 3.4L17 12.5H7" />
     {:else if name === 'reject'}
