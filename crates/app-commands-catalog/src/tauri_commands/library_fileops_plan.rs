@@ -27,12 +27,15 @@
 //! this layer supplies the inputs: the catalog's folders as the allow-list, the
 //! placement setting, and the destination volume's free space.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use redlnx_catalog::fileops_plan::{
+    folder_case_insensitive, plan_move_with_pairs, plan_renames_with_pairs, validate_rename_stem,
+};
 use redlnx_catalog::{
     CatalogFileTarget, DestinationChoice, DestinationVolume, FileOpsPlan, MovePlanRequest,
-    PlanInput, RawPair, RenamePlanRequest, Store, bind_move_pairs, folder_move_totals, plan_move,
-    plan_rename, room_for,
+    PlanInput, RawPair, RenamePlanRequest, Store, bind_move_pairs, folder_move_totals, room_for,
 };
 use tauri::Manager;
 
@@ -234,18 +237,21 @@ pub(super) async fn build_plan(
     let plan = tauri::async_runtime::spawn_blocking(move || {
         let destination = Path::new(&destination);
         super::folder_access::check_destination(destination)?;
-        let mut plan = plan_move(MovePlanRequest {
-            photos: &inputs,
-            destination,
-            destination_choice: if destination_chosen {
-                DestinationChoice::Chosen
-            } else {
-                DestinationChoice::Derived
+        let mut plan = plan_move_with_pairs(
+            MovePlanRequest {
+                photos: &inputs,
+                destination,
+                destination_choice: if destination_chosen {
+                    DestinationChoice::Chosen
+                } else {
+                    DestinationChoice::Derived
+                },
+                roots: &roots,
+                placement: &placement,
+                volume: &DestinationVolume::probe(destination),
             },
-            roots: &roots,
-            placement: &placement,
-            volume: &DestinationVolume::probe(destination),
-        })
+            &pairs,
+        )
         .map_err(|error| error.to_string())?;
         bind_move_pairs(&mut plan, &pairs);
         Ok::<_, String>((plan, pairs))
@@ -261,44 +267,162 @@ pub(super) async fn build_plan(
     })
 }
 
-/// The plan for giving one photo a new name in its own folder. `name` is the
-/// whole new file name; its extension must be the photo's own, because the
-/// extension names the format and the paired RAW or JPEG keeps its own.
+/// A photo and the whole file name it is to take. The extension must be the
+/// photo's own: it names the format, and a paired RAW or JPEG keeps its own.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhotoName {
+    pub asset_id: String,
+    pub name: String,
+}
+
+/// A photo as a rename finds it: under its own asset, the file of its pair
+/// that takes the same name.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenamablePhoto {
+    pub asset_id: String,
+    pub path: String,
+    pub partner: Option<PhotoPartner>,
+    pub on_disk: bool,
+    /// Still to be fingerprinted: the rename would refuse it.
+    pub indexing: bool,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhotoPartner {
+    pub asset_id: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameScope {
+    pub photos: Vec<RenamablePhoto>,
+    /// Every name in each folder of the photos, by the folder as the photos'
+    /// paths spell it: what a new name can clash with.
+    pub folders: HashMap<String, Vec<String>>,
+    /// Whether each folder's volume matches filenames case-insensitively,
+    /// keyed by the same folder string as `folders`.
+    pub case_insensitive_folders: HashMap<String, bool>,
+}
+
+fn names_in(folder: &Path) -> Vec<String> {
+    std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
+/// What a rename of `asset_ids` has to reckon with, read once so the window
+/// can answer every keystroke on its own. The apply checks again.
+#[tauri::command]
+pub async fn library_rename_scope(asset_ids: Vec<String>) -> Result<RenameScope, String> {
+    let store = Store::new(library_pool().await?);
+    let selection = FileOpsSelection {
+        asset_ids,
+        directory: None,
+    };
+    let (targets, pairs) = selected_targets(&store, &selection).await?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let by_id: HashMap<uuid::Uuid, &CatalogFileTarget> = targets
+            .iter()
+            .map(|target| (target.asset_id, target))
+            .collect();
+        let mut partners = HashMap::new();
+        for pair in &pairs {
+            partners.insert(pair.raw, pair.image);
+            partners.insert(pair.image, pair.raw);
+        }
+        let mut scope = RenameScope::default();
+        for target in &targets {
+            let photo = Path::new(&target.path);
+            if let Some(folder) = photo.parent() {
+                let key = folder.to_string_lossy().into_owned();
+                scope
+                    .folders
+                    .entry(key.clone())
+                    .or_insert_with(|| names_in(folder));
+                scope
+                    .case_insensitive_folders
+                    .entry(key)
+                    .or_insert_with(|| folder_case_insensitive(folder, Some(photo)));
+            }
+            let partner = partners
+                .get(&target.asset_id)
+                .and_then(|id| by_id.get(id).copied());
+            scope.photos.push(RenamablePhoto {
+                asset_id: target.asset_id.to_string(),
+                path: target.path.clone(),
+                partner: partner.map(|partner| PhotoPartner {
+                    asset_id: partner.asset_id.to_string(),
+                    path: partner.path.clone(),
+                }),
+                on_disk: photo.is_file(),
+                indexing: target.content_fingerprint.is_none()
+                    || partner.is_some_and(|partner| partner.content_fingerprint.is_none()),
+            });
+        }
+        scope
+    })
+    .await
+    .map_err(|error| format!("rename scope task failed: {error}"))
+}
+
+/// The plan for giving photos new names in their own folders. The two files of
+/// a pair take one name: the RAW's, or the image's when the RAW was given none.
 pub(super) async fn build_rename_plan(
     app: &tauri::AppHandle,
-    asset_id: &str,
-    name: &str,
+    names: &[PhotoName],
 ) -> Result<PlannedMove, String> {
     let placement = app
         .state::<crate::state::AppState>()
         .collateral_placement()?;
     let store = Store::new(library_pool().await?);
     let selection = FileOpsSelection {
-        asset_ids: vec![asset_id.to_string()],
+        asset_ids: names.iter().map(|photo| photo.asset_id.clone()).collect(),
         directory: None,
     };
     let (targets, pairs) = selected_targets(&store, &selection).await?;
-    let named = targets
+    let paths: HashMap<String, &CatalogFileTarget> = targets
         .iter()
-        .find(|target| target.asset_id.to_string() == asset_id)
-        .ok_or_else(|| format!("photo not in the catalog: {asset_id}"))?;
-    let current = Path::new(&named.path);
-    let requested = Path::new(name);
-    let same_extension = match (current.extension(), requested.extension()) {
-        (Some(old), Some(new)) => old.eq_ignore_ascii_case(new),
-        (None, None) => true,
-        _ => false,
-    };
-    if !same_extension || requested.file_name() != Some(requested.as_os_str()) {
-        return Err(format!(
-            "not a valid new name for {}: {name}",
-            current.display()
-        ));
+        .map(|target| (target.asset_id.to_string(), target))
+        .collect();
+    let mut stems = HashMap::new();
+    for PhotoName { asset_id, name } in names {
+        let named = paths
+            .get(asset_id)
+            .ok_or_else(|| format!("photo not in the catalog: {asset_id}"))?;
+        let current = Path::new(&named.path);
+        let requested = Path::new(name);
+        let same_extension = match (current.extension(), requested.extension()) {
+            (Some(old), Some(new)) => old.eq_ignore_ascii_case(new),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same_extension || requested.file_name() != Some(requested.as_os_str()) {
+            return Err(format!(
+                "not a valid new name for {}: {name}",
+                current.display()
+            ));
+        }
+        let stem = requested
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .ok_or_else(|| format!("not a valid new name: {name}"))?;
+        validate_rename_stem(&stem).map_err(|error| error.to_string())?;
+        stems.insert(named.asset_id, stem);
     }
-    let stem = requested
-        .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .ok_or_else(|| format!("not a valid new name: {name}"))?;
+    for pair in &pairs {
+        let given = stems.get(&pair.raw).or_else(|| stems.get(&pair.image));
+        if let Some(stem) = given.cloned() {
+            stems.insert(pair.raw, stem.clone());
+            stems.insert(pair.image, stem);
+        }
+    }
     let roots: Vec<PathBuf> = store
         .folder_summary()
         .await
@@ -309,13 +433,19 @@ pub(super) async fn build_rename_plan(
 
     let inputs = plan_inputs(&targets);
     let (plan, pairs) = tauri::async_runtime::spawn_blocking(move || {
-        let mut plan = plan_rename(RenamePlanRequest {
-            photos: &inputs,
-            stem: &stem,
-            roots: &roots,
-            placement: &placement,
-        })
-        .map_err(|error| error.to_string())?;
+        let requests: Vec<RenamePlanRequest<'_>> = inputs
+            .iter()
+            .filter_map(|input| {
+                Some(RenamePlanRequest {
+                    photos: std::slice::from_ref(input),
+                    stem: stems.get(&input.asset_id)?,
+                    roots: &roots,
+                    placement: &placement,
+                })
+            })
+            .collect();
+        let mut plan =
+            plan_renames_with_pairs(&requests, &pairs).map_err(|error| error.to_string())?;
         bind_move_pairs(&mut plan, &pairs);
         Ok::<_, String>((plan, pairs))
     })

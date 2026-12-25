@@ -241,6 +241,13 @@ export function photoMenu(ctx) {
         label: t('catalog.batchEditInBatch'),
         onselect: ctx.editInBatch,
       },
+      ctx.renamePhotos && {
+        id: 'rename-photos',
+        icon: 'rename',
+        label: t('catalog.renamePhotos'),
+        shortcut: keys === 'cull' ? 'cull.rename' : null,
+        onselect: ctx.renamePhotos,
+      },
       ctx.timeSync && {
         id: 'time-sync',
         icon: 'time',

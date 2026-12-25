@@ -202,6 +202,8 @@ pub fn owns_command(command: &str) -> bool {
             | "library_fileops_plan_folder"
             | "library_fileops_move"
             | "library_rename_photo"
+            | "library_rename_photos"
+            | "library_rename_scope"
             | "library_fileops_move_folder"
             | "library_fileops_undo"
             | "auto_cull_assist"
@@ -435,6 +437,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::library_fileops_plan::library_fileops_plan_folder,
         tauri_commands::library_fileops_apply::library_fileops_move,
         tauri_commands::library_fileops_apply::library_rename_photo,
+        tauri_commands::library_fileops_apply::library_rename_photos,
+        tauri_commands::library_fileops_plan::library_rename_scope,
         tauri_commands::library_fileops_apply::library_fileops_move_folder,
         tauri_commands::library_fileops_apply::library_fileops_undo,
         tauri_commands::cull_assist::auto_cull_assist,

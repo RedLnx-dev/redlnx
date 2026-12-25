@@ -28,7 +28,7 @@
 //! allow-list is derived from the catalog's own folders
 //! ([`crate::store::Store::folder_summary`]), never a blacklist.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -39,10 +39,14 @@ use crate::collateral_path::{
     CollateralPlacement, collateral_dir_of, photo_denoise_plane_path, photo_folder,
     photo_retouch_fill_path, photo_sidecar_path,
 };
-use crate::collaterals::{Collateral, CollateralKind, collaterals_of};
+use crate::collaterals::{
+    Collateral, CollateralKind, SidecarRank, collaterals_with_xmp, destination_orphan_xmp,
+    photo_sidecar_rank,
+};
 use crate::dedup::volume_key;
 use crate::error::{CatalogError, Result};
 use crate::fileops_journal::{FileOp, MovedFile};
+use crate::raw_pairs::RawPair;
 
 /// Where the destination came from. A folder the user picked is legal anywhere
 /// writable; one the app derived (a drop target, a rename) must stay inside the
@@ -190,6 +194,16 @@ pub struct MovePlanRequest<'a> {
 }
 
 pub fn plan_move(request: MovePlanRequest<'_>) -> Result<FileOpsPlan> {
+    plan_move_with_pairs(request, &[])
+}
+
+/// [`plan_move`] with RAW + JPEG/HEIC pair knowledge so shared XMP sidecars are
+/// deduplicated before target-name claims run and orphan destination XMPs are
+/// checked with pair ownership in mind.
+pub fn plan_move_with_pairs(
+    request: MovePlanRequest<'_>,
+    pairs: &[RawPair],
+) -> Result<FileOpsPlan> {
     let destination = request.destination;
     let available_bytes = request.volume.available_bytes;
     if request.destination_choice == DestinationChoice::Derived
@@ -208,30 +222,35 @@ pub fn plan_move(request: MovePlanRequest<'_>) -> Result<FileOpsPlan> {
         ));
     }
 
-    let mut photos = Vec::new();
-    let mut refusals = Vec::new();
-    let mut claimed = HashSet::new();
+    let pair_info = pair_lookup(pairs);
+    let mut outcomes = Vec::with_capacity(request.photos.len());
     for input in request.photos {
-        match plan_one(
+        let pair_has_higher_rank = pair_info
+            .get(&input.asset_id)
+            .is_some_and(|&(_, is_image)| is_image);
+        outcomes.push(plan_one(
             input,
             destination,
             &request.volume.key,
             request.roots,
             request.placement,
-        )? {
-            Ok(plan) => match clash_with_claimed(&plan, &claimed) {
-                Some(file) => refusals.push(PlanRefusal {
-                    asset_id: Some(plan.asset_id),
-                    reason: RefusalReason::TargetOccupied {
-                        source: file.source.clone(),
-                        target: file.target.clone(),
-                    },
-                }),
-                None => {
-                    claim_targets(&plan, &mut claimed);
-                    photos.push(plan);
-                }
-            },
+            pair_has_higher_rank,
+        )?);
+    }
+    dedup_pair_files(&mut outcomes, pairs);
+
+    let mut photos = Vec::new();
+    let mut refusals = Vec::new();
+    let mut claimed = HashSet::new();
+    let mut plain_xmp_owners = PlainXmpReservations::default();
+    let mut ci_cache = HashMap::new();
+    for planned in outcomes {
+        match planned.and_then(|plan| {
+            let folder = plan.target.parent().unwrap_or(destination);
+            let ci = folder_case_insensitive_cached(folder, None, &mut ci_cache);
+            claim_with_xmp(plan, &mut claimed, &mut plain_xmp_owners, ci, &pair_info)
+        }) {
+            Ok(plan) => photos.push(plan),
             Err(refusal) => refusals.push(refusal),
         }
     }
@@ -258,21 +277,160 @@ pub fn plan_move(request: MovePlanRequest<'_>) -> Result<FileOpsPlan> {
     Ok(plan_of(destination, photos, refusals, available_bytes))
 }
 
+/// Map each paired asset id to `(partner_asset_id, is_image_side)`.
+fn pair_lookup(pairs: &[RawPair]) -> HashMap<Uuid, (Uuid, bool)> {
+    let mut map = HashMap::with_capacity(pairs.len() * 2);
+    for pair in pairs {
+        map.insert(pair.raw, (pair.image, false));
+        map.insert(pair.image, (pair.raw, true));
+    }
+    map
+}
+
+/// Remove files already carried by a pair's RAW from its paired image before
+/// target claims run, so a shared XMP never triggers a self-clash.
+fn dedup_pair_files(outcomes: &mut [PhotoOutcome], pairs: &[RawPair]) {
+    for pair in pairs {
+        let raw_idx = outcomes
+            .iter()
+            .position(|outcome| outcome.as_ref().is_ok_and(|p| p.asset_id == pair.raw));
+        let image_idx = outcomes
+            .iter()
+            .position(|outcome| outcome.as_ref().is_ok_and(|p| p.asset_id == pair.image));
+        let (Some(raw_idx), Some(image_idx)) = (raw_idx, image_idx) else {
+            continue;
+        };
+        let carried: HashSet<PathBuf> = outcomes[raw_idx]
+            .as_ref()
+            .expect("raw ok")
+            .files
+            .iter()
+            .map(|file| normalized(&file.source))
+            .collect();
+        if let Ok(image_plan) = &mut outcomes[image_idx] {
+            image_plan.files.retain(|file| {
+                let shared = carried.contains(&normalized(&file.source));
+                if shared {
+                    image_plan.bytes = image_plan.bytes.saturating_sub(file_bytes(&file.source));
+                }
+                !shared
+            });
+        }
+    }
+}
+
+#[derive(Default)]
+struct PlainXmpReservations {
+    /// `(normalized_folder, lowercase_stem)` -> `asset_id` of a CameraRaw/Dng
+    /// photo that would take ownership of `<stem>.xmp` there.
+    high_rank_photo: HashMap<(PathBuf, String), Uuid>,
+    /// `(normalized_folder, lowercase_stem)` -> `(asset_id, target_xmp_path)` of
+    /// a photo moving a plain `<stem>.xmp` there.
+    plain_xmp_mover: HashMap<(PathBuf, String), (Uuid, PathBuf)>,
+}
+
+fn plain_stem_key(photo_target: &Path) -> Option<(PathBuf, String)> {
+    let folder = photo_target.parent()?;
+    let stem = photo_target.file_stem()?.to_string_lossy().to_lowercase();
+    Some((normalized(folder), stem))
+}
+
+fn is_plain_xmp_for(xmp_target: &Path, photo_target: &Path) -> bool {
+    let (Some(xmp_stem), Some(photo_stem)) = (xmp_target.file_stem(), photo_target.file_stem())
+    else {
+        return false;
+    };
+    xmp_target
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("xmp"))
+        && xmp_stem
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&photo_stem.to_string_lossy())
+}
+
 /// The file of `plan` that would land on a name an earlier photo of the same plan
 /// already takes. The disk does not hold that name yet, so only the plan can see the
 /// clash, and `fs::rename` would overwrite the first file with the second.
 fn clash_with_claimed<'a>(
     plan: &'a PhotoPlan,
     claimed: &HashSet<PathBuf>,
+    case_insensitive: bool,
 ) -> Option<&'a MovedFile> {
     plan.files
         .iter()
         .filter(|file| file.kind != CollateralKind::MaskRaster)
-        .find(|file| claimed.contains(&normalized(&file.target)))
+        .find(|file| claimed.contains(&claim_key(&file.target, case_insensitive)))
 }
 
-fn claim_targets(plan: &PhotoPlan, claimed: &mut HashSet<PathBuf>) {
-    claimed.extend(plan.files.iter().map(|file| normalized(&file.target)));
+/// Takes the names `plan` lands on, or refuses it when an earlier photo of the
+/// same plan has one of them or would hijack its plain `<stem>.xmp`.
+fn claim_with_xmp(
+    plan: PhotoPlan,
+    claimed: &mut HashSet<PathBuf>,
+    plain_xmp: &mut PlainXmpReservations,
+    case_insensitive: bool,
+    pair_info: &HashMap<Uuid, (Uuid, bool)>,
+) -> PhotoOutcome {
+    if let Some(file) = clash_with_claimed(&plan, claimed, case_insensitive) {
+        return Err(PlanRefusal {
+            asset_id: Some(plan.asset_id),
+            reason: RefusalReason::TargetOccupied {
+                source: file.source.clone(),
+                target: file.target.clone(),
+            },
+        });
+    }
+    let partner_id = pair_info.get(&plan.asset_id).map(|&(partner, _)| partner);
+    let rank = photo_sidecar_rank(&plan.target).unwrap_or(SidecarRank::Other);
+    let moved_plain_xmp = plan.files.iter().find(|file| {
+        file.kind == CollateralKind::Xmp && is_plain_xmp_for(&file.target, &plan.target)
+    });
+
+    if let Some(stem_key) = plain_stem_key(&plan.target) {
+        if rank > SidecarRank::Other
+            && let Some((owner_id, xmp_target)) = plain_xmp.plain_xmp_mover.get(&stem_key)
+            && Some(*owner_id) != partner_id
+        {
+            return Err(PlanRefusal {
+                asset_id: Some(plan.asset_id),
+                reason: RefusalReason::TargetOccupied {
+                    source: plan.source,
+                    target: xmp_target.clone(),
+                },
+            });
+        }
+        if let Some(xmp_file) = moved_plain_xmp
+            && let Some(&owner_id) = plain_xmp.high_rank_photo.get(&stem_key)
+            && Some(owner_id) != partner_id
+        {
+            return Err(PlanRefusal {
+                asset_id: Some(plan.asset_id),
+                reason: RefusalReason::TargetOccupied {
+                    source: xmp_file.source.clone(),
+                    target: xmp_file.target.clone(),
+                },
+            });
+        }
+        if rank > SidecarRank::Other {
+            plain_xmp
+                .high_rank_photo
+                .entry(stem_key.clone())
+                .or_insert(plan.asset_id);
+        }
+        if let Some(xmp_file) = moved_plain_xmp {
+            plain_xmp
+                .plain_xmp_mover
+                .entry(stem_key)
+                .or_insert_with(|| (plan.asset_id, xmp_file.target.clone()));
+        }
+    }
+
+    claimed.extend(
+        plan.files
+            .iter()
+            .map(|file| claim_key(&file.target, case_insensitive)),
+    );
+    Ok(plan)
 }
 
 fn plan_of(
@@ -304,6 +462,7 @@ fn plan_one(
     destination_volume: &str,
     roots: &[PathBuf],
     placement: &CollateralPlacement,
+    pair_has_higher_rank: bool,
 ) -> Result<PhotoOutcome> {
     let source = input.photo_path.as_path();
     let refuse = |reason| {
@@ -325,9 +484,15 @@ fn plan_one(
         });
     }
 
-    let collaterals = collaterals_of(source, placement)?;
+    let (collaterals, ambiguous_xmp) = collaterals_with_xmp(source, placement)?;
     if let Some(reason) = unmovable(&collaterals, source) {
         return refuse(reason);
+    }
+    if let Some(xmp) = ambiguous_xmp {
+        return refuse(RefusalReason::TargetOccupied {
+            source: xmp.clone(),
+            target: xmp,
+        });
     }
 
     let source_dir = collateral_dir_of(folder, placement);
@@ -337,7 +502,7 @@ fn plan_one(
     for collateral in collaterals.iter().filter(|entry| entry.exists) {
         let target = target_of(collateral, destination, &source_dir, &target_dir)?;
         // A raster's name is its content address: a taken name holds the same bytes.
-        if collateral.kind != CollateralKind::MaskRaster && target.exists() {
+        if collateral.kind != CollateralKind::MaskRaster && path_occupied(&target) {
             return refuse(RefusalReason::TargetOccupied {
                 source: collateral.path.clone(),
                 target,
@@ -351,6 +516,25 @@ fn plan_one(
         });
     }
 
+    let target_photo = destination.join(file_name(source)?);
+    let moved_xmps: Vec<PathBuf> = files
+        .iter()
+        .filter(|file| file.kind == CollateralKind::Xmp)
+        .map(|file| file.target.clone())
+        .collect();
+    let source_paths: Vec<PathBuf> = files.iter().map(|file| file.source.clone()).collect();
+    if let Some(orphan) = destination_orphan_xmp(
+        &target_photo,
+        &moved_xmps,
+        &source_paths,
+        pair_has_higher_rank,
+    ) {
+        return refuse(RefusalReason::TargetOccupied {
+            source: source.to_path_buf(),
+            target: orphan,
+        });
+    }
+
     let constraints = match input.content_fingerprint {
         Some(_) => Vec::new(),
         None => vec![PlanConstraint::MissingFingerprint],
@@ -359,7 +543,7 @@ fn plan_one(
         asset_id: input.asset_id,
         content_fingerprint: input.content_fingerprint.clone(),
         source: source.to_path_buf(),
-        target: destination.join(file_name(source)?),
+        target: target_photo,
         files,
         same_volume: volume_key(folder) == destination_volume,
         bytes,
@@ -400,28 +584,62 @@ pub struct RenamePlanRequest<'a> {
 /// name. Same refusals as a move; a name that is already taken is a
 /// `TargetOccupied`, because `fs::rename` would overwrite it.
 pub fn plan_rename(request: RenamePlanRequest<'_>) -> Result<FileOpsPlan> {
-    let stem = request.stem;
-    if stem.is_empty()
-        || stem == "."
-        || stem == ".."
-        || stem.contains(['/', '\\', '\0'])
-        || stem.trim() != stem
-    {
-        return Err(CatalogError::Invalid(format!(
-            "not a usable file name: {stem:?}"
-        )));
+    plan_renames(&[request])
+}
+
+/// [`plan_rename`] for photos that each take a stem of their own, as one
+/// operation. A name an earlier photo of the plan takes is occupied, and so is
+/// one a later photo would leave: the operation is undone photo by photo.
+pub fn plan_renames(requests: &[RenamePlanRequest<'_>]) -> Result<FileOpsPlan> {
+    plan_renames_with_pairs(requests, &[])
+}
+
+/// [`plan_renames`] with RAW + JPEG/HEIC pair knowledge so shared XMP sidecars
+/// are deduplicated before target claims run and orphan destination XMPs are
+/// checked with pair ownership in mind.
+pub fn plan_renames_with_pairs(
+    requests: &[RenamePlanRequest<'_>],
+    pairs: &[RawPair],
+) -> Result<FileOpsPlan> {
+    let pair_info = pair_lookup(pairs);
+    let mut outcomes = Vec::new();
+    for request in requests {
+        let stem = request.stem;
+        validate_rename_stem(stem)?;
+        for input in request.photos {
+            let pair_has_higher_rank = pair_info
+                .get(&input.asset_id)
+                .is_some_and(|&(_, is_image)| is_image);
+            outcomes.push(rename_one(
+                input,
+                stem,
+                request.roots,
+                request.placement,
+                pair_has_higher_rank,
+            )?);
+        }
     }
+    dedup_pair_files(&mut outcomes, pairs);
+
     let mut photos = Vec::new();
     let mut refusals = Vec::new();
-    for input in request.photos {
-        match rename_one(input, stem, request.roots, request.placement)? {
+    let mut claimed = HashSet::new();
+    let mut plain_xmp_owners = PlainXmpReservations::default();
+    let mut ci_cache = HashMap::new();
+    for planned in outcomes {
+        match planned.and_then(|plan| {
+            let folder = plan.target.parent().unwrap_or_else(|| Path::new(""));
+            let ci = folder_case_insensitive_cached(folder, Some(&plan.source), &mut ci_cache);
+            claim_with_xmp(plan, &mut claimed, &mut plain_xmp_owners, ci, &pair_info)
+        }) {
             Ok(plan) => photos.push(plan),
             Err(refusal) => refusals.push(refusal),
         }
     }
-    let folder = request
-        .photos
-        .first()
+    let folder = requests
+        .iter()
+        .flat_map(|request| request.photos)
+        .next()
         .and_then(|input| input.photo_path.parent())
         .map(Path::to_path_buf)
         .unwrap_or_default();
@@ -430,11 +648,90 @@ pub fn plan_rename(request: RenamePlanRequest<'_>) -> Result<FileOpsPlan> {
     Ok(plan)
 }
 
+const WINDOWS_RESERVED: &[&str] = &[
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
+
+fn is_illegal_name_char(ch: char) -> bool {
+    matches!(
+        ch,
+        '\0'..='\x1f' | '\x7f' | '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*'
+    )
+}
+
+/// Enforce cross-platform filename safety rules (illegal/control characters,
+/// trailing dots or spaces, dot segments, and Windows reserved device names)
+/// on the backend boundary as well as in the UI.
+pub fn validate_rename_stem(stem: &str) -> Result<()> {
+    if stem.is_empty()
+        || stem == "."
+        || stem == ".."
+        || stem.trim() != stem
+        || stem.ends_with('.')
+        || stem.chars().any(is_illegal_name_char)
+    {
+        return Err(CatalogError::Invalid(format!(
+            "not a usable file name: {stem:?}"
+        )));
+    }
+    let base = stem.split('.').next().unwrap_or("").trim_end();
+    if WINDOWS_RESERVED
+        .iter()
+        .any(|reserved| base.eq_ignore_ascii_case(reserved))
+    {
+        return Err(CatalogError::Invalid(format!(
+            "not a usable file name (reserved name): {stem:?}"
+        )));
+    }
+    Ok(())
+}
+
+fn exceeds_path_limits(file_name: &str, full_path: &Path) -> bool {
+    let full_text = full_path.to_string_lossy();
+    #[cfg(windows)]
+    {
+        let name_units = file_name.encode_utf16().count();
+        let full_units = full_text.encode_utf16().count();
+        let extended = full_text.starts_with(r"\\?\");
+        name_units > 255 || (!extended && full_units > 259)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        file_name.len() > 255 || full_text.len() >= 1024
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        file_name.len() > 255 || full_text.len() >= 4096
+    }
+}
+
+fn validate_rename_lengths(renamed: &Path, stem: &str, moved_targets: &[PathBuf]) -> Result<()> {
+    let name = file_name(renamed)?.to_string_lossy();
+    let longest_name = format!("{name}.rlxfill");
+    let longest_in_folder = renamed.with_file_name(&longest_name);
+    if exceeds_path_limits(&longest_name, &longest_in_folder) {
+        return Err(CatalogError::Invalid(format!(
+            "not a usable file name (name or path too long): {stem:?}"
+        )));
+    }
+    for target in moved_targets {
+        let target_name = file_name(target)?.to_string_lossy();
+        if exceeds_path_limits(&target_name, target) {
+            return Err(CatalogError::Invalid(format!(
+                "not a usable file name (collateral path too long): {stem:?}"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn rename_one(
     input: &PlanInput,
     stem: &str,
     roots: &[PathBuf],
     placement: &CollateralPlacement,
+    pair_has_higher_rank: bool,
 ) -> Result<PhotoOutcome> {
     let source = input.photo_path.as_path();
     let refuse = |reason| {
@@ -461,9 +758,15 @@ fn rename_one(
         });
     }
 
-    let collaterals = collaterals_of(source, placement)?;
+    let (collaterals, ambiguous_xmp) = collaterals_with_xmp(source, placement)?;
     if let Some(reason) = unmovable(&collaterals, source) {
         return refuse(reason);
+    }
+    if let Some(xmp) = ambiguous_xmp {
+        return refuse(RefusalReason::TargetOccupied {
+            source: xmp.clone(),
+            target: xmp,
+        });
     }
     let mut files = Vec::new();
     let mut bytes = 0u64;
@@ -473,7 +776,9 @@ fn rename_one(
         if target == collateral.path {
             continue;
         }
-        if target.exists() {
+        // A case-only rename on a case-insensitive volume points at the same
+        // directory entry and is carried through a journaled temp hop.
+        if path_occupied(&target) && !same_directory_entry(&collateral.path, &target) {
             return refuse(RefusalReason::TargetOccupied {
                 source: collateral.path.clone(),
                 target,
@@ -484,6 +789,24 @@ fn rename_one(
             kind: collateral.kind,
             source: collateral.path.clone(),
             target,
+        });
+    }
+
+    let moved_targets: Vec<PathBuf> = files.iter().map(|file| file.target.clone()).collect();
+    validate_rename_lengths(&renamed, stem, &moved_targets)?;
+
+    let moved_xmps: Vec<PathBuf> = files
+        .iter()
+        .filter(|file| file.kind == CollateralKind::Xmp)
+        .map(|file| file.target.clone())
+        .collect();
+    let source_paths: Vec<PathBuf> = files.iter().map(|file| file.source.clone()).collect();
+    if let Some(orphan) =
+        destination_orphan_xmp(&renamed, &moved_xmps, &source_paths, pair_has_higher_rank)
+    {
+        return refuse(RefusalReason::TargetOccupied {
+            source: source.to_path_buf(),
+            target: orphan,
         });
     }
 
@@ -505,7 +828,7 @@ fn rename_one(
 
 /// Where a collateral goes when its photo takes a new name: re-derived from
 /// the naming rule that produced it, so the renamed photo finds it again.
-fn renamed_collateral(
+pub(crate) fn renamed_collateral(
     collateral: &Collateral,
     source: &Path,
     renamed: &Path,
@@ -601,6 +924,168 @@ fn existing_ancestor(path: &Path) -> Option<PathBuf> {
 pub(crate) fn under_any_root(path: &Path, roots: &[PathBuf]) -> bool {
     let path = normalized(path);
     roots.iter().any(|root| path.starts_with(normalized(root)))
+}
+
+/// True when any directory entry (including a dangling symlink) occupies `path`.
+pub(crate) fn path_occupied(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
+#[cfg(unix)]
+fn file_identity(path: &Path) -> Option<(u64, u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    Some((meta.dev(), meta.ino(), meta.nlink()))
+}
+
+#[cfg(windows)]
+fn file_identity(path: &Path) -> Option<(u64, u64, u64)> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS,
+        FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        GetFileInformationByHandle, OPEN_EXISTING,
+    };
+
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY: `wide` is NUL-terminated; desired access 0 queries metadata without opening data.
+    let handle = unsafe {
+        CreateFileW(
+            wide.as_ptr(),
+            0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            std::ptr::null(),
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            std::ptr::null_mut(),
+        )
+    };
+    if handle == INVALID_HANDLE_VALUE {
+        return None;
+    }
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: `handle` is open and `info` is valid for writes.
+    let ok = unsafe { GetFileInformationByHandle(handle, &mut info) };
+    // SAFETY: `handle` is closed once.
+    unsafe { CloseHandle(handle) };
+    if ok == 0 {
+        return None;
+    }
+    let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+    if info.dwVolumeSerialNumber == 0 && index == 0 {
+        return None;
+    }
+    Some((
+        u64::from(info.dwVolumeSerialNumber),
+        index,
+        u64::from(info.nNumberOfLinks),
+    ))
+}
+
+#[cfg(not(any(unix, windows)))]
+fn file_identity(_path: &Path) -> Option<(u64, u64, u64)> {
+    None
+}
+
+/// The volume of the file at `path` and its place there, which a rename keeps.
+pub(crate) fn entry_of(path: &Path) -> Option<(u64, u64)> {
+    file_identity(path).map(|(volume, index, _)| (volume, index))
+}
+
+/// True when `a` and `b` live in the same folder and resolve to the exact same
+/// directory entry (e.g. differing only by case on NTFS/APFS or Unicode
+/// normalization on APFS/HFS+), rather than two distinct hardlinks.
+pub(crate) fn same_directory_entry(a: &Path, b: &Path) -> bool {
+    let (Some(pa), Some(pb)) = (a.parent(), b.parent()) else {
+        return false;
+    };
+    if pa != pb && normalized(pa) != normalized(pb) {
+        return false;
+    }
+    let (Some((va, ia, la)), Some((vb, ib, lb))) = (file_identity(a), file_identity(b)) else {
+        return false;
+    };
+    if va != vb || ia != ib {
+        return false;
+    }
+    if la == 1 && lb == 1 {
+        return true;
+    }
+    match (a.file_name(), b.file_name()) {
+        (Some(na), Some(nb)) => {
+            na.to_string_lossy().to_lowercase() == nb.to_string_lossy().to_lowercase()
+        }
+        _ => false,
+    }
+}
+
+fn toggle_name_case(name: &str) -> Option<String> {
+    let lower = name.to_lowercase();
+    if lower != name {
+        return Some(lower);
+    }
+    let upper = name.to_uppercase();
+    if upper != name {
+        return Some(upper);
+    }
+    None
+}
+
+/// Read-only probe of whether `dir`'s volume matches filenames case-insensitively.
+/// Writes nothing; falls back to platform defaults if no cased entry exists yet.
+pub fn folder_case_insensitive(dir: &Path, sample_file: Option<&Path>) -> bool {
+    let probe = |entry: &Path| -> Option<bool> {
+        let name = entry.file_name()?.to_string_lossy();
+        let toggled = toggle_name_case(&name)?;
+        let alt = dir.join(toggled);
+        if !path_occupied(&alt) {
+            return Some(false);
+        }
+        Some(same_directory_entry(entry, &alt))
+    };
+    if let Some(sample) = sample_file
+        && sample.parent() == Some(dir)
+        && path_occupied(sample)
+        && let Some(result) = probe(sample)
+    {
+        return result;
+    }
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            if let Some(result) = probe(&entry.path()) {
+                return result;
+            }
+        }
+    }
+    cfg!(any(windows, target_os = "macos"))
+}
+
+fn folder_case_insensitive_cached(
+    dir: &Path,
+    sample_file: Option<&Path>,
+    cache: &mut HashMap<PathBuf, bool>,
+) -> bool {
+    let key = normalized(dir);
+    if let Some(&value) = cache.get(&key) {
+        return value;
+    }
+    let value = folder_case_insensitive(dir, sample_file);
+    cache.insert(key, value);
+    value
+}
+
+fn claim_key(path: &Path, case_insensitive: bool) -> PathBuf {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return normalized(path);
+    };
+    let parent_key = normalized(parent);
+    let leaf = name.to_string_lossy();
+    if case_insensitive {
+        parent_key.join(leaf.to_lowercase())
+    } else {
+        parent_key.join(leaf.as_ref())
+    }
 }
 
 /// One spelling for comparing paths: the catalog's separator, and on Windows

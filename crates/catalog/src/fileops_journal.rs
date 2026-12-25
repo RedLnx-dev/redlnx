@@ -29,6 +29,7 @@
 //! fingerprint and the asset id; the paths are hints, because a move is the
 //! event that invalidates them.
 
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
@@ -166,6 +167,129 @@ pub struct FileOpJournal {
     pub folder: Option<FolderRecord>,
 }
 
+/// What tells a carried file from another that took its name, recorded before
+/// the first byte moves for resume and rollback.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FileIdentity {
+    /// The file's place on its volume, which a rename keeps: nothing is read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry: Option<(u64, u64)>,
+    /// The content of a file that crosses volumes; empty for one that does not.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub blake3: String,
+    #[serde(default)]
+    pub bytes: u64,
+}
+
+/// Per-file transfer progress within a photo record.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum FileStage {
+    #[default]
+    AtSource,
+    /// Parked at `temp_path` during a two-phase case-only rename hop.
+    InTemp,
+    AtTarget,
+    Restored,
+    RollbackFailed,
+}
+
+/// Persisted per-file state for resume, rollback, undo, and temp-hop recovery.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FileStepState {
+    #[serde(default)]
+    pub stage: FileStage,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temp_path: Option<PathBuf>,
+}
+
+/// Auxiliary operation metadata stored as appended JSON object lines inside the
+/// same `{op_id}.json` journal file, keeping [`FileOpJournal`] unchanged.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct JournalMeta {
+    /// RAW + JPEG/HEIC pair groups `(raw_asset_id, image_asset_id)` carried
+    /// together, persisted so resume and undo compensate pairs as a unit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pairs: Vec<(Uuid, Uuid)>,
+    /// Per-photo, per-file content identities recorded before the first move.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub file_identities: Vec<Vec<Option<FileIdentity>>>,
+    /// Per-photo, per-file step state updated as files move or roll back.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub file_states: Vec<Vec<FileStepState>>,
+    /// True while an undo pass is actively moving bytes back before stamping
+    /// `UndoFilesDone`, so watched folders treat its paths as in flight.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub undoing: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
+impl JournalMeta {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.pairs.is_empty()
+            && self.file_identities.is_empty()
+            && self.file_states.is_empty()
+            && !self.undoing
+    }
+
+    pub(crate) fn file_identity(
+        &self,
+        photo_index: usize,
+        file_index: usize,
+    ) -> Option<&FileIdentity> {
+        self.file_identities
+            .get(photo_index)
+            .and_then(|files| files.get(file_index))
+            .and_then(Option::as_ref)
+    }
+
+    pub(crate) fn file_state(&self, photo_index: usize, file_index: usize) -> FileStepState {
+        self.file_states
+            .get(photo_index)
+            .and_then(|files| files.get(file_index))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn set_file_state(
+        &mut self,
+        photo_index: usize,
+        file_index: usize,
+        state: FileStepState,
+    ) {
+        if self.file_states.len() <= photo_index {
+            self.file_states.resize_with(photo_index + 1, Vec::new);
+        }
+        let photo_states = &mut self.file_states[photo_index];
+        if photo_states.len() <= file_index {
+            photo_states.resize_with(file_index + 1, FileStepState::default);
+        }
+        photo_states[file_index] = state;
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "metaKind", rename_all = "kebab-case")]
+enum JournalExtraLine {
+    Meta {
+        meta: JournalMeta,
+    },
+    FileStep {
+        photo_index: usize,
+        file_index: usize,
+        state: FileStepState,
+    },
+    Undoing {
+        active: bool,
+    },
+}
+
 /// The journal as one JSON value, followed by a line for each per-photo change
 /// appended since that value was written. A file with no lines after the value,
 /// pretty-printed or not, reads as that value.
@@ -178,8 +302,23 @@ pub fn journal_path(dir: &Path, op_id: Uuid) -> PathBuf {
 /// append instead, since rewriting per photo is quadratic. `dir` is the
 /// caller's: `redlnx-catalog` never resolves app storage.
 pub fn write_journal(dir: &Path, journal: &FileOpJournal) -> Result<()> {
+    let existing_meta = read_journal_file_with_meta(&journal_path(dir, journal.op_id))
+        .map(|(_, meta)| meta)
+        .unwrap_or_default();
+    write_journal_with_meta(dir, journal, &existing_meta)
+}
+
+pub(crate) fn write_journal_with_meta(
+    dir: &Path,
+    journal: &FileOpJournal,
+    meta: &JournalMeta,
+) -> Result<()> {
     std::fs::create_dir_all(dir)?;
-    let bytes = serde_json::to_vec(journal)?;
+    let mut bytes = serde_json::to_vec(journal)?;
+    if !meta.is_empty() {
+        bytes.push(b'\n');
+        serde_json::to_writer(&mut bytes, &JournalExtraLine::Meta { meta: meta.clone() })?;
+    }
     redlnx_common::canonical_io::atomic_write_canonical(&journal_path(dir, journal.op_id), &bytes)?;
     Ok(())
 }
@@ -235,35 +374,212 @@ pub(crate) fn append_photo_changes(
     Ok(())
 }
 
+fn append_extra_line(
+    dir: &Path,
+    journal: &FileOpJournal,
+    meta: &JournalMeta,
+    extra: &JournalExtraLine,
+) -> Result<()> {
+    let mut line = vec![b'\n'];
+    serde_json::to_writer(&mut line, extra)?;
+    let mut file = match std::fs::OpenOptions::new()
+        .append(true)
+        .open(journal_path(dir, journal.op_id))
+    {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return write_journal_with_meta(dir, journal, meta);
+        }
+        Err(error) => return Err(error.into()),
+    };
+    file.write_all(&line)?;
+    file.sync_data()?;
+    Ok(())
+}
+
+pub(crate) fn append_file_step(
+    dir: &Path,
+    journal: &FileOpJournal,
+    meta: &JournalMeta,
+    photo_index: usize,
+    file_index: usize,
+    state: &FileStepState,
+) -> Result<()> {
+    append_extra_line(
+        dir,
+        journal,
+        meta,
+        &JournalExtraLine::FileStep {
+            photo_index,
+            file_index,
+            state: state.clone(),
+        },
+    )
+}
+
+pub(crate) fn append_undoing_flag(
+    dir: &Path,
+    journal: &FileOpJournal,
+    meta: &JournalMeta,
+    active: bool,
+) -> Result<()> {
+    append_extra_line(dir, journal, meta, &JournalExtraLine::Undoing { active })
+}
+
 pub fn read_journal(dir: &Path, op_id: Uuid) -> Result<FileOpJournal> {
     read_journal_file(&journal_path(dir, op_id))
 }
 
+pub(crate) fn read_journal_with_meta(
+    dir: &Path,
+    op_id: Uuid,
+) -> Result<(FileOpJournal, JournalMeta)> {
+    read_journal_file_with_meta(&journal_path(dir, op_id))
+}
+
 fn read_journal_file(path: &Path) -> Result<FileOpJournal> {
+    read_journal_file_with_meta(path).map(|(journal, _)| journal)
+}
+
+fn read_journal_file_with_meta(path: &Path) -> Result<(FileOpJournal, JournalMeta)> {
     let bytes = std::fs::read(path)?;
     let mut values = serde_json::Deserializer::from_slice(&bytes).into_iter::<FileOpJournal>();
     let mut journal = values
         .next()
         .ok_or_else(|| CatalogError::Invalid(format!("empty journal {}", path.display())))??;
+    let mut meta = JournalMeta::default();
     let lines = bytes[values.byte_offset()..]
         .split(|byte| *byte == b'\n')
         .filter(|line| !line.is_empty());
     for line in lines {
+        if let Ok(changes) = serde_json::from_slice::<Vec<PhotoChange>>(line) {
+            for change in changes {
+                if let Some(record) = journal.photos.get_mut(change.index) {
+                    record.phase = change.phase;
+                    record.ts = change.ts;
+                    record.error = change.error;
+                }
+            }
+            continue;
+        }
         // Only a kill mid-append leaves an unparsable line (later lines are
         // whole). Its writer never returned, so the change reads as
         // unrecorded, a state every resume already handles.
-        let Ok(changes) = serde_json::from_slice::<Vec<PhotoChange>>(line) else {
-            continue;
-        };
-        for change in changes {
-            if let Some(record) = journal.photos.get_mut(change.index) {
-                record.phase = change.phase;
-                record.ts = change.ts;
-                record.error = change.error;
+        if let Ok(extra) = serde_json::from_slice::<JournalExtraLine>(line) {
+            match extra {
+                JournalExtraLine::Meta { meta: loaded } => meta = loaded,
+                JournalExtraLine::FileStep {
+                    photo_index,
+                    file_index,
+                    state,
+                } => meta.set_file_state(photo_index, file_index, state),
+                JournalExtraLine::Undoing { active } => meta.undoing = active,
             }
         }
     }
-    Ok(journal)
+    Ok((journal, meta))
+}
+
+/// Source and destination paths referenced by unfinished file operations.
+/// Watched folders skip these paths until the operation reaches a terminal
+/// state so renamed or moved files are never registered as new photos.
+#[derive(Debug, Default)]
+pub struct InFlightPaths {
+    files: HashSet<PathBuf>,
+    folders: Vec<PathBuf>,
+}
+
+impl InFlightPaths {
+    pub fn is_empty(&self) -> bool {
+        self.files.is_empty() && self.folders.is_empty()
+    }
+
+    pub fn contains(&self, path: &Path) -> bool {
+        if self.is_empty() {
+            return false;
+        }
+        let key = inflight_key(path);
+        self.files.contains(&key) || self.folders.iter().any(|folder| key.starts_with(folder))
+    }
+
+    pub fn contains_dir(&self, dir: &Path) -> bool {
+        if self.folders.is_empty() {
+            return false;
+        }
+        let key = inflight_key(dir);
+        self.folders
+            .iter()
+            .any(|folder| key.starts_with(folder) || folder.starts_with(&key))
+    }
+}
+
+fn inflight_key(path: &Path) -> PathBuf {
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    let text = crate::path_text::canonical_path_of(&absolute);
+    #[cfg(any(windows, target_os = "macos"))]
+    let text = text.to_lowercase();
+    PathBuf::from(text)
+}
+
+fn is_terminal_phase(phase: FileOpPhase) -> bool {
+    matches!(
+        phase,
+        FileOpPhase::Committed | FileOpPhase::Failed | FileOpPhase::RolledBack
+    )
+}
+
+/// Collect every source and destination path currently in flight in any
+/// non-terminal journal inside `dir`. Fail-soft on unreadable directories or
+/// malformed files.
+pub fn inflight_paths(dir: &Path) -> InFlightPaths {
+    let mut inflight = InFlightPaths::default();
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return inflight;
+    };
+    for entry in read.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok((journal, meta)) = read_journal_file_with_meta(&path) else {
+            continue;
+        };
+        for (photo_index, record) in journal.photos.iter().enumerate() {
+            let active = !is_terminal_phase(record.phase)
+                || (meta.undoing
+                    && matches!(
+                        record.phase,
+                        FileOpPhase::FilesDone | FileOpPhase::CatalogDone | FileOpPhase::Committed
+                    ));
+            if !active {
+                continue;
+            }
+            inflight.files.insert(inflight_key(&record.source));
+            inflight.files.insert(inflight_key(&record.target));
+            for file in &record.files {
+                inflight.files.insert(inflight_key(&file.source));
+                inflight.files.insert(inflight_key(&file.target));
+            }
+            if let Some(states) = meta.file_states.get(photo_index) {
+                for state in states {
+                    if let Some(temp) = &state.temp_path {
+                        inflight.files.insert(inflight_key(temp));
+                    }
+                }
+            }
+        }
+        if let Some(folder) = &journal.folder
+            && !is_terminal_phase(folder.phase)
+        {
+            inflight.folders.push(inflight_key(&folder.from));
+            inflight.folders.push(inflight_key(&folder.to));
+            if let Some(collateral) = &folder.collateral {
+                inflight.folders.push(inflight_key(&collateral.source));
+                inflight.folders.push(inflight_key(&collateral.target));
+            }
+        }
+    }
+    inflight
 }
 
 /// Every journal `dir` holds, parsed fail-soft: an unreadable directory or a

@@ -33,6 +33,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use redlnx_app_commands_develop::tauri_commands::export_run;
+use redlnx_catalog::fileops_journal::inflight_paths;
 use redlnx_catalog::{HotFolder, Store, canonical_path_of, is_ingress_photo, register_paths};
 use serde::Serialize;
 use tauri::AppHandle;
@@ -41,6 +42,9 @@ use super::library_mutations::{LibraryMutationPayload, emit_library_mutation};
 
 /// Watching and not paused, as the last tick or command found it.
 static WATCHING: AtomicBool = AtomicBool::new(false);
+
+/// Serializes scheduled ticks and post-fileops rescans.
+static TICK_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub fn is_running() -> bool {
     WATCHING.load(Ordering::Relaxed)
@@ -172,6 +176,7 @@ pub async fn hot_folder_stop() -> Result<(), String> {
 /// One pass: the settled photos not taken yet are imported, developed and
 /// handed to one export. While an export runs they wait for the next tick.
 pub async fn hot_folder_tick(app: &AppHandle) -> Result<(), String> {
+    let _guard = TICK_LOCK.lock().await;
     let Some(pool) = super::library::library_pool_if_open() else {
         return Ok(());
     };
@@ -190,8 +195,12 @@ pub async fn hot_folder_tick(app: &AppHandle) -> Result<(), String> {
     if export_run::busy() {
         return Ok(());
     }
-    let Some(files) = super::workspace_auto_import::settled_files(Path::new(&folder.input_dir))
-    else {
+    let input_dir = Path::new(&folder.input_dir);
+    let inflight = inflight_paths(&super::library_fileops_apply::journal_dir());
+    if inflight.contains_dir(input_dir) {
+        return Ok(());
+    }
+    let Some(files) = super::workspace_auto_import::settled_files(input_dir) else {
         return Ok(());
     };
     let seen = store
@@ -200,6 +209,9 @@ pub async fn hot_folder_tick(app: &AppHandle) -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     let mut fresh: Vec<(PathBuf, String, String)> = Vec::new();
     for file in files.into_iter().filter(|file| is_ingress_photo(file)) {
+        if inflight.contains(&file) {
+            continue;
+        }
         let path = canonical_path_of(&file);
         if seen.contains(&path) {
             continue;
@@ -218,6 +230,9 @@ pub async fn hot_folder_tick(app: &AppHandle) -> Result<(), String> {
         }
         fresh.push((file, path, hash));
     }
+    // Re-check active file-operation journals right before registration.
+    let inflight_now = inflight_paths(&super::library_fileops_apply::journal_dir());
+    fresh.retain(|(file, _, _)| !inflight_now.contains(file));
     if fresh.is_empty() {
         return Ok(());
     }

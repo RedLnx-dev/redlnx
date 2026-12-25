@@ -119,6 +119,9 @@ export const importRenameFolder = (path, name) => invoke('import_rename_folder',
 // `name` is the whole new file name, extension unchanged.
 export const libraryRenamePhoto = (assetId, name) =>
   invoke('library_rename_photo', { assetId, name });
+// The same for several photos, as one undoable operation. Resolves to the
+// photos renamed and the reason each other one kept its name.
+export const libraryRenamePhotos = (names) => invoke('library_rename_photos', { names });
 export const libraryImportInspect = (path) => invoke('library_import_inspect', { path });
 export const libraryImportScan = (paths, sort) => invoke('library_import_scan', { paths, sort });
 export const libraryImportScanCancel = () => invoke('library_import_scan_cancel');

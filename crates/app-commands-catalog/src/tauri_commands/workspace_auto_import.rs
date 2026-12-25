@@ -41,6 +41,7 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, SubsecRound, Utc};
+use redlnx_catalog::fileops_journal::{InFlightPaths, inflight_paths};
 use redlnx_catalog::{
     CollateralPlacement, Store, canonical_path_of, collateral_dir_of, file_stat, is_ingress_photo,
     register_paths,
@@ -68,14 +69,44 @@ type Tree = BTreeMap<PathBuf, Listed>;
 /// catalog kept, or lists the tree whole when it kept none.
 static TREES: Mutex<BTreeMap<String, Tree>> = Mutex::new(BTreeMap::new());
 
+/// Directories touched by a completed file operation that must be re-listed on
+/// the next tick even if their filesystem modification time did not advance.
+static FORCE_RESCAN: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+/// Serializes scheduled ticks and post-fileops rescans so two passes never
+/// register the same file concurrently.
+static TICK_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 fn trees() -> std::sync::MutexGuard<'static, BTreeMap<String, Tree>> {
     TREES.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+fn dir_key(dir: &Path) -> String {
+    let text = canonical_path_of(dir);
+    #[cfg(any(windows, target_os = "macos"))]
+    let text = text.to_lowercase();
+    text
+}
+
+/// Mark folders touched by a committed, resumed, or undone file operation for
+/// immediate re-listing on the next auto-import scan.
+pub(super) fn invalidate_folders(dirs: &[PathBuf]) {
+    if dirs.is_empty() {
+        return;
+    }
+    let mut pending = FORCE_RESCAN
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    for dir in dirs {
+        pending.insert(dir_key(dir));
+    }
 }
 
 /// One pass over the watched folders. Runs on every scheduler tick, the app
 /// in the foreground included: a photo dropped in the folder shows up while
 /// the user works.
 pub async fn auto_import_tick(app: &AppHandle) -> Result<(), String> {
+    let _guard = TICK_LOCK.lock().await;
     // A tick never boots the store: with no catalog open there is nothing to
     // import into.
     let Some(pool) = super::library::library_pool_if_open() else {
@@ -90,6 +121,12 @@ pub async fn auto_import_tick(app: &AppHandle) -> Result<(), String> {
         return Ok(());
     }
     let skip = Skip::now(&store).await?;
+    let inflight = inflight_paths(&super::library_fileops_apply::journal_dir());
+    let force_rescan: BTreeSet<String> = FORCE_RESCAN
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .clone();
+    let mut rescanned_keys = Vec::new();
     for folder in folders {
         let cached = trees().remove(&folder.dir);
         let known = match cached {
@@ -102,7 +139,7 @@ pub async fn auto_import_tick(app: &AppHandle) -> Result<(), String> {
             ),
         };
         let root = Path::new(&folder.dir);
-        let Some(scan) = scan_tree(root, &known, &skip) else {
+        let Some(scan) = scan_tree(root, &known, &skip, &inflight, &force_rescan) else {
             trees().insert(folder.dir.clone(), known);
             continue;
         };
@@ -120,7 +157,18 @@ pub async fn auto_import_tick(app: &AppHandle) -> Result<(), String> {
                 .await
                 .map_err(|error| error.to_string())?;
         }
+        for dir in scan.tree.keys() {
+            rescanned_keys.push(dir_key(dir));
+        }
         trees().insert(folder.dir.clone(), scan.tree);
+    }
+    if !rescanned_keys.is_empty() {
+        let mut pending = FORCE_RESCAN
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        for key in rescanned_keys {
+            pending.remove(&key);
+        }
     }
     Ok(())
 }
@@ -233,6 +281,14 @@ async fn import_new(
                 .is_some_and(|kept| still_removed(kept, file))
         })
         .unzip();
+    // Re-check active file-operation journals right before registration so a
+    // file moved or renamed while this scan ran is never imported as a twin.
+    let inflight = inflight_paths(&super::library_fileops_apply::journal_dir());
+    let (new_files, new_paths): (Vec<PathBuf>, Vec<String>) = new_files
+        .into_iter()
+        .zip(new_paths)
+        .filter(|(file, _)| !inflight.contains(file))
+        .unzip();
     if !new_files.is_empty() {
         let report = register_paths(pool, &new_files, super::library::exif_probe, |_, _| {})
             .await
@@ -288,7 +344,13 @@ struct Scan {
 /// so a file added while it is listed moves it again for the next tick. `None`
 /// when `root` cannot be read, or while one of those photos is still being
 /// written.
-fn scan_tree(root: &Path, known: &Tree, skip: &Skip) -> Option<Scan> {
+fn scan_tree(
+    root: &Path,
+    known: &Tree,
+    skip: &Skip,
+    inflight: &InFlightPaths,
+    force_rescan: &BTreeSet<String>,
+) -> Option<Scan> {
     let now = SystemTime::now();
     let mut scan = Scan {
         photos: Vec::new(),
@@ -299,6 +361,14 @@ fn scan_tree(root: &Path, known: &Tree, skip: &Skip) -> Option<Scan> {
         if dir != root && skip.holds(&dir) {
             continue;
         }
+        // What a file operation still holds is skipped, not waited for: one that
+        // could not finish would stop the import of everything else.
+        if inflight.contains(&dir) {
+            if dir == root {
+                return None;
+            }
+            continue;
+        }
         let Ok(modified) = std::fs::metadata(&dir).and_then(|metadata| metadata.modified()) else {
             if dir == root {
                 return None;
@@ -307,7 +377,10 @@ fn scan_tree(root: &Path, known: &Tree, skip: &Skip) -> Option<Scan> {
             continue;
         };
         let modified = folder_time(modified);
-        if let Some(listed) = known.get(&dir).filter(|listed| listed.modified == modified) {
+        let forced = force_rescan.contains(&dir_key(&dir));
+        if !forced
+            && let Some(listed) = known.get(&dir).filter(|listed| listed.modified == modified)
+        {
             pending.extend(listed.subdirs.iter().cloned());
             let subdirs = listed.subdirs.clone();
             scan.tree.insert(dir, Listed { modified, subdirs });
@@ -337,6 +410,9 @@ fn scan_tree(root: &Path, known: &Tree, skip: &Skip) -> Option<Scan> {
                 continue;
             }
             if !file_type.is_file() || !is_ingress_photo(&path) {
+                continue;
+            }
+            if inflight.contains(&path) {
                 continue;
             }
             if entry

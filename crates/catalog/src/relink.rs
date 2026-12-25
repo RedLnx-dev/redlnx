@@ -155,6 +155,21 @@ impl crate::store::Store {
             .bind(absorbed_id)
             .execute(&mut *tx)
             .await?;
+            // Preserve catalog-only (and live-file XMP) IPTC rows when the
+            // surviving asset has none before the cascade removes the donor.
+            sqlx::query(
+                "INSERT INTO iptc (asset_id, fields, search_text, creator, city, caption, copyright, in_xmp) \
+                 SELECT $1, fields, search_text, creator, city, caption, copyright, \
+                        ($2 = $3 AND in_xmp) \
+                 FROM iptc \
+                 WHERE asset_id = $2 AND fields <> '{}'::jsonb \
+                 ON CONFLICT (asset_id) DO NOTHING",
+            )
+            .bind(survivor)
+            .bind(absorbed_id)
+            .bind(live.asset_id)
+            .execute(&mut *tx)
+            .await?;
             sqlx::query("DELETE FROM asset WHERE id = $1")
                 .bind(absorbed_id)
                 .execute(&mut *tx)

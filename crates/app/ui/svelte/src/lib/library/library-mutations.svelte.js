@@ -27,6 +27,8 @@ import {
   applyLibraryTimelineMutation,
 } from './library-filter.svelte.js';
 import { invalidateScopeCovers } from './scope-cover.svelte.js';
+import { announceMovedPhotos, atPathsNow, onPhotosMoved } from '../moved-photos.js';
+import { librarySelection, updateSelectedAssets } from './library-selection.svelte.js';
 
 export const libraryMutations = $state({ lastSequence: 0 });
 
@@ -46,4 +48,12 @@ const routes = {
   covers: invalidateScopeCovers,
 };
 
-void onLibraryMutation((payload) => reduceLibraryMutation(libraryMutations, payload, routes));
+onPhotosMoved((pathNow) => {
+  const selected = Object.values(librarySelection.assets);
+  const moved = atPathsNow(selected, pathNow);
+  if (moved !== selected) updateSelectedAssets(moved);
+});
+
+void onLibraryMutation((payload) => {
+  if (reduceLibraryMutation(libraryMutations, payload, routes)) announceMovedPhotos(payload);
+});

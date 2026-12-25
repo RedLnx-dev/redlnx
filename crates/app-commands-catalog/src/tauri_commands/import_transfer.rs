@@ -97,6 +97,26 @@ pub(super) fn copy_collaterals(
             target_fingerprint: fingerprint,
         });
     }
+    // The first of two photos that share an XMP takes it along for both.
+    if let Some(shared) = redlnx_catalog::collaterals::shared_xmp(source) {
+        let destination = target.with_file_name(
+            redlnx_catalog::renamed_xmp(&shared, source, target)
+                .file_name()
+                .ok_or("collateral has no filename")?,
+        );
+        if !destination.exists() {
+            let (_, fingerprint) = copy_verified(&shared, &destination, None)?;
+            copied.push(ImportCollateral {
+                file: MovedFile {
+                    kind: CollateralKind::Xmp,
+                    source: shared,
+                    target: destination,
+                },
+                source_fingerprint: fingerprint.clone(),
+                target_fingerprint: fingerprint,
+            });
+        }
+    }
     item.collaterals = copied;
     Ok(())
 }

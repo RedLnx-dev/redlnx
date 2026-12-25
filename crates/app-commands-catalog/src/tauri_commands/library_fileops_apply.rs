@@ -55,7 +55,7 @@ use uuid::Uuid;
 
 use super::library::library_pool;
 use super::library_fileops_plan::{
-    FileOpsSelection, build_plan, build_rename_plan, library_fileops_plan_folder,
+    FileOpsSelection, PhotoName, build_plan, build_rename_plan, library_fileops_plan_folder,
 };
 use super::library_mutations::{LibraryMutationPayload, emit_library_mutation_after};
 use redlnx_app::governor::{ForegroundLease, governor};
@@ -292,10 +292,7 @@ pub(crate) fn undo_repoint_of(
 ) -> MoveRepoint {
     let mut repoint = MoveRepoint::default();
     for record in &undone.photos {
-        if !matches!(
-            record.phase,
-            FileOpPhase::RolledBack | FileOpPhase::UndoFilesDone
-        ) {
+        if record.phase != FileOpPhase::UndoFilesDone {
             continue;
         }
         if let Some(target) = targets
@@ -319,6 +316,49 @@ pub(crate) fn undo_repoint_of(
         );
     }
     repoint
+}
+
+fn touched_folders(journal: &FileOpJournal) -> Vec<PathBuf> {
+    let mut folders = Vec::new();
+    let mut push = |dir: &Path| {
+        if !folders.iter().any(|existing: &PathBuf| existing == dir) {
+            folders.push(dir.to_path_buf());
+        }
+    };
+    for record in &journal.photos {
+        if let Some(parent) = record.source.parent() {
+            push(parent);
+        }
+        if let Some(parent) = record.target.parent() {
+            push(parent);
+        }
+    }
+    if let Some(folder) = &journal.folder {
+        push(&folder.from);
+        push(&folder.to);
+        if let Some(parent) = folder.from.parent() {
+            push(parent);
+        }
+        if let Some(parent) = folder.to.parent() {
+            push(parent);
+        }
+    }
+    folders
+}
+
+fn spawn_watched_rescan(app: tauri::AppHandle, folders: Vec<PathBuf>) {
+    if folders.is_empty() {
+        return;
+    }
+    super::workspace_auto_import::invalidate_folders(&folders);
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = super::workspace_auto_import::auto_import_tick(&app).await {
+            tracing::debug!(%error, "post-fileops auto import rescan skipped");
+        }
+        if let Err(error) = super::hot_folder::hot_folder_tick(&app).await {
+            tracing::debug!(%error, "post-fileops hot folder rescan skipped");
+        }
+    });
 }
 
 fn crossed_count(journal: &FileOpJournal, phase: FileOpPhase) -> usize {
@@ -526,9 +566,14 @@ pub async fn library_fileops_move(
     destination: String,
     destination_chosen: bool,
 ) -> Result<FileOpsReport, String> {
-    let _lease = foreground_lease()?;
+    let lease = foreground_lease()?;
     let planned = build_plan(&app, &selection, destination, destination_chosen).await?;
-    carry_planned(app, planned, FileOp::Move, "fileops-move").await
+    let (report, journal) =
+        carry_planned_with_journal(app.clone(), planned, FileOp::Move, "fileops-move").await?;
+    let folders = touched_folders(&journal);
+    drop(lease);
+    spawn_watched_rescan(app, folders);
+    Ok(report)
 }
 
 /// Give one photo a new name in its own folder, with its sidecars and its RAW
@@ -539,19 +584,112 @@ pub async fn library_rename_photo(
     asset_id: String,
     name: String,
 ) -> Result<FileOpsReport, String> {
-    let _lease = foreground_lease()?;
-    let planned = build_rename_plan(&app, &asset_id, &name).await?;
+    let lease = foreground_lease()?;
+    let planned = build_rename_plan(&app, &[PhotoName { asset_id, name }]).await?;
     if let Some(refusal) = planned.plan.refusals.first() {
         return Err(rename_refusal(&refusal.reason));
     }
-    let report = carry_planned(app, planned, FileOp::Rename, "fileops-rename").await?;
+    let (report, journal) =
+        carry_planned_with_journal(app.clone(), planned, FileOp::Rename, "fileops-rename").await?;
+    let folders = touched_folders(&journal);
+    drop(lease);
+    spawn_watched_rescan(app, folders);
     if report.photos_moved == 0 {
         return Err(report.refused.first().map_or_else(
-            || "the photo could not be renamed".to_string(),
+            || {
+                journal
+                    .photos
+                    .iter()
+                    .find_map(|record| record.error.clone())
+                    .unwrap_or_else(|| "the photo could not be renamed".to_string())
+            },
             |refusal| format!("the photo could not be renamed: {refusal:?}"),
         ));
     }
     Ok(report)
+}
+
+/// What a rename of several photos did: the photos with their new names, and
+/// why each of the others kept its own.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameReport {
+    /// The operation to undo; none when no file changed its name.
+    op_id: Option<Uuid>,
+    renamed: Vec<PhotoName>,
+    refused: Vec<String>,
+}
+
+/// Give photos new names in their own folders, as one operation the recent
+/// operations can undo. A photo that already has its name is left out of the
+/// report. Reported destinations come solely from confirmed journal records.
+#[tauri::command]
+pub async fn library_rename_photos(
+    app: tauri::AppHandle,
+    names: Vec<PhotoName>,
+) -> Result<RenameReport, String> {
+    let lease = foreground_lease()?;
+    let planned = build_rename_plan(&app, &names).await?;
+    let mut refused: Vec<String> = planned
+        .plan
+        .refusals
+        .iter()
+        .filter(|refusal| {
+            !matches!(
+                refusal.reason,
+                redlnx_catalog::RefusalReason::AlreadyAtDestination { .. }
+            )
+        })
+        .map(|refusal| rename_refusal(&refusal.reason))
+        .collect();
+    let mut op_id = None;
+    let mut renamed = Vec::new();
+    let mut folders = Vec::new();
+    if !planned.plan.photos.is_empty() {
+        let (report, journal) =
+            carry_planned_with_journal(app.clone(), planned, FileOp::Rename, "fileops-rename")
+                .await?;
+        folders = touched_folders(&journal);
+        refused.extend(report.refused.iter().map(|refusal| match refusal {
+            redlnx_catalog::ApplyRefusal::MissingFingerprint { path, .. } => format!(
+                "the photo is still being indexed, try again when it ends: {}",
+                path.display()
+            ),
+            redlnx_catalog::ApplyRefusal::PairPartnerRefused { path, .. } => {
+                rename_refusal(&redlnx_catalog::RefusalReason::PairPartnerRefused {
+                    path: path.clone(),
+                })
+            }
+        }));
+        for record in &journal.photos {
+            if matches!(
+                record.phase,
+                FileOpPhase::Committed | FileOpPhase::CatalogDone
+            ) {
+                if let Some(name) = record.target.file_name() {
+                    renamed.push(PhotoName {
+                        asset_id: record.asset_id.to_string(),
+                        name: name.to_string_lossy().into_owned(),
+                    });
+                }
+            } else {
+                refused.push(
+                    record
+                        .error
+                        .clone()
+                        .unwrap_or_else(|| format!("could not rename {}", record.source.display())),
+                );
+            }
+        }
+        op_id = (!renamed.is_empty()).then_some(report.op_id);
+    }
+    drop(lease);
+    spawn_watched_rescan(app, folders);
+    Ok(RenameReport {
+        op_id,
+        renamed,
+        refused,
+    })
 }
 
 fn rename_refusal(reason: &redlnx_catalog::RefusalReason) -> String {
@@ -584,12 +722,12 @@ fn rename_refusal(reason: &redlnx_catalog::RefusalReason) -> String {
 }
 
 /// Journal, bytes, catalog, cleanup: the one order every photo carry follows.
-async fn carry_planned(
+async fn carry_planned_with_journal(
     app: tauri::AppHandle,
     planned: super::library_fileops_plan::PlannedMove,
     op: FileOp,
     mutation: &str,
-) -> Result<FileOpsReport, String> {
+) -> Result<(FileOpsReport, FileOpJournal), String> {
     let dir = journal_dir();
     let plan = planned.plan;
     let pairs = planned.pairs;
@@ -632,14 +770,6 @@ async fn carry_planned(
     .map_err(|error| format!("move task failed: {error}"))??;
 
     let journal = outcome.journal;
-    let moved = journal
-        .photos
-        .iter()
-        .filter(|record| record.phase == FileOpPhase::FilesDone)
-        .count();
-    let failed = journal.photos.len() - moved;
-    let crossed = crossed_count(&journal, FileOpPhase::FilesDone);
-
     let store = Store::new(library_pool().await?);
     let (journal, repointed, discarded) = commit_carry(
         journal,
@@ -651,8 +781,31 @@ async fn carry_planned(
     )
     .await?;
 
+    let moved = journal
+        .photos
+        .iter()
+        .filter(|record| {
+            matches!(
+                record.phase,
+                FileOpPhase::Committed | FileOpPhase::CatalogDone
+            )
+        })
+        .count();
+    let failed = journal.photos.len().saturating_sub(moved);
+    let crossed = journal
+        .photos
+        .iter()
+        .filter(|record| {
+            record.crossed_volume
+                && matches!(
+                    record.phase,
+                    FileOpPhase::Committed | FileOpPhase::CatalogDone
+                )
+        })
+        .count();
+
     let payload = fileops_mutation(mutation, &journal);
-    report_with_mutation(
+    let report = report_with_mutation(
         &app,
         FileOpsReport {
             op_id: journal.op_id,
@@ -664,12 +817,13 @@ async fn carry_planned(
             repointed,
         },
         payload,
-    )
+    )?;
+    Ok((report, journal))
 }
 
 /// Finish an operation a kill interrupted, reading what is left to do from its
-/// journal. The carry is idempotent, so a photo whose files already arrived is
-/// not copied a second time and the partial copy beside one of them is restarted.
+/// journal. The carry verifies identities before accepting already-delivered
+/// files, so a resume makes no second copy and never adopts foreign bytes.
 pub async fn library_fileops_resume(
     app: tauri::AppHandle,
     op_id: String,
@@ -691,16 +845,15 @@ pub async fn library_fileops_resume(
     {
         return library_fileops_undo(app, op_id.to_string()).await;
     }
-    let _lease = foreground_lease()?;
+    let lease = foreground_lease()?;
 
     if journal.folder.is_some() {
-        return resume_folder_operation(&app, journal, &dir).await;
+        let folders = touched_folders(&journal);
+        let report = resume_folder_operation(&app, journal, &dir).await?;
+        drop(lease);
+        spawn_watched_rescan(app, folders);
+        return Ok(report);
     }
-    let pending = journal
-        .photos
-        .iter()
-        .filter(|record| record.phase == FileOpPhase::Planned)
-        .count();
     let available = destination_of(&journal)
         .map(|destination| DestinationVolume::probe(&destination).available_bytes)
         .unwrap_or_default();
@@ -725,21 +878,42 @@ pub async fn library_fileops_resume(
     .map_err(|error| format!("resume task failed: {error}"))??;
 
     let journal = outcome.journal;
+    let (journal, repointed, discarded) =
+        commit_carry(journal, &targets, &store, &dir, Default::default(), None).await?;
+
+    let moved = journal
+        .photos
+        .iter()
+        .filter(|record| {
+            matches!(
+                record.phase,
+                FileOpPhase::Committed | FileOpPhase::CatalogDone
+            )
+        })
+        .count();
     let failed = journal
         .photos
         .iter()
         .filter(|record| record.phase == FileOpPhase::Failed || record.error.is_some())
         .count();
-    let crossed = crossed_count(&journal, FileOpPhase::FilesDone);
-    let (journal, repointed, discarded) =
-        commit_carry(journal, &targets, &store, &dir, Default::default(), None).await?;
-
+    let crossed = journal
+        .photos
+        .iter()
+        .filter(|record| {
+            record.crossed_volume
+                && matches!(
+                    record.phase,
+                    FileOpPhase::Committed | FileOpPhase::CatalogDone
+                )
+        })
+        .count();
+    let folders = touched_folders(&journal);
     let payload = fileops_mutation("fileops-resumed", &journal);
-    report_with_mutation(
+    let report = report_with_mutation(
         &app,
         FileOpsReport {
             op_id: journal.op_id,
-            photos_moved: pending.saturating_sub(failed),
+            photos_moved: moved,
             photos_failed: failed,
             photos_crossed: crossed,
             discarded,
@@ -747,7 +921,10 @@ pub async fn library_fileops_resume(
             repointed,
         },
         payload,
-    )
+    )?;
+    drop(lease);
+    spawn_watched_rescan(app, folders);
+    Ok(report)
 }
 
 /// The folder the photos were carried into. Every record of one operation shares
@@ -858,7 +1035,7 @@ pub async fn library_fileops_move_folder(
     to: String,
 ) -> Result<FileOpsReport, String> {
     let placement = tauri::Manager::state::<crate::state::AppState>(&app).collateral_placement()?;
-    let _lease = foreground_lease()?;
+    let lease = foreground_lease()?;
 
     let dir = journal_dir();
     let (source, destination) = (PathBuf::from(&from), PathBuf::from(&to));
@@ -914,8 +1091,9 @@ pub async fn library_fileops_move_folder(
     let (journal, repointed, discarded) =
         commit_folder_carry(journal, photos_moved, &store, &dir, carried, Some(progress)).await?;
 
+    let folders = touched_folders(&journal);
     let payload = fileops_mutation("folder-moved", &journal);
-    report_with_mutation(
+    let report = report_with_mutation(
         &app,
         FileOpsReport {
             op_id: journal.op_id,
@@ -927,7 +1105,10 @@ pub async fn library_fileops_move_folder(
             repointed,
         },
         payload,
-    )
+    )?;
+    drop(lease);
+    spawn_watched_rescan(app, folders);
+    Ok(report)
 }
 
 /// Put a recorded operation back. The inverse comes from the journal: the
@@ -940,11 +1121,15 @@ pub async fn library_fileops_undo(
     let op_id = parse_op_id(&op_id)?;
     let dir = journal_dir();
     let journal = read_journal(&dir, op_id).map_err(|error| error.to_string())?;
-    let _lease = foreground_lease()?;
+    let lease = foreground_lease()?;
 
     let store = Store::new(library_pool().await?);
     if journal.folder.is_some() {
-        return undo_folder(&app, journal, &store, &dir).await;
+        let folders = touched_folders(&journal);
+        let report = undo_folder(&app, journal, &store, &dir).await?;
+        drop(lease);
+        spawn_watched_rescan(app, folders);
+        return Ok(report);
     }
 
     let asset_ids: Vec<Uuid> = journal
@@ -980,17 +1165,18 @@ pub async fn library_fileops_undo(
     })
     .await
     .map_err(|error| error.to_string())??;
+    let folders = touched_folders(&undone);
     let payload = fileops_mutation("fileops-undone", &undone);
     let failed = undone
         .photos
         .iter()
         .filter(|record| record.phase == FileOpPhase::Failed || record.error.is_some())
         .count();
-    report_with_mutation(
+    let report = report_with_mutation(
         &app,
         FileOpsReport {
             op_id: undone.op_id,
-            photos_moved: repoint.files.len(),
+            photos_moved: repoint.files.len().max(discarded.photos),
             photos_failed: failed,
             photos_crossed: crossed_count(&undone, FileOpPhase::RolledBack),
             discarded,
@@ -998,7 +1184,10 @@ pub async fn library_fileops_undo(
             repointed,
         },
         payload,
-    )
+    )?;
+    drop(lease);
+    spawn_watched_rescan(app, folders);
+    Ok(report)
 }
 
 async fn undo_folder(

@@ -49,6 +49,7 @@
   import TrainingLock from '../molecules/TrainingLock.svelte';
   import LibraryFailureModal from './LibraryFailureModal.svelte';
   import CatalogChooser from './CatalogChooser.svelte';
+  import PhotoRenameModal from '../molecules/PhotoRenameModal.svelte';
   import PhotoMergeModal from '../molecules/PhotoMergeModal.svelte';
   import EditModeSwitch from '../molecules/EditModeSwitch.svelte';
 
@@ -171,6 +172,7 @@
 <LibraryFailureModal {lang} />
 <CatalogChooser {lang} />
 <PhotoMergeModal />
+<PhotoRenameModal />
 
 <header class="topbar-final">
   <button type="button" class="brand" aria-label="RedLnx" onclick={() => navigateTo('home')}>

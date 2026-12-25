@@ -121,6 +121,7 @@ async function openPhoto(rawPath, variantId = null) {
   const path = normalisePath(rawPath);
   if (!path) return;
   const request = ++openRequest;
+  movedWhileAway = null;
   clearUnreadableNotice();
   startDevelopAutosaveFlush();
   recordResume({ kind: 'develop', path, name: basename(path) });
@@ -168,13 +169,28 @@ window.addEventListener('redlnx:develop-photo', (event) => {
 // after the return fails.
 let closedOnLeave = null;
 
+// The open photo's file was renamed or moved: the session reads and saves by
+// path, so the photo opens again where it is now, or on the way back.
+let movedWhileAway = null;
+window.addEventListener('redlnx:photos-moved', (event) => {
+  const { photoPath, activeVariantId } = getState();
+  const path = photoPath && event.detail.pathNow(movedWhileAway ?? photoPath);
+  if (!path) return;
+  if (manualSectionActive) {
+    void openPhoto(path, activeVariantId);
+    return;
+  }
+  movedWhileAway = path;
+  recordResume({ kind: 'develop', path, name: basename(path) });
+});
+
 window.addEventListener('redlnx:section-changed', (event) => {
   // Mood is the same panel: moving between the two keeps the session.
   const active = ['manual-edit-svelte', 'mood'].includes(event.detail?.section);
   if (active) {
     if (!manualSectionActive && closedOnLeave === openRequest) {
       const { photoPath, activeVariantId } = getState();
-      if (photoPath) void openPhoto(photoPath, activeVariantId);
+      if (photoPath) void openPhoto(movedWhileAway ?? photoPath, activeVariantId);
     }
     closedOnLeave = null;
     manualSectionActive = true;

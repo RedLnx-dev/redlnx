@@ -72,6 +72,8 @@
     variantState,
   } from './lib/photo-variants.svelte.js';
   import { photoMenu } from './lib/context-menu-rows.js';
+  import { openPhotoRename } from './lib/photo-rename.svelte.js';
+  import { atPathsNow, onPhotosMoved } from './lib/moved-photos.js';
   import { isEditablePhoto, photoMenuTargets } from './lib/library/photo-menu.js';
   import {
     canMergePhotos,
@@ -809,6 +811,14 @@
     };
   }
 
+  $effect(() => onPhotosMoved((pathNow) => {
+    pagedAssets = atPathsNow(pagedAssets, pathNow);
+    const marked = traySelectionAssets();
+    const moved = atPathsNow(marked, pathNow);
+    if (moved !== marked) updateTrayAssets(moved);
+    navigationPath = pathNow(navigationPath) ?? navigationPath;
+  }));
+
   function thumbMenu(asset) {
     if (!isEditablePhoto(asset)) return null;
     const targets = photoMenuTargets(asset, traySelectionAssets());
@@ -860,6 +870,7 @@
       useAsReference: mine
         ? null
         : () => manualEdit.setReferencePhoto({ assetId: String(asset.asset_id), path: asset.path }),
+      renamePhotos: () => openPhotoRename(targets),
       reveal: () => revealInFileManager(asset.path),
       deleteFromDisk: targets.some((target) => !isFilmstripCopy(target)) ? () => deletePhotos(targets) : null,
       deleteCount: targets.filter((target) => !isFilmstripCopy(target)).length,

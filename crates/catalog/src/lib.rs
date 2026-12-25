@@ -139,8 +139,8 @@ pub use faces::{
     MergeRecord, NewFaceDetection, Person, PersonConstraint,
 };
 pub use fileops_apply::{
-    ApplyRefusal, MoveOutcome, discard_undone_sources, mark_phase, mark_undo_catalog_done,
-    move_planned_files, move_planned_pairs, resume_move, undo_moved_files,
+    ApplyRefusal, MoveOutcome, discard_undone_sources, mark_phase,
+    mark_undo_catalog_done, move_planned_files, move_planned_pairs, resume_move, undo_moved_files,
 };
 pub use fileops_cross_volume::{
     CarryOps, DiscardOutcome, SendToTrash, VerifiedCopy, crossing_bytes, discard_carried_sources,
@@ -159,7 +159,7 @@ pub use fileops_journal::{
 pub use fileops_plan::{
     DestinationChoice, DestinationVolume, FileOpsPlan, MovePlanRequest, PhotoPlan, PlanConstraint,
     PlanInput, PlanRefusal, PlanTotals, RefusalReason, RenamePlanRequest, plan_move, plan_rename,
-    renamed_xmp,
+    plan_renames, renamed_xmp,
 };
 pub use fileops_repoint::{MoveRepoint, PathChange, RepointCounts};
 pub use fileops_trash::{

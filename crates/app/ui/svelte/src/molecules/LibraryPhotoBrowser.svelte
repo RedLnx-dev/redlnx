@@ -26,6 +26,8 @@
 <script>
   import { basename } from '../../shared/path.js';
   import { withRenamedPath } from '../lib/renamed-photo.js';
+  import { openPhotoRename } from '../lib/photo-rename.svelte.js';
+  import { atPathsNow, onPhotosMoved } from '../lib/moved-photos.js';
   import AssetLayout from '../lib/library/AssetLayout.svelte';
   import Spinner from '../atoms/Spinner.svelte';
   import { LibraryScrollManager } from '../lib/library/library-scroll-manager.svelte.js';
@@ -1764,6 +1766,7 @@
         const outcome = sendAssetsToBatch(targets);
         if (outcome.error) showToast(t(`catalog.${outcome.error}`), 'warning');
       },
+      renamePhotos: () => openPhotoRename(targets),
       timeSync: () => {
         finisherTargets = targets;
         timeSyncOpen = true;
@@ -1796,6 +1799,10 @@
     return [];
   }
 
+  $effect(() => onPhotosMoved((pathNow) => {
+    if (searchResults) searchResults = atPathsNow(searchResults, pathNow);
+    viewerItems = atPathsNow(viewerItems, pathNow);
+  }));
   $effect(() => subscribeGradedAssets((updated) => untrack(() => reflectGrading(updated))));
 
   function reflectGrading(updated) {
@@ -1850,6 +1857,11 @@
           run: () => gradeFromKeyboard(gradingChange(kind, value)),
         }),
       ),
+      registerShortcutHandler('cull.rename', {
+        when: visible,
+        enabled: () => Object.values(librarySelection.assets).some(isEditablePhoto),
+        run: () => openPhotoRename(Object.values(librarySelection.assets).filter(isEditablePhoto)),
+      }),
       registerShortcutHandler('cull.copySettings', {
         when: visible,
         enabled: copyEnabled,

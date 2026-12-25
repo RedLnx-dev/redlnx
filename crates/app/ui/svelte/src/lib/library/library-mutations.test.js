@@ -39,6 +39,10 @@ mock.module('./library-filter.svelte.js', () => ({
   applyLibraryTimelineMutation: () => {},
 }));
 mock.module('./scope-cover.svelte.js', () => ({ invalidateScopeCovers: () => {} }));
+mock.module('./library-selection.svelte.js', () => ({
+  librarySelection: { assets: {} },
+  updateSelectedAssets: () => {},
+}));
 
 const { reduceLibraryMutation } = await import('./library-mutations.svelte.js');
 
