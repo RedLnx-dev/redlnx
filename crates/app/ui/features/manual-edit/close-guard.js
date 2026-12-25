@@ -21,6 +21,7 @@
 //    A. Gramsci
 //
 
+import { invoke } from '../../core/tauri.js';
 import { t } from '../../i18n/index.js';
 import { showToast } from '../../shared/toast.js';
 
@@ -104,6 +105,8 @@ async function releaseWindow() {
 
 async function drainThenClose() {
   flushing = true;
+  // The page answers from here on, by closing or by asking the user.
+  void invoke?.('hold_window_close').catch(() => {});
   showToast(t('manualEdit.autosave.saving'), 'info');
   try {
     const failure = await flushPending();

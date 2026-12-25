@@ -69,6 +69,8 @@ mod tauri_commands;
 // paths.
 pub(crate) use redlnx_app::{logging, runtime_setup, types};
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use redlnx_common::SystemInfo;
 
 use crate::logging::{
@@ -80,9 +82,17 @@ use crate::types::{BuildInfo, SavePick};
 use tauri::Manager;
 
 /// How long a window may take to honour a close request before it is destroyed
-/// from the backend. Covers the develop autosave flush (4 s) with room to
-/// spare; past it, an unclosed window is a bug, not a deliberate delay.
+/// from the backend, unless its page says it is at work on the answer.
 const CLOSE_GRACE: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// The page took the close request in hand: it is saving what the user typed,
+/// under its own timeout, or asking what to do with what it could not save.
+static CLOSE_HELD: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+fn hold_window_close() {
+    CLOSE_HELD.store(true, Ordering::SeqCst);
+}
 
 /// The launcher window is gone after handover, so any surviving window is the
 /// fallback: a second launch must never end as a discarded click.
@@ -784,6 +794,7 @@ fn main() -> std::process::ExitCode {
         crate::display_cm::display_cm_status,
         get_build_info,
         app_icon::apply_app_icon,
+        hold_window_close,
     ];
 
     let app = tauri::Builder::default()
@@ -912,11 +923,14 @@ fn main() -> std::process::ExitCode {
                 app_handle.state::<AppState>().native_preview.close();
             }
             crate::tauri_commands::library_import::cancel_import_scans();
+            CLOSE_HELD.store(false, Ordering::SeqCst);
             let handle = app_handle.clone();
             let label = label.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(CLOSE_GRACE);
-                if let Some(window) = handle.get_webview_window(&label) {
+                if let Some(window) = handle.get_webview_window(&label)
+                    && !CLOSE_HELD.load(Ordering::SeqCst)
+                {
                     log_error(format!(
                         "window '{label}' still open {} s after the close request; destroying it",
                         CLOSE_GRACE.as_secs()
