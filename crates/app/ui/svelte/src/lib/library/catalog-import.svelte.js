@@ -32,6 +32,8 @@ import {
   libraryImportMany,
   libraryImportLrcatScoped,
   onCatalogImportProgress,
+  selectCatalogFile,
+  showToast,
   t,
 } from '../library-bridge.js';
 import { bumpLibraryData } from './library-filter.svelte.js';
@@ -41,11 +43,14 @@ export const catalogImport = $state({
   // { stage } while reading, { phase, done, total, currentLabel } while
   // importing a batch, { error } on failure, null when idle.
   progress: null,
+  readingLabel: '',
   report: null,
   manifest: null,
   syncSource: null,
   sources: [],
 });
+
+let inspectToken = 0;
 
 // A catalog Lightroom Classic holds open is refused with this marker.
 export function catalogImportError(error) {
@@ -86,13 +91,29 @@ export async function importCatalogPaths(paths) {
 }
 
 export async function openCatalogSetup(path) {
+  const token = ++inspectToken;
+  const label = String(path || '').split(/[\\/]/).pop() || '';
+  catalogImport.manifest = null;
+  catalogImport.readingLabel = label;
   catalogImport.progress = { stage: 'read' };
   try {
-    catalogImport.manifest = await libraryInspectLrcat(path);
+    const manifest = await libraryInspectLrcat(path);
+    if (token !== inspectToken) return;
+    catalogImport.manifest = manifest;
+    catalogImport.readingLabel = '';
     catalogImport.progress = null;
   } catch (error) {
+    if (token !== inspectToken) return;
+    catalogImport.readingLabel = '';
     catalogImport.progress = { error: catalogImportError(error) };
   }
+}
+
+export async function pickLrcatCatalogImport() {
+  const path = await selectCatalogFile().catch(() => null);
+  if (!path) return;
+  await openCatalogSetup(path);
+  if (catalogImport.progress?.error) showToast(catalogImport.progress.error, 'error');
 }
 
 // `asWorkspace`: the catalog lands in a workspace of its own instead of only
@@ -122,7 +143,10 @@ export async function runScopedCatalogImport({ asWorkspace = false, ...options }
 }
 
 export function closeCatalogSetup() {
+  inspectToken += 1;
   catalogImport.manifest = null;
+  catalogImport.readingLabel = '';
+  if (catalogImport.progress?.stage === 'read') catalogImport.progress = null;
 }
 
 export function openCatalogSync(source) {

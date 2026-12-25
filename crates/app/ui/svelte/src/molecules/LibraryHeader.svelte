@@ -29,7 +29,6 @@
   import PeopleIcon from '../atoms/PeopleIcon.svelte';
   import LibrarySortSelect from './LibrarySortSelect.svelte';
   import LibraryViewToggle from './LibraryViewToggle.svelte';
-  import LibraryWorkspaceSwitch from './LibraryWorkspaceSwitch.svelte';
   import SuiteHeader from './SuiteHeader.svelte';
   import { filterDrawer, toggleFilterDrawer } from '../lib/library/filter-drawer.svelte.js';
   import { countConditions } from './LibrarySmartFilterPanel.svelte';
@@ -147,24 +146,21 @@
       size="sm"
       selected={libraryView.mode === 'people'}
       aria-pressed={libraryView.mode === 'people'}
-      aria-label={t('people.title')}
       onclick={togglePeople}
     >
       <PeopleIcon />
+      <span>{t('people.title')}</span>
     </Button>
     <Button
       variant="ghost"
       size="sm"
       selected={libraryView.mode === 'map'}
       aria-pressed={libraryView.mode === 'map'}
-      aria-label={t('catalog.viewMap')}
       onclick={toggleMap}
     >
       <MapPinIcon />
+      <span>{t('catalog.viewMap')}</span>
     </Button>
-    <!-- Last: the first control of the bar is the way back to every photo. -->
-    <span class="suite-header-divider" aria-hidden="true"></span>
-    <LibraryWorkspaceSwitch />
   {/snippet}
 </SuiteHeader>
 

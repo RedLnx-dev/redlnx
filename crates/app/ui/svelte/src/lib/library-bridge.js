@@ -296,6 +296,16 @@ export const libraryWorkspaceAutoImport = (workspaceId, dir, on) =>
 export const libraryWorkspaceExport = (workspaceId, destPath) =>
   invoke('library_workspace_export', { workspaceId, destPath });
 export const libraryWorkspaceImport = (path) => invoke('library_workspace_import', { path });
+export const selectCatalogFile = () => invoke('select_catalog_file');
+export async function pickWorkspaceFile() {
+  const picked = await window.__TAURI__?.dialog?.open?.({
+    multiple: false,
+    directory: false,
+    filters: [{ name: 'RedLnx Workspace', extensions: ['redlnxworkspace'] }],
+  });
+  if (!picked) return null;
+  return typeof picked === 'string' ? picked : picked.path || null;
+}
 export const libraryFileopsPlan = (selection, destination, destinationChosen = false) =>
   invoke('library_fileops_plan', { selection, destination, destinationChosen });
 export const libraryFileopsPlanFolder = (from, to) =>

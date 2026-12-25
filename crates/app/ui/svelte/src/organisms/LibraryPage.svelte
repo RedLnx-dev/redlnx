@@ -188,11 +188,11 @@
       {#if isEmptyWorkspace(activeWorkspace())}
         <LibraryWorkspaceDropzone workspace={activeWorkspace()} />
       {/if}
-      <!-- A person's faces are no photos: the dock would only cover their actions. -->
-      {#if libraryView.mode !== 'map' && !(libraryView.mode === 'people' && libraryBrowser.personId && people.faces)}<LibraryDock />{/if}
+      <!-- A person's faces and an empty workspace hold no photos for the dock. -->
+      {#if !isEmptyWorkspace(activeWorkspace()) && libraryView.mode !== 'map' && !(libraryView.mode === 'people' && libraryBrowser.personId && people.faces)}<LibraryDock />{/if}
       <LibraryFilterDrawer />
     </div>
-    {#if libraryTimeline.visible && libraryView.mode !== 'map'}
+    {#if !isEmptyWorkspace(activeWorkspace()) && libraryTimeline.visible && libraryView.mode !== 'map'}
       <div class="lib-page-scrub">
         <!-- Folders and collections show their count beside their actions; the
              timeline names it only for the whole library, which has no header.
@@ -210,8 +210,9 @@
 </div>
 
 <LrcatImportSetupDialog
-  open={Boolean(catalogImport.manifest) && !catalogFolder.onboarding}
+  open={Boolean(catalogImport.manifest || catalogImport.readingLabel) && !catalogFolder.onboarding}
   manifest={catalogImport.manifest}
+  readingLabel={catalogImport.readingLabel}
   busy={Boolean(catalogImport.progress) && !catalogImport.progress?.error}
   stage={catalogImport.progress?.stage ?? null}
   error={catalogImport.progress?.error ?? ''}

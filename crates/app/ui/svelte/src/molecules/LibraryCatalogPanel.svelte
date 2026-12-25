@@ -71,25 +71,25 @@
   // grid — seen changing next to it — and, last, where the deeper settings live.
   let { onclose } = $props();
 
-  // Each island folds like the filter groups; which ones are open is kept on
-  // this machine. Health opens by default, the rest on demand.
-  const GROUPS_KEY = 'redlnx.library.catalogPanelGroups';
-  let openGroups = $state(readOpenGroups());
+  // One accordion section stays open at a time so the drawer never turns into
+  // a wall of controls; the last choice is kept on this machine.
+  const GROUPS_KEY = 'redlnx.library.catalogPanelGroup';
+  let openGroup = $state(readOpenGroup());
 
-  function readOpenGroups() {
+  function readOpenGroup() {
     try {
-      const stored = JSON.parse(localStorage.getItem(GROUPS_KEY));
-      if (Array.isArray(stored)) return stored;
+      const stored = localStorage.getItem(GROUPS_KEY);
+      if (stored !== null) return stored;
     } catch {
-      // Unreadable or blocked storage: fall back to the defaults.
+      // Unreadable or blocked storage: fall back to the default.
     }
-    return ['prepare', 'cleanup'];
+    return 'prepare';
   }
 
   function toggleGroup(key) {
-    openGroups = openGroups.includes(key) ? openGroups.filter((group) => group !== key) : [...openGroups, key];
+    openGroup = openGroup === key ? '' : key;
     try {
-      localStorage.setItem(GROUPS_KEY, JSON.stringify(openGroups));
+      localStorage.setItem(GROUPS_KEY, openGroup);
     } catch {
       // The choice still holds for this session.
     }
@@ -211,8 +211,8 @@
   </div>
 
   {#snippet group(key, icon, title, summary, content)}
-    <section class="group" class:open={openGroups.includes(key)}>
-      <button type="button" class="group-head" aria-expanded={openGroups.includes(key)} onclick={() => toggleGroup(key)}>
+    <section class="group" class:open={openGroup === key}>
+      <button type="button" class="group-head" aria-expanded={openGroup === key} onclick={() => toggleGroup(key)}>
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
           {#if icon === 'prepare'}
             <circle cx="7" cy="7" r="4.5" /><path d="M10.4 10.4 14 14M7 4.6v1.2M7 8.2v1.2M4.6 7h1.2M8.2 7h1.2" />
@@ -231,7 +231,7 @@
         {#if summary}<span class="group-summary">{summary}</span>{/if}
         <svg class="chevron" viewBox="0 0 8 8" aria-hidden="true"><path d="M2.5 1 5.5 4 2.5 7" /></svg>
       </button>
-      {#if openGroups.includes(key)}
+      {#if openGroup === key}
         <div class="group-body">{@render content()}</div>
       {/if}
     </section>
@@ -239,11 +239,13 @@
 
   {#snippet prepare()}
     <LibraryMaintenance variant="row" />
-    <Checkbox
-      checked={librarySettings.autoIndex}
-      label={t('catalog.gearAutoIndex')}
-      onchange={(event) => setAutoIndex(event.currentTarget.checked)}
-    />
+    <div class="group-toggle">
+      <Checkbox
+        checked={librarySettings.autoIndex}
+        label={t('catalog.gearAutoIndex')}
+        onchange={(event) => setAutoIndex(event.currentTarget.checked)}
+      />
+    </div>
   {/snippet}
 
   {#snippet cleanup()}
@@ -268,7 +270,6 @@
     />
     <CatalogStatusRow
       label={t('catalog.statusDuplicates')}
-      value={t('catalog.statusDuplicatesHint')}
       actions={[{ label: t('catalog.statusReview'), onclick: reviewDuplicates }]}
     />
     {#if staleFaces.found?.vectors > 0}
@@ -302,7 +303,7 @@
             })}
           </span>
         </p>
-        <Button variant="ghost" size="sm" disabled={making === source.id} onclick={() => openSourceWorkspace(source)}>
+        <Button variant="secondary" size="sm" disabled={making === source.id} onclick={() => openSourceWorkspace(source)}>
           {libraryWorkspace.list.some((workspace) => workspace.source_id === source.id)
             ? t('catalog.workspaceOpenFromCatalog')
             : t('catalog.workspaceFromCatalog')}
@@ -310,12 +311,14 @@
       </div>
     {/each}
     <LibraryCatalogImport />
-    <Checkbox
-      checked={librarySettings.mediaWatcherEnabled}
-      label={t('catalog.gearDeviceDetection')}
-      onchange={(event) =>
-        setMediaWatcherEnabled(event.currentTarget.checked).catch((error) => showToast(String(error), 'error'))}
-    />
+    <div class="group-toggle">
+      <Checkbox
+        checked={librarySettings.mediaWatcherEnabled}
+        label={t('catalog.gearDeviceDetection')}
+        onchange={(event) =>
+          setMediaWatcherEnabled(event.currentTarget.checked).catch((error) => showToast(String(error), 'error'))}
+      />
+    </div>
   {/snippet}
 
   {#snippet grid()}
@@ -432,6 +435,10 @@
     border-bottom: 1px solid var(--border);
   }
 
+  .group.open {
+    background: var(--bg);
+  }
+
   .group-head {
     display: flex;
     align-items: center;
@@ -439,10 +446,19 @@
     width: 100%;
     padding: var(--space-sm);
     border: 0;
+    border-left: 2px solid transparent;
     background: transparent;
-    color: var(--text);
+    color: var(--text-muted);
     text-align: left;
     cursor: pointer;
+    transition:
+      color var(--dur-fast) var(--ease-hover),
+      border-color var(--dur-fast) var(--ease-hover);
+  }
+
+  .group.open .group-head {
+    border-left-color: var(--primary);
+    color: var(--text-bright);
   }
 
   .group-head:hover,
@@ -467,12 +483,17 @@
 
   .group-title {
     font: 700 var(--fs-xs) / 1.2 var(--mono);
+    letter-spacing: var(--track-wide);
+    text-transform: uppercase;
   }
 
   .group-summary {
     margin-left: auto;
+    padding: var(--space-3xs) var(--space-2xs);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
     color: var(--text-muted);
-    font: 500 var(--fs-2xs) / 1.2 var(--mono);
+    font: 600 var(--fs-2xs) / 1 var(--mono);
     font-variant-numeric: tabular-nums;
   }
 
@@ -499,13 +520,22 @@
   .group-body {
     display: grid;
     gap: var(--space-xs);
-    padding: 0 var(--space-sm) var(--space-sm) var(--space-xl);
+    padding: var(--space-2xs) var(--space-sm) var(--space-sm);
+  }
+
+  .group-toggle {
+    padding-top: var(--space-xs);
+    border-top: 1px solid var(--border);
   }
 
   .source-row {
     display: flex;
     align-items: center;
     gap: var(--space-xs);
+    padding: var(--space-xs) var(--space-sm);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
   }
 
   .source {

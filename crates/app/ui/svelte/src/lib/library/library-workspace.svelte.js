@@ -28,13 +28,14 @@ import {
   libraryWorkspaceDelete,
   libraryWorkspaceFolders,
   libraryWorkspaceFromSource,
+  libraryWorkspaceImport,
   libraryWorkspaceList,
   libraryWorkspaceUpdate,
+  pickWorkspaceFile,
   setFacetScope,
   showToast,
   t,
 } from '../library-bridge.js';
-import { collectionColorToken } from '../collection-style.js';
 import { bumpLibraryScope } from './library-filter.svelte.js';
 import { librarySettings, setTargetCollection } from './library-settings.svelte.js';
 
@@ -141,6 +142,25 @@ export async function workspaceFromSource(sourceId) {
   return workspace;
 }
 
+export async function pickWorkspaceImportTask() {
+  const path = await pickWorkspaceFile().catch(() => null);
+  if (!path) return null;
+  return {
+    kicker: t('catalog.workspaceImport'),
+    working: t('catalog.workspaceImporting'),
+    run: async () => {
+      const report = await libraryWorkspaceImport(path);
+      const lines = [t('catalog.workspaceImported', { name: report.name })];
+      if (report.unmatched_members > 0) {
+        lines.push(t('catalog.workspaceImportUnmatched', { count: report.unmatched_members }));
+      }
+      await loadWorkspaces();
+      setActiveWorkspace(report.workspace_id);
+      return { lines };
+    },
+  };
+}
+
 export async function updateWorkspace(workspace) {
   return replace(await libraryWorkspaceUpdate(workspace));
 }
@@ -193,14 +213,17 @@ export function setTarget(collectionId) {
   if (!rememberInWorkspace({ target_collection_id: collectionId })) setTargetCollection(collectionId);
 }
 
-// Organize mode: the sidebar shows the whole catalog with the workspaces as
-// fixed drop targets and, on each row, the workspaces that already name it.
-// `focusId` is the workspace it was opened for, if any.
+// Organize mode: the sidebar shows the whole catalog with checkboxes on each
+// row for the workspace named by `focusId`.
 export const workspaceOrganize = $state({ open: false, focusId: '' });
 
 export function startOrganizing(focusId = '') {
-  workspaceOrganize.focusId = focusId;
+  workspaceOrganize.focusId = focusId || activeWorkspace()?.id || libraryWorkspace.list[0]?.id || '';
   workspaceOrganize.open = true;
+}
+
+export function setOrganizeTarget(id) {
+  workspaceOrganize.focusId = id || '';
 }
 
 export function stopOrganizing() {
@@ -208,23 +231,22 @@ export function stopOrganizing() {
   workspaceOrganize.focusId = '';
 }
 
-// The dots a tree row shows in organize mode: one per workspace naming it;
-// a click takes it out of that workspace.
-export function workspaceDots({ dir = null, collectionId = null }) {
-  if (!workspaceOrganize.open) return [];
-  return libraryWorkspace.list
-    .filter((workspace) =>
-      dir ? workspace.folders.includes(dir) : workspace.collections.includes(collectionId),
-    )
-    .map((workspace) => ({
-      key: workspace.id,
-      color: collectionColorToken(workspace.color),
-      title: `${workspace.name}, ${t('catalog.workspaceRemove')}`,
-      onclick: () =>
-        dir
-          ? setWorkspaceFolders(workspace.id, [dir], false)
-          : setWorkspaceCollections(workspace.id, [collectionId], false),
-    }));
+export async function toggleWorkspaceItem(id, { dir = null, collectionId = null }) {
+  const workspace = libraryWorkspace.list.find((entry) => entry.id === id);
+  if (!workspace) return;
+  try {
+    if (dir) {
+      await setWorkspaceFolders(workspace.id, [dir], !workspace.folders.includes(dir));
+    } else if (collectionId) {
+      await setWorkspaceCollections(
+        workspace.id,
+        [collectionId],
+        !workspace.collections.includes(collectionId),
+      );
+    }
+  } catch (error) {
+    showToast(String(error), 'error');
+  }
 }
 
 // Drop targets of the sidebar's folder and collection drags: a workspace, or a

@@ -28,6 +28,7 @@
   import { coreStore, readCollectionHistory } from '../lib/store-bridge.js';
   import SidebarTree from '../molecules/SidebarTree.svelte';
   import LibrarySidebarActions from '../molecules/LibrarySidebarActions.svelte';
+  import LibraryWorkspaceSection from '../molecules/LibraryWorkspaceSection.svelte';
   import SidebarSearch from '../molecules/SidebarSearch.svelte';
   import LibrarySortSelect from '../molecules/LibrarySortSelect.svelte';
   import VolumeMeter from '../molecules/VolumeMeter.svelte';
@@ -36,6 +37,7 @@
   import FolderCreateDialog from '../molecules/FolderCreateDialog.svelte';
   import Input from '../atoms/Input.svelte';
   import Button from '../atoms/Button.svelte';
+  import MenuIcon from '../atoms/MenuIcon.svelte';
   import CollectionIcon from '../atoms/CollectionIcon.svelte';
   import FolderIcon from '../atoms/FolderIcon.svelte';
   import {
@@ -105,15 +107,18 @@
     WORKSPACE_PREFIX,
     WORKSPACE_SEARCH_FROM,
     activeWorkspace,
+    createWorkspace,
     isEmptyWorkspace,
     libraryWorkspace,
     scopeFolderTree,
     scopeTree,
+    setActiveWorkspace,
+    setOrganizeTarget,
     setTarget,
     startOrganizing,
     stopOrganizing,
     targetCollectionId,
-    workspaceDots,
+    toggleWorkspaceItem,
     workspaceOrganize,
     workspaceRows,
     workspacesNamed,
@@ -131,6 +136,7 @@
   const FOLDER_OPEN_PATH_KEY = 'redlnx.library.sidebar.folder-open-path';
   const COLLECTION_OPEN_PATH_KEY = 'redlnx.library.sidebar.collection-open-path';
   const OPEN_SECTION_KEY = 'redlnx.library.sidebar.open-section';
+  const SECTION_ORDER_KEY = 'redlnx.library.sidebar.section-order';
   const COLLECTION_SORT_KEY = 'redlnx.library.sidebar.collection-sort';
   const COLLECTION_SORT_OPTIONS = [
     { value: 'manual', label: 'catalog.sortManual' },
@@ -142,7 +148,33 @@
     { value: 'date:asc', label: 'catalog.sortCollectionDateAsc' },
     { value: 'count:desc', label: 'catalog.sortCountDesc' },
   ];
-  const SECTIONS = ['folder', 'collection'];
+  const SECTIONS = ['workspace', 'folder', 'collection'];
+  const SECTION_LABELS = {
+    workspace: 'catalog.workspaceList',
+    folder: 'catalog.sidebarFolders',
+    collection: 'catalog.sidebarCollections',
+  };
+  const SECTION_DRAG_THRESHOLD = 6;
+
+  function readSectionOrder() {
+    try {
+      const stored = JSON.parse(localStorage.getItem(SECTION_ORDER_KEY) || '[]');
+      if (Array.isArray(stored) && stored.length === SECTIONS.length && SECTIONS.every((id) => stored.includes(id))) {
+        return stored;
+      }
+    } catch {
+      // Fall back to the default order when persisted storage is unavailable.
+    }
+    return [...SECTIONS];
+  }
+
+  function storeSectionOrder(order) {
+    try {
+      localStorage.setItem(SECTION_ORDER_KEY, JSON.stringify(order));
+    } catch {
+      // The order still applies for this session.
+    }
+  }
 
   function readOpenPath(key) {
     try {
@@ -181,14 +213,90 @@
     return active && !isEmptyWorkspace(active) && !workspaceOrganize.open ? active : null;
   });
   const dragging = $derived(libraryDrag.kind === 'folder' || libraryDrag.kind === 'collection');
+  const organizeWorkspace = $derived(
+    workspaceOrganize.open
+      ? libraryWorkspace.list.find((entry) => entry.id === workspaceOrganize.focusId)
+        || activeWorkspace()
+        || libraryWorkspace.list[0]
+        || null
+      : null,
+  );
+  let organizePickerOpen = $state(false);
   let organizeQuery = $state('');
-  let organizeTargets = $state(null);
+  let organizeNaming = $state(false);
+  let organizeNewName = $state('');
+  let organizeBar = $state(null);
+
+  function closeOrganizePicker() {
+    organizePickerOpen = false;
+    organizeQuery = '';
+    organizeNaming = false;
+    organizeNewName = '';
+  }
+
   $effect(() => {
-    if (!workspaceOrganize.open) organizeQuery = '';
-    else if (workspaceOrganize.focusId) {
-      void tick().then(() => organizeTargets?.querySelector('.focus')?.scrollIntoView({ block: 'nearest' }));
+    if (!workspaceOrganize.open) {
+      closeOrganizePicker();
+      return;
+    }
+    if (!openSections.some((id) => id === 'folder' || id === 'collection')) {
+      openSections = [...new Set([...openSections, 'folder', 'collection'])];
     }
   });
+
+  $effect(() => {
+    if (!organizePickerOpen) return;
+    const outside = (event) => {
+      if (!organizeBar?.contains(event.target)) closeOrganizePicker();
+    };
+    const escape = (event) => {
+      if (event.key === 'Escape') closeOrganizePicker();
+    };
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('keydown', escape);
+    };
+  });
+
+  function ancestorKeys(roots, included) {
+    if (!included.size) return [];
+    const partial = new Set();
+    const walk = (nodes, ancestors) => {
+      for (const node of nodes) {
+        if (included.has(node.key)) {
+          for (const ancestor of ancestors) partial.add(ancestor);
+        }
+        if (node.children?.length) walk(node.children, [...ancestors, node.key]);
+      }
+    };
+    walk(roots, []);
+    return [...partial];
+  }
+
+  const organizeFolderKeys = $derived(organizeWorkspace ? organizeWorkspace.folders : null);
+  const organizeFolderPartials = $derived(
+    organizeWorkspace ? ancestorKeys(folderBrowse.data, new Set(organizeWorkspace.folders)) : [],
+  );
+  const organizeCollectionKeys = $derived(organizeWorkspace ? organizeWorkspace.collections : null);
+  const organizeCollectionPartials = $derived(
+    organizeWorkspace ? ancestorKeys(collections, new Set(organizeWorkspace.collections)) : [],
+  );
+
+  async function submitOrganizeNew(event) {
+    event.preventDefault();
+    const label = organizeNewName.trim();
+    if (!label) return;
+    try {
+      const created = await createWorkspace(label);
+      setActiveWorkspace(created.id);
+      setOrganizeTarget(created.id);
+      closeOrganizePicker();
+    } catch (error) {
+      showToast(String(error), 'error');
+    }
+  }
   const folders = $derived(
     workspace
       ? scopeFolderTree(folderBrowse.data, (node) => workspace.folders.includes(node.path))
@@ -432,36 +540,146 @@
     storeOpenPath(COLLECTION_OPEN_PATH_KEY, path);
   }
 
-  // A long tree scrolls the other section's header out of view: it docks at
-  // the sidebar's edge it left from until the section scrolls back in.
+  // A long tree scrolls another section's header out of view: it docks at the
+  // sidebar edge it left from until it scrolls back in. Any section header can
+  // also be dragged up or down to reorder Workspaces, Folders and Collections.
   let sidebarScroll = $state();
-  let folderSection = $state();
-  let collectionSection = $state();
-  let foldersAbove = $state(false);
-  let collectionsBelow = $state(false);
+  let sectionOrder = $state(readSectionOrder());
+  let sectionEls = $state({ workspace: null, folder: null, collection: null });
+  let dockedAbove = $state([]);
+  let dockedBelow = $state([]);
+  let draggingSection = $state('');
+  let dragSectionOver = $state('');
+  let dragSectionEdge = $state('');
+  let suppressSectionClick = false;
+
+  const showFloatingWorkspaceDrop = $derived(
+    dragging
+      && (!openSections.includes('workspace')
+        || dockedAbove.includes('workspace')
+        || dockedBelow.includes('workspace')),
+  );
+
+  function consumeSectionDrag() {
+    if (!suppressSectionClick) return false;
+    suppressSectionClick = false;
+    return true;
+  }
+
+  function startSectionReorder(event, id) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const startY = event.clientY;
+    let active = false;
+    const onMove = (moveEvent) => {
+      if (!active) {
+        if (Math.abs(moveEvent.clientY - startY) < SECTION_DRAG_THRESHOLD) return;
+        active = true;
+        draggingSection = id;
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'grabbing';
+      }
+      const candidates = sectionOrder
+        .filter((candidate) => candidate !== id)
+        .map((candidate) => [candidate, sectionEls[candidate]?.getBoundingClientRect()])
+        .filter(([, box]) => Boolean(box));
+      let target = '';
+      let edge = '';
+      if (candidates.length) {
+        for (const [candidate, box] of candidates) {
+          const mid = box.top + box.height / 2;
+          if (moveEvent.clientY < mid) {
+            target = candidate;
+            edge = 'before';
+            break;
+          }
+        }
+        if (!target) {
+          target = candidates[candidates.length - 1][0];
+          edge = 'after';
+        }
+      }
+      dragSectionOver = target;
+      dragSectionEdge = edge;
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (active) {
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
+        suppressSectionClick = true;
+        setTimeout(() => (suppressSectionClick = false), 0);
+        if (dragSectionOver) {
+          const rest = sectionOrder.filter((entry) => entry !== id);
+          const index = rest.indexOf(dragSectionOver);
+          const at = dragSectionEdge === 'after' ? index + 1 : index;
+          rest.splice(at, 0, id);
+          sectionOrder = rest;
+          storeSectionOrder(rest);
+        }
+      }
+      draggingSection = '';
+      dragSectionOver = '';
+      dragSectionEdge = '';
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
 
   $effect(() => {
-    if (!sidebarScroll || !folderSection || !collectionSection) return;
-    const folderHead = folderSection.querySelector('.lib-sidebar-section-toggle');
+    const order = sectionOrder;
+    void openSections;
+    const workspaceEl = sectionEls.workspace;
+    const folderEl = sectionEls.folder;
+    const collectionEl = sectionEls.collection;
+    if (!sidebarScroll || !workspaceEl || !folderEl || !collectionEl) return;
+    const headers = [
+      ['workspace', workspaceEl.querySelector('.ws-sec-headrow')],
+      ['folder', folderEl.querySelector('.lib-sidebar-section-toggle')],
+      ['collection', collectionEl.querySelector('.lib-sidebar-headrow')],
+    ].filter(([, head]) => Boolean(head));
+    const targetToId = new Map(headers.map(([id, head]) => [head, id]));
+    const above = new Set();
+    const below = new Set();
     const observer = new IntersectionObserver(
       (entries) => {
+        if (draggingSection) return;
         for (const entry of entries) {
+          const id = targetToId.get(entry.target);
+          if (!id) continue;
           const box = entry.boundingClientRect;
           const root = entry.rootBounds;
-          if (entry.target === folderHead) foldersAbove = !entry.isIntersecting && box.bottom <= (root?.top ?? 0);
-          else collectionsBelow = !entry.isIntersecting && box.top >= (root?.bottom ?? 0);
+          if (!entry.isIntersecting && box.bottom <= (root?.top ?? 0)) {
+            above.add(id);
+            below.delete(id);
+          } else if (!entry.isIntersecting && box.top >= (root?.bottom ?? 0)) {
+            below.add(id);
+            above.delete(id);
+          } else {
+            above.delete(id);
+            below.delete(id);
+          }
         }
+        dockedAbove = order.filter((id) => above.has(id));
+        dockedBelow = order.filter((id) => below.has(id));
       },
       { root: sidebarScroll },
     );
-    observer.observe(folderHead);
-    observer.observe(collectionSection.querySelector('.lib-sidebar-headrow'));
-    return () => observer.disconnect();
+    for (const [, head] of headers) observer.observe(head);
+    return () => {
+      observer.disconnect();
+      dockedAbove = [];
+      dockedBelow = [];
+    };
   });
 
-  async function revealSection(section, element) {
+  async function revealSection(section) {
     if (!openSections.includes(section)) toggleSection(section);
     await tick();
+    const element = sectionEls[section];
+    if (!element || !sidebarScroll) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     sidebarScroll.scrollTo({
       top: element.offsetTop - sidebarScroll.offsetTop,
@@ -470,6 +688,7 @@
   }
 
   function toggleSection(section) {
+    if (consumeSectionDrag()) return;
     openSections = openSections.includes(section)
       ? openSections.filter((open) => open !== section)
       : [...openSections, section];
@@ -692,178 +911,293 @@
 </script>
 
 <aside class="lib-sidebar">
-  {#if workspaceOrganize.open}
-    <div class="lib-sidebar-organize">
-      <div class="lib-sidebar-organize-head">
-        <span class="lib-sidebar-head">{t('catalog.workspaceOrganize')}</span>
+  {#if workspaceOrganize.open && organizeWorkspace}
+    <div class="lib-sidebar-organize" bind:this={organizeBar}>
+      <div class="lib-sidebar-organize-bar">
+        <button
+          type="button"
+          class="lib-sidebar-org-pick"
+          class:open={organizePickerOpen}
+          aria-haspopup="listbox"
+          aria-expanded={organizePickerOpen}
+          onclick={() => (organizePickerOpen ? closeOrganizePicker() : (organizePickerOpen = true))}
+        >
+          <span
+            class="lib-sidebar-drop-dot"
+            style:background={collectionColorToken(organizeWorkspace.color)}
+          ></span>
+          <span class="lib-sidebar-org-name">{organizeWorkspace.name}</span>
+          <span class="lib-sidebar-org-count">
+            {organizeWorkspace.folders.length + organizeWorkspace.collections.length}
+          </span>
+          <svg class="lib-sidebar-org-chevron" viewBox="0 0 10 6" width="8" height="5" aria-hidden="true">
+            <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+        </button>
         <Button variant="primary" size="sm" onclick={stopOrganizing}>{t('common.done')}</Button>
       </div>
-      <p class="lib-sidebar-organize-hint">{t('catalog.workspaceOrganizeHint')}</p>
-      {#if libraryWorkspace.list.length >= WORKSPACE_SEARCH_FROM}
-        <SidebarSearch bind:value={organizeQuery} placeholder={t('catalog.workspaceSearch')} />
+      {#if organizePickerOpen}
+        <div class="lib-sidebar-org-menu" role="listbox" aria-label={t('catalog.workspaceList')}>
+          {#if libraryWorkspace.list.length >= WORKSPACE_SEARCH_FROM}
+            <SidebarSearch bind:value={organizeQuery} placeholder={t('catalog.workspaceSearch')} autofocus />
+          {/if}
+          <div class="lib-sidebar-org-list">
+            {#each workspacesNamed(organizeQuery) as entry (entry.id)}
+              <button
+                type="button"
+                role="option"
+                class="lib-sidebar-org-option"
+                class:selected={entry.id === organizeWorkspace.id}
+                aria-selected={entry.id === organizeWorkspace.id}
+                onclick={() => {
+                  setOrganizeTarget(entry.id);
+                  closeOrganizePicker();
+                }}
+              >
+                <span class="lib-sidebar-org-mark">
+                  {#if entry.id === organizeWorkspace.id}
+                    <MenuIcon name="check" size={12} />
+                  {:else}
+                    <span
+                      class="lib-sidebar-drop-dot"
+                      style:background={collectionColorToken(entry.color)}
+                    ></span>
+                  {/if}
+                </span>
+                <span class="lib-sidebar-org-name">{entry.name}</span>
+                <span class="lib-sidebar-org-count">
+                  {#if entry.pinned}<MenuIcon name="pin" size={11} />{/if}
+                  {entry.folders.length + entry.collections.length}
+                </span>
+              </button>
+            {:else}
+              {#if organizeQuery.trim()}<p class="lib-sidebar-more">{t('catalog.browseNoMatches')}</p>{/if}
+            {/each}
+          </div>
+          <div class="lib-sidebar-org-sep" role="separator"></div>
+          {#if organizeNaming}
+            <form class="lib-sidebar-org-new" onsubmit={submitOrganizeNew}>
+              <Input bind:value={organizeNewName} placeholder={t('catalog.workspaceNamePlaceholder')} autofocus />
+              <Button variant="primary" size="sm" type="submit" disabled={!organizeNewName.trim()}>
+                {t('catalog.workspaceCreate')}
+              </Button>
+            </form>
+          {:else}
+            <button
+              type="button"
+              class="lib-sidebar-org-option"
+              onclick={() => (organizeNaming = true)}
+            >
+              <span class="lib-sidebar-org-mark"><MenuIcon name="collection-add" size={13} /></span>
+              <span class="lib-sidebar-org-name">{t('catalog.workspaceNew')}</span>
+            </button>
+          {/if}
+        </div>
       {/if}
-      {@render workspaceTargets()}
     </div>
-  {:else if dragging}
+  {:else if showFloatingWorkspaceDrop}
     <!-- Over the tree, not above it: the rows under the pointer do not move. -->
     <div class="lib-sidebar-drop" transition:reveal>{@render workspaceTargets()}</div>
   {/if}
-  {#if foldersAbove}
-    {@render dock('folder', folderSection, 'catalog.sidebarFolders', 'top')}
+  {#if dockedAbove.length}
+    <div class="lib-sidebar-dock-group top">
+      {#each dockedAbove as id (id)}
+        {@render dock(id, SECTION_LABELS[id])}
+      {/each}
+    </div>
   {/if}
   <div class="lib-sidebar-scroll" bind:this={sidebarScroll}>
-    <section class="lib-sidebar-section lib-sidebar-folders" bind:this={folderSection}>
-      <button
-        type="button"
-        class="lib-sidebar-section-toggle"
-        class:open={openSections.includes('folder')}
-        aria-expanded={openSections.includes('folder')}
-        onclick={() => toggleSection('folder')}
-      >
-        {@render sectionTitle('folder', 'catalog.sidebarFolders')}
-      </button>
-      {#if openSections.includes('folder')}
-        <SidebarSearch
-          bind:value={folderInput}
-          placeholder={t('catalog.sidebarSearchFolders')}
-        />
-        {#each folderGroups as group (group.id)}
-          {#if group.labelKey && folderGroups.length > 1}
-            <p class="lib-sidebar-volume-group">{t(group.labelKey)}</p>
-          {/if}
-          {#each group.roots as node (node.key)}
-            <SidebarTree
-              {node}
-              selectedKey={selectedFolderKey}
-              selectedKeys={selectedFolderKeys}
-              openPath={folderOpenPath}
-              onopenchange={setFolderOpenPath}
-              onselect={selectFolder}
-              onaction={(target) => startEditor('rename', target, 'folder')}
-              ondrag={startFolderDrag}
-              dropKey={(target) => `folder:${target.path}`}
-              busy={(target) => folderBusyReason(target.path)}
-              contextRows={folderRows}
-              actionLabel={t('catalog.importRenameFolder')}
-              icon="folder"
-              dots={(target) => workspaceDots({ dir: target.path })}
-            >
-              {#snippet badge(root)}
-                {#if volumeSpace[root.path]}
-                  {@const space = volumeSpace[root.path]}
-                  <VolumeMeter
-                    kind={space.kind}
-                    totalBytes={space.totalBytes}
-                    freeBytes={space.freeBytes}
-                    online={space.online}
-                  />
-                {/if}
-              {/snippet}
-            </SidebarTree>
-          {/each}
-        {/each}
-        {#if folderFiltering && folderMatches.overflow > 0}
-          <p class="lib-sidebar-more">
-            {t('catalog.sidebarMoreMatches', { count: folderMatches.overflow })}
-          </p>
-        {/if}
-      {/if}
-    </section>
-
-    <section class="lib-sidebar-section lib-sidebar-collections" bind:this={collectionSection} use:contextTarget={() => [
-      { label: t('catalog.collectionsNew'), icon: 'collection-add', onselect: () => startEditor('create', null) },
-    ]}>
-      <div class="lib-sidebar-collection-tools">
-      <div
-        class="lib-sidebar-headrow"
-        class:drop-hover={libraryDrag.overKey === COLLECTION_ROOT_KEY}
-        use:dndTarget={{ key: COLLECTION_ROOT_KEY, label: t('catalog.collectionsRoot') }}
-      >
-        <button
-          type="button"
-          class="lib-sidebar-section-toggle"
-          class:open={openSections.includes('collection')}
-          aria-expanded={openSections.includes('collection')}
-          onclick={() => toggleSection('collection')}
+    {#each sectionOrder as section (section)}
+      {#if section === 'workspace'}
+        <section
+          class="lib-sidebar-section lib-sidebar-workspaces"
+          class:section-dragging={draggingSection === 'workspace'}
+          class:section-before={dragSectionOver === 'workspace' && dragSectionEdge === 'before'}
+          class:section-after={dragSectionOver === 'workspace' && dragSectionEdge === 'after'}
+          bind:this={sectionEls.workspace}
         >
-          {@render sectionTitle('collection', 'catalog.sidebarCollections')}
-        </button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t('catalog.collectionsNew')}
-          onclick={() => {
-            startEditor('create', null);
-          }}
-        >
-          <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
-            <path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.6" />
-          </svg>
-        </Button>
-      </div>
-      {#if openSections.includes('collection')}
-        {#if collections.length}
-          <SidebarSearch
-            bind:value={collectionInput}
-            placeholder={t('catalog.sidebarSearchCollections')}
+          <LibraryWorkspaceSection
+            open={openSections.includes('workspace')}
+            ontoggle={() => toggleSection('workspace')}
+            onheaderpointerdown={(event) => startSectionReorder(event, 'workspace')}
           />
-          <div class="lib-sidebar-collection-order">
-            <span>{t('catalog.sidebarCollectionCount', { count: collectionCount })}</span>
-            <LibrarySortSelect options={COLLECTION_SORT_OPTIONS} value={collectionSort} onchange={setCollectionSort} compact />
+        </section>
+      {:else if section === 'folder'}
+        <section
+          class="lib-sidebar-section lib-sidebar-folders"
+          class:section-dragging={draggingSection === 'folder'}
+          class:section-before={dragSectionOver === 'folder' && dragSectionEdge === 'before'}
+          class:section-after={dragSectionOver === 'folder' && dragSectionEdge === 'after'}
+          bind:this={sectionEls.folder}
+        >
+          <button
+            type="button"
+            class="lib-sidebar-section-toggle"
+            class:open={openSections.includes('folder')}
+            aria-expanded={openSections.includes('folder')}
+            onclick={() => toggleSection('folder')}
+            onpointerdown={(event) => startSectionReorder(event, 'folder')}
+          >
+            {@render sectionTitle('folder', 'catalog.sidebarFolders')}
+          </button>
+          {#if openSections.includes('folder')}
+            <SidebarSearch
+              bind:value={folderInput}
+              placeholder={t('catalog.sidebarSearchFolders')}
+            />
+            {#each folderGroups as group (group.id)}
+              {#if group.labelKey && folderGroups.length > 1}
+                <p class="lib-sidebar-volume-group">{t(group.labelKey)}</p>
+              {/if}
+              {#each group.roots as node (node.key)}
+                <SidebarTree
+                  {node}
+                  selectedKey={selectedFolderKey}
+                  selectedKeys={selectedFolderKeys}
+                  openPath={folderOpenPath}
+                  onopenchange={setFolderOpenPath}
+                  onselect={selectFolder}
+                  onaction={organizeWorkspace ? undefined : (target) => startEditor('rename', target, 'folder')}
+                  ondrag={startFolderDrag}
+                  dropKey={(target) => `folder:${target.path}`}
+                  busy={(target) => folderBusyReason(target.path)}
+                  contextRows={folderRows}
+                  actionLabel={t('catalog.importRenameFolder')}
+                  icon="folder"
+                  checkedKeys={organizeFolderKeys}
+                  partialKeys={organizeFolderPartials}
+                  oncheck={organizeWorkspace ? (target) => void toggleWorkspaceItem(organizeWorkspace.id, { dir: target.path }) : undefined}
+                >
+                  {#snippet badge(root)}
+                    {#if volumeSpace[root.path]}
+                      {@const space = volumeSpace[root.path]}
+                      <VolumeMeter
+                        kind={space.kind}
+                        totalBytes={space.totalBytes}
+                        freeBytes={space.freeBytes}
+                        online={space.online}
+                      />
+                    {/if}
+                  {/snippet}
+                </SidebarTree>
+              {/each}
+            {/each}
+            {#if folderFiltering && folderMatches.overflow > 0}
+              <p class="lib-sidebar-more">
+                {t('catalog.sidebarMoreMatches', { count: folderMatches.overflow })}
+              </p>
+            {/if}
+          {/if}
+        </section>
+      {:else}
+        <section
+          class="lib-sidebar-section lib-sidebar-collections"
+          class:section-dragging={draggingSection === 'collection'}
+          class:section-before={dragSectionOver === 'collection' && dragSectionEdge === 'before'}
+          class:section-after={dragSectionOver === 'collection' && dragSectionEdge === 'after'}
+          bind:this={sectionEls.collection}
+          use:contextTarget={() => [
+            { label: t('catalog.collectionsNew'), icon: 'collection-add', onselect: () => startEditor('create', null) },
+          ]}
+        >
+          <div class="lib-sidebar-collection-tools" class:open={openSections.includes('collection')}>
+          <div
+            class="lib-sidebar-headrow"
+            class:drop-hover={libraryDrag.overKey === COLLECTION_ROOT_KEY}
+            use:dndTarget={{ key: COLLECTION_ROOT_KEY, label: t('catalog.collectionsRoot') }}
+          >
+            <button
+              type="button"
+              class="lib-sidebar-section-toggle"
+              class:open={openSections.includes('collection')}
+              aria-expanded={openSections.includes('collection')}
+              onclick={() => toggleSection('collection')}
+              onpointerdown={(event) => startSectionReorder(event, 'collection')}
+            >
+              {@render sectionTitle('collection', 'catalog.sidebarCollections')}
+            </button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('catalog.collectionsNew')}
+              onclick={() => {
+                startEditor('create', null);
+              }}
+            >
+              <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
+                <path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.6" />
+              </svg>
+            </Button>
           </div>
-        {/if}
-      {/if}
-      </div>
-      {#if openSections.includes('collection')}
-        {#if collectionsError}
-          <p class="lib-sidebar-error">{collectionsError}</p>
-        {/if}
-        {#if pinned.length}
-          <div class="lib-sidebar-pinned">
-            <span class="lib-sidebar-subhead">{t('catalog.collectionsPinned')}</span>
-            {#each pinned as node (node.key)}
+          {#if openSections.includes('collection')}
+            {#if collections.length}
+              <SidebarSearch
+                bind:value={collectionInput}
+                placeholder={t('catalog.sidebarSearchCollections')}
+              />
+              <div class="lib-sidebar-collection-order">
+                <span>{t('catalog.sidebarCollectionCount', { count: collectionCount })}</span>
+                <LibrarySortSelect options={COLLECTION_SORT_OPTIONS} value={collectionSort} onchange={setCollectionSort} compact />
+              </div>
+            {/if}
+          {/if}
+          </div>
+          {#if openSections.includes('collection')}
+            {#if collectionsError}
+              <p class="lib-sidebar-error">{collectionsError}</p>
+            {/if}
+            {#if pinned.length}
+              <div class="lib-sidebar-pinned">
+                <span class="lib-sidebar-subhead">{t('catalog.collectionsPinned')}</span>
+                {#each pinned as node (node.key)}
+                  <SidebarTree
+                    {node}
+                    selectedKey={selectedCollectionKey}
+                    selectedKeys={collectionSelection.ids}
+                    onselect={selectCollection}
+                    dropKey={(target) => (target.kind === 'smart' ? null : `collection:${target.id}`)}
+                    contextRows={collectionRows}
+                    icon="collection"
+                    checkedKeys={organizeCollectionKeys}
+                    partialKeys={organizeCollectionPartials}
+                    oncheck={organizeWorkspace ? (target) => void toggleWorkspaceItem(organizeWorkspace.id, { collectionId: target.id }) : undefined}
+                    markedKey={targetCollectionId()}
+                    markLabel={t('catalog.collectionsTarget')}
+                  />
+                {/each}
+              </div>
+            {/if}
+            {#each visibleCollections as node (node.key)}
               <SidebarTree
                 {node}
                 selectedKey={selectedCollectionKey}
                 selectedKeys={collectionSelection.ids}
+                openPath={collectionOpenPath}
+                onopenchange={setCollectionOpenPath}
                 onselect={selectCollection}
+                onaction={organizeWorkspace ? undefined : () => startEditor('rename', node)}
+                onreorder={reorderCollection}
+                ondrag={dragCollection}
                 dropKey={(target) => (target.kind === 'smart' ? null : `collection:${target.id}`)}
                 contextRows={collectionRows}
+                actionLabel={t('catalog.collectionsRename')}
                 icon="collection"
-                dots={(target) => workspaceDots({ collectionId: target.id })}
+                checkedKeys={organizeCollectionKeys}
+                partialKeys={organizeCollectionPartials}
+                oncheck={organizeWorkspace ? (target) => void toggleWorkspaceItem(organizeWorkspace.id, { collectionId: target.id }) : undefined}
                 markedKey={targetCollectionId()}
                 markLabel={t('catalog.collectionsTarget')}
               />
             {/each}
-          </div>
-        {/if}
-        {#each visibleCollections as node (node.key)}
-          <SidebarTree
-            {node}
-            selectedKey={selectedCollectionKey}
-            selectedKeys={collectionSelection.ids}
-            openPath={collectionOpenPath}
-            onopenchange={setCollectionOpenPath}
-            onselect={selectCollection}
-            onaction={() => startEditor('rename', node)}
-            onreorder={reorderCollection}
-            ondrag={dragCollection}
-            dropKey={(target) => (target.kind === 'smart' ? null : `collection:${target.id}`)}
-            contextRows={collectionRows}
-            actionLabel={t('catalog.collectionsRename')}
-            icon="collection"
-            dots={(target) => workspaceDots({ collectionId: target.id })}
-            markedKey={targetCollectionId()}
-            markLabel={t('catalog.collectionsTarget')}
-          />
-        {/each}
-        {#if collectionFiltering && collectionMatches.overflow > 0}
-          <p class="lib-sidebar-more">
-            {t('catalog.sidebarMoreMatches', { count: collectionMatches.overflow })}
-          </p>
-        {/if}
+            {#if collectionFiltering && collectionMatches.overflow > 0}
+              <p class="lib-sidebar-more">
+                {t('catalog.sidebarMoreMatches', { count: collectionMatches.overflow })}
+              </p>
+            {/if}
+          {/if}
+        </section>
       {/if}
-    </section>
+    {/each}
     {#if addable}
       <Button variant="ghost" size="sm" onclick={() => startOrganizing(addable.id)}>
         <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
@@ -873,19 +1207,22 @@
       </Button>
     {/if}
   </div>
-  {#if collectionsBelow}
-    {@render dock('collection', collectionSection, 'catalog.sidebarCollections', 'bottom')}
+  {#if dockedBelow.length}
+    <div class="lib-sidebar-dock-group bottom">
+      {#each dockedBelow as id (id)}
+        {@render dock(id, SECTION_LABELS[id])}
+      {/each}
+    </div>
   {/if}
   <div class="lib-sidebar-actions"><LibrarySidebarActions /></div>
 </aside>
 
 {#snippet workspaceTargets()}
-  <div class="lib-sidebar-drop-list" bind:this={organizeTargets}>
-    {#each workspacesNamed(organizeQuery) as entry (entry.id)}
+  <div class="lib-sidebar-drop-list">
+    {#each libraryWorkspace.list as entry (entry.id)}
       <div
         class="lib-sidebar-drop-target"
         class:over={libraryDrag.overKey === WORKSPACE_PREFIX + entry.id}
-        class:focus={workspaceOrganize.focusId === entry.id}
         use:dndTarget={{ key: WORKSPACE_PREFIX + entry.id, label: entry.name }}
       >
         <span class="lib-sidebar-drop-dot" style:background={collectionColorToken(entry.color)}></span>
@@ -905,13 +1242,13 @@
   </div>
 {/snippet}
 
-{#snippet dock(section, element, labelKey, edge)}
-  <div class="lib-sidebar-dock {edge}">
+{#snippet dock(section, labelKey)}
+  <div class="lib-sidebar-dock">
     <button
       type="button"
       class="lib-sidebar-section-toggle"
       class:open={openSections.includes(section)}
-      onclick={() => revealSection(section, element)}
+      onclick={() => revealSection(section)}
     >
       {@render sectionTitle(section, labelKey)}
     </button>
@@ -923,7 +1260,15 @@
     <path d="M2 1l4 3-4 3z" fill="currentColor" />
   </svg>
   <span class="lib-sidebar-section-icon">
-    {#if section === 'folder'}<FolderIcon size={14} />{:else}<CollectionIcon size={14} />{/if}
+    {#if section === 'workspace'}
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        <path d="M2 2.8h12v10.4H2zM6.8 2.8v10.4M6.8 8H14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+      </svg>
+    {:else if section === 'folder'}
+      <FolderIcon size={14} />
+    {:else}
+      <CollectionIcon size={14} />
+    {/if}
   </span>
   <span class="lib-sidebar-head">{t(labelKey)}</span>
 {/snippet}
@@ -1005,27 +1350,44 @@
   }
 
   .lib-sidebar-section {
+    position: relative;
     display: flex;
+    flex: none;
     flex-direction: column;
     gap: var(--space-3xs);
   }
 
+  .lib-sidebar-section.section-dragging {
+    opacity: 0.55;
+  }
+
+  .lib-sidebar-section.section-before::before,
+  .lib-sidebar-section.section-after::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: var(--space-3xs);
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    pointer-events: none;
+  }
+
+  .lib-sidebar-section.section-before::before {
+    top: calc(var(--space-xs) * -1);
+  }
+
+  .lib-sidebar-section.section-after::after {
+    bottom: calc(var(--space-xs) * -1);
+  }
+
+  .lib-sidebar-workspaces,
   .lib-sidebar-folders,
   .lib-sidebar-collections {
     padding: var(--space-2xs);
     background: var(--bg-elevated);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-  }
-
-
-  .lib-sidebar-collections {
-    background: var(--bg-elevated);
-  }
-
-  .lib-sidebar-section + .lib-sidebar-section:not(.lib-sidebar-collections) {
-    padding-top: var(--space-sm);
-    border-top: 1px solid var(--border);
   }
 
   .lib-sidebar-head {
@@ -1076,24 +1438,30 @@
   /* A docked header is the section card's own header row, in the sidebar's
      flow; the end margin, about the scroll column's 8px scrollbar (base.css),
      keeps it the width of the cards. */
-  .lib-sidebar-dock {
+  .lib-sidebar-dock-group {
     display: flex;
     flex-direction: column;
+    gap: var(--space-2xs);
     margin-inline-end: var(--space-xs);
-    padding: var(--space-2xs);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--bg-elevated);
   }
 
-  .lib-sidebar-dock.top {
+  .lib-sidebar-dock-group.top {
     grid-row: 2;
     margin-bottom: var(--space-md);
   }
 
-  .lib-sidebar-dock.bottom {
+  .lib-sidebar-dock-group.bottom {
     grid-row: 4;
     margin-top: var(--space-md);
+  }
+
+  .lib-sidebar-dock {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2xs);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
   }
 
   .lib-sidebar-actions {
@@ -1137,34 +1505,136 @@
   }
 
   .lib-sidebar-organize {
+    position: relative;
     grid-row: 1;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3xs);
-    margin-bottom: var(--space-md);
+    margin-bottom: var(--space-sm);
     padding: var(--space-2xs);
-    border: 1px solid var(--border);
+    border: 1px solid var(--primary-border);
     border-radius: var(--radius-sm);
     background: var(--bg-elevated);
   }
 
-  .lib-sidebar-organize-head {
+  .lib-sidebar-organize-bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: var(--space-2xs);
+    min-width: 0;
+  }
+
+  .lib-sidebar-org-pick {
+    display: flex;
+    flex: 1;
+    align-items: center;
     gap: var(--space-xs);
-    padding: var(--space-3xs) var(--space-2xs) var(--space-2xs);
+    min-width: 0;
+    padding: var(--space-2xs) var(--space-xs);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--text-bright);
+    font: 600 var(--fs-xs) / 1.2 var(--mono);
+    text-align: left;
+    cursor: pointer;
   }
 
-  .lib-sidebar-organize-hint {
-    margin: 0;
-    padding: 0 var(--space-2xs) var(--space-2xs);
+  .lib-sidebar-org-pick:hover,
+  .lib-sidebar-org-pick.open,
+  .lib-sidebar-org-pick:focus-visible {
+    border-color: var(--border-light);
+    outline: none;
+  }
+
+  .lib-sidebar-org-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lib-sidebar-org-count {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3xs);
     color: var(--text-muted);
-    font: 500 var(--fs-2xs) / 1.4 var(--mono);
+    font-size: var(--fs-2xs);
   }
 
-  .lib-sidebar-drop-target.focus {
-    border-color: var(--text-muted);
+  .lib-sidebar-org-chevron {
+    flex: none;
+    color: var(--text-muted);
+    transition: transform var(--dur-press) var(--ease-out);
+  }
+
+  .lib-sidebar-org-pick.open .lib-sidebar-org-chevron {
+    transform: rotate(180deg);
+  }
+
+  .lib-sidebar-org-menu {
+    position: absolute;
+    inset: calc(100% + var(--space-3xs)) 0 auto;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2xs);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    box-shadow: var(--modal-shadow);
+  }
+
+  .lib-sidebar-org-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  .lib-sidebar-org-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    width: 100%;
+    padding: var(--space-2xs) var(--space-xs);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    font: 500 var(--fs-xs) / 1.2 var(--mono);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .lib-sidebar-org-option:hover,
+  .lib-sidebar-org-option:focus-visible {
+    background: var(--surface-hover);
+    outline: none;
+  }
+
+  .lib-sidebar-org-option.selected {
+    color: var(--primary);
+  }
+
+  .lib-sidebar-org-mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--space-sm);
+  }
+
+  .lib-sidebar-org-sep {
+    height: 1px;
+    margin: var(--space-2xs) 0;
+    background: var(--border);
+  }
+
+  .lib-sidebar-org-new {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    padding: var(--space-3xs);
   }
 
   .lib-sidebar-drop-target.new {
@@ -1222,8 +1692,11 @@
     z-index: 1;
     display: grid;
     gap: var(--space-3xs);
-    padding-bottom: var(--space-2xs);
     background: var(--bg-elevated);
+  }
+
+  .lib-sidebar-collection-tools.open {
+    padding-bottom: var(--space-2xs);
   }
 
   .lib-sidebar :global(.sidebar-search) {
