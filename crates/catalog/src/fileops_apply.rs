@@ -717,6 +717,59 @@ fn create_parent(path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Adds to each carried photo what it got under its new name since (its XMP, its
+/// develop, a denoised plane, Remove fills), for an undo to take back with it.
+/// One whose old name another file has taken stays.
+pub fn adopt_later_collaterals(
+    journal: &mut FileOpJournal,
+    journal_dir: &Path,
+    placement: &CollateralPlacement,
+) -> Result<()> {
+    let mut meta = read_journal_with_meta(journal_dir, journal.op_id)
+        .map(|(_, meta)| meta)
+        .unwrap_or_default();
+    let mut adopted = false;
+    for (photo_index, record) in journal.photos.iter_mut().enumerate() {
+        if !carried(record.phase) || !path_occupied(&record.target) {
+            continue;
+        }
+        for found in collaterals_of(&record.target, placement)? {
+            let known = record.files.iter().any(|file| {
+                file.target == found.path || same_directory_entry(&file.target, &found.path)
+            });
+            if known || !found.exists || found.kind == CollateralKind::MaskRaster {
+                continue;
+            }
+            let source = match found.kind {
+                CollateralKind::Xmp => record.source.with_file_name(
+                    crate::fileops_plan::renamed_xmp(&found.path, &record.target, &record.source)
+                        .file_name()
+                        .unwrap_or_default(),
+                ),
+                _ => renamed_collateral(&found, &record.target, &record.source, placement)?,
+            };
+            if path_occupied(&source) {
+                continue;
+            }
+            let state = FileStepState {
+                stage: FileStage::AtTarget,
+                temp_path: None,
+            };
+            meta.set_file_state(photo_index, record.files.len(), state);
+            record.files.push(MovedFile {
+                kind: found.kind,
+                source,
+                target: found.path,
+            });
+            adopted = true;
+        }
+    }
+    if adopted {
+        write_journal_with_meta(journal_dir, journal, &meta)?;
+    }
+    Ok(())
+}
+
 /// Put every carried file back. The plan is read from the journal: the targets'
 /// naming rules depend on the source folder the photo has left.
 ///

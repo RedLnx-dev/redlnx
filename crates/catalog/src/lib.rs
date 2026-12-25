@@ -139,7 +139,7 @@ pub use faces::{
     MergeRecord, NewFaceDetection, Person, PersonConstraint,
 };
 pub use fileops_apply::{
-    ApplyRefusal, MoveOutcome, discard_undone_sources, mark_phase,
+    ApplyRefusal, MoveOutcome, adopt_later_collaterals, discard_undone_sources, mark_phase,
     mark_undo_catalog_done, move_planned_files, move_planned_pairs, resume_move, undo_moved_files,
 };
 pub use fileops_cross_volume::{

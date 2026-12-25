@@ -44,11 +44,11 @@ use super::library_fileops_progress::TransferProgress;
 use redlnx_catalog::{
     CarryOps, CatalogFileTarget, CatalogRelocation, CollateralKind, DestinationVolume,
     DiscardOutcome, FileOp, FileOpJournal, FileOpPhase, MoveRepoint, PathChange, RepointCounts,
-    SourceDisposal, Store, TransferMode, discard_carried_sources, discard_crossed_folder_source,
-    discard_undone_folder_source, discard_undone_sources, folder_tree_totals, mark_phase,
-    mark_undo_catalog_done, move_folder, move_folder_cross_volume, move_planned_pairs,
-    read_journal, resume_folder_move, resume_move, room_for, undo_crossed_folder_move,
-    undo_folder_move, undo_moved_files,
+    SourceDisposal, Store, TransferMode, adopt_later_collaterals, discard_carried_sources,
+    discard_crossed_folder_source, discard_undone_folder_source, discard_undone_sources,
+    folder_tree_totals, mark_phase, mark_undo_catalog_done, move_folder, move_folder_cross_volume,
+    move_planned_pairs, read_journal, resume_folder_move, resume_move, room_for,
+    undo_crossed_folder_move, undo_folder_move, undo_moved_files,
 };
 use tauri::Manager;
 use uuid::Uuid;
@@ -1142,8 +1142,11 @@ pub async fn library_fileops_undo(
         .await
         .map_err(|error| error.to_string())?;
     let undo_dir = dir.clone();
+    let placement = tauri::Manager::state::<crate::state::AppState>(&app).collateral_placement()?;
     let mut undone = tauri::async_runtime::spawn_blocking(move || {
-        with_carry_ops(|ops| undo_moved_files(&journal, &undo_dir, ops))
+        let mut journal = journal;
+        adopt_later_collaterals(&mut journal, &undo_dir, &placement)
+            .and_then(|()| with_carry_ops(|ops| undo_moved_files(&journal, &undo_dir, ops)))
             .map_err(|error| error.to_string())
     })
     .await
