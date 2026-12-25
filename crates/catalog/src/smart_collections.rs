@@ -164,11 +164,23 @@ impl Store {
     /// saved query scoping to a smart collection already expanded resolves
     /// to nothing: the smart row has no members. A `workspace_id` facet is
     /// resolved last, into the folders and collections the workspace names,
-    /// and a maker, camera or lens into its stored spellings.
+    /// and a maker, camera or lens into its stored spellings. The words of the
+    /// text are looked up in the IPTC index.
     pub async fn resolve_smart_scope(&self, ir: &QueryIr) -> Result<QueryIr> {
+        let mut resolved = self.resolve_relational_scope(ir).await?;
+        resolved.facets.iptc_matches = self
+            .iptc_matches_in_scope(&resolved.facets, &resolved.residual_text)
+            .await?;
+        Ok(resolved)
+    }
+
+    /// [`Store::resolve_smart_scope`] for a count or a cover, which leaves the
+    /// residual text out.
+    async fn resolve_relational_scope(&self, ir: &QueryIr) -> Result<QueryIr> {
         let mut resolved = self.expand_smart_scope(ir).await?;
         self.resolve_workspace_scope(&mut resolved).await?;
         self.resolve_camera_spellings(&mut resolved.facets).await?;
+        resolved.facets.filename_iptc = resolved.name_word.clone();
         Ok(resolved)
     }
 
@@ -192,6 +204,7 @@ impl Store {
                 }
             }
             let Some(row) = saved else {
+                resolved.facets.filename_iptc = resolved.name_word.clone();
                 return Ok(resolved);
             };
             expanded.insert(row.id);
@@ -205,6 +218,12 @@ impl Store {
                 .filter(|text| !text.is_empty())
                 .collect::<Vec<_>>()
                 .join(" ");
+            let caller_set_filename = caller.filename.is_some();
+            let name_word = if caller_set_filename {
+                resolved.name_word.clone()
+            } else {
+                resolved.name_word.clone().or(query.name_word)
+            };
             let mut next = QueryIr {
                 facets: query.facets,
                 residual_text,
@@ -212,6 +231,7 @@ impl Store {
                 ..resolved
             };
             next.merge_explicit(&caller);
+            next.name_word = name_word;
             resolved = next;
         }
     }
@@ -225,7 +245,7 @@ impl Store {
             },
             ..Default::default()
         };
-        match self.resolve_smart_scope(&scope).await {
+        match self.resolve_relational_scope(&scope).await {
             Ok(resolved) => Ok(Ok(resolved)),
             Err(CatalogError::Invalid(message)) => Ok(Err(message)),
             Err(error) => Err(error),

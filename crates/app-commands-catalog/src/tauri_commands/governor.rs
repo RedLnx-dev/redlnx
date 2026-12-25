@@ -256,6 +256,24 @@ async fn idle_tick(app: &tauri::AppHandle) -> Result<(), String> {
             let _ = super::library_fingerprint::start_backfill(app.clone(), database_url.clone());
         }
     }
+
+    // The IPTC index, from the lrcat sources and the photos' XMP: enabled +
+    // idle-scheduled + pending work + no import running + not already running.
+    let policy = store
+        .job_policy(redlnx_catalog::IPTC_BACKFILL_STAGE)
+        .await
+        .map_err(|error| error.to_string())?;
+    if !governor().is_foreground()
+        && idle_policy_allows_start(governor().activity(), &policy)
+        && !super::library_catalog_import::is_running()
+        && !super::library_import::is_running()
+        && !super::library_iptc::is_backfill_running()
+        && super::library_iptc::has_pending(&store).await?
+    {
+        tracing::info!("idle scheduler: IPTC index start");
+        let _ = super::library_iptc::start_backfill(app.clone(), database_url.clone());
+    }
+
     let policy = store
         .job_policy(super::catalog_backup::CATALOG_BACKUP_STAGE)
         .await

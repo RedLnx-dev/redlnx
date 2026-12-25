@@ -95,6 +95,12 @@ pub struct FacetFilter {
     /// of any photo file of the asset ("dscf0001" matches `DSCF0001.RAF`).
     /// Absent in older persisted IRs.
     pub filename: Option<String>,
+    /// Typed IPTC field filters (`creator:`, `city:`, `caption:`, `copyright:`),
+    /// served by partial-word `pg_trgm` GIN indexes.
+    pub creator: Option<String>,
+    pub city: Option<String>,
+    pub caption: Option<String>,
+    pub copyright: Option<String>,
     pub missing: Option<bool>,
     /// Captured within the last span counted back from now ("last 30 days"):
     /// relative, so a saved query keeps meaning "recent".
@@ -125,6 +131,20 @@ pub struct FacetFilter {
     pub model_spellings: Vec<String>,
     #[serde(skip)]
     pub lens_spellings: Vec<String>,
+    /// The photos whose IPTC fields hold every word of the search text, as
+    /// `Store::resolve_smart_scope` finds them: they lead a text search and
+    /// restrict nothing. Never persisted.
+    #[serde(skip)]
+    pub iptc_matches: Vec<Uuid>,
+    /// The photos whose IPTC fields hold the word `filename` was typed as:
+    /// they match that facet beside the files it names. Never persisted.
+    #[serde(skip)]
+    pub filename_matches: Vec<Uuid>,
+    /// The typed job-identifier word to match against `iptc.search_text` beside
+    /// `filename`, resolved via `iptc_search_trgm_idx` in SQL without fetching
+    /// an unbounded UUID list. Never persisted.
+    #[serde(skip)]
+    pub filename_iptc: Option<String>,
     /// "Any" and "none" groups: a photo matches when it matches at least one
     /// of `any` (each entry a conjunction of its own facets) and none of
     /// `none`. Empty = no group.
@@ -154,7 +174,7 @@ impl FacetFilter {
         *self == Self::default()
     }
 
-    fn needs_flags(&self) -> bool {
+    pub(crate) fn needs_flags(&self) -> bool {
         self.rating_min.is_some()
             || self.rating_max.is_some()
             || self.pick.is_some()
@@ -1242,6 +1262,8 @@ impl Store {
     /// 1000`), tie-breaks on asset id, then truncates. On pgvector >= 0.8
     /// `hnsw.iterative_scan = strict_order` keeps scanning past filtered
     /// candidates; it is set behind a savepoint so older pgvector still works.
+    ///
+    /// The photos `facets.iptc_matches` names come before the nearest ones.
     pub async fn hybrid_nearest(
         &self,
         facets: &FacetFilter,
@@ -1332,7 +1354,17 @@ impl Store {
 
         let rows: Vec<(Uuid, f64)> = builder.build_query_as().fetch_all(&mut *tx).await?;
         tx.commit().await?;
-        Ok(rows)
+        if facets.iptc_matches.is_empty() {
+            return Ok(rows);
+        }
+        let leading = self.iptc_page(facets, limit, asset_ids).await?;
+        let shown: HashSet<Uuid> = leading.iter().copied().collect();
+        Ok(leading
+            .into_iter()
+            .map(|id| (id, 0.0))
+            .chain(rows.into_iter().filter(|(id, _)| !shown.contains(id)))
+            .take(limit as usize)
+            .collect())
     }
 
     /// Relational-only executor (empty semantic residual). Not driven by the
@@ -1903,13 +1935,46 @@ pub(crate) fn push_facet_conditions(
             .replace('#', "##")
             .replace('%', "#%")
             .replace('_', "#_");
-        builder.push(" AND EXISTS (SELECT 1 FROM file fb WHERE fb.asset_id = ");
+        let matches = &facets.filename_matches;
+        let has_iptc_word = facets
+            .filename_iptc
+            .as_deref()
+            .is_some_and(|word| !crate::iptc::query_words(word).is_empty());
+        let has_or = !matches.is_empty() || has_iptc_word;
+        builder.push(if has_or {
+            " AND (EXISTS"
+        } else {
+            " AND EXISTS"
+        });
+        builder.push(" (SELECT 1 FROM file fb WHERE fb.asset_id = ");
         builder.push(asset_id_expr);
         builder.push(" AND fb.kind IN ");
         builder.push(PHOTO_KINDS_SQL);
         builder.push(" AND LOWER(regexp_replace(fb.path, '.*[/\\\\]', '')) LIKE ");
         builder.push_bind(format!("%{escaped}%"));
         builder.push(" ESCAPE '#')");
+        if let Some(word) = facets.filename_iptc.as_deref()
+            && has_iptc_word
+        {
+            crate::iptc::push_iptc_filename_or(builder, asset_id_expr, word);
+        }
+        if !matches.is_empty() {
+            builder.push(" OR ").push(asset_id_expr).push(" = ANY(");
+            builder.push_bind(matches.clone()).push(")");
+        }
+        if has_or {
+            builder.push(")");
+        }
+    }
+    for (column, needle) in [
+        ("creator", &facets.creator),
+        ("city", &facets.city),
+        ("caption", &facets.caption),
+        ("copyright", &facets.copyright),
+    ] {
+        if let Some(needle) = needle {
+            crate::iptc::push_iptc_field_condition(builder, asset_id_expr, column, needle);
+        }
     }
     if let Some(span) = facets.captured_within {
         let unit = match span.unit {

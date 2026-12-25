@@ -30,6 +30,7 @@
     ['make'], ['model'], ['lens'], ['keyword'], ['source_id'], ['rating_min', 'rating_max'], ['pick', 'reject'],
     ['color_label'], ['iso_min', 'iso_max'], ['aperture_min', 'aperture_max'],
     ['focal_min', 'focal_max'], ['capture_from', 'capture_to'], ['captured_within'], ['developed'],
+    ['creator'], ['city'], ['caption'], ['copyright'],
     ['folder'], ['collection_id'], ['filename'],
   ];
   const PANEL_KEYS = new Set(RULES.flat());
@@ -63,6 +64,7 @@
     applyComposedFilter,
     bumpLibraryData,
     libraryFilter,
+    mergedFacets,
   } from '../lib/library/library-filter.svelte.js';
   import { endSmartRulesEdit, smartRulesEdit } from '../lib/library/smart-rules-edit.svelte.js';
   import {
@@ -114,6 +116,10 @@
   let withinAmount = $state('');
   let withinUnit = $state('days');
   let developMode = $state('any');
+  let creator = $state('');
+  let city = $state('');
+  let caption = $state('');
+  let copyright = $state('');
   let folder = $state('');
   let collectionId = $state('');
   let filename = $state('');
@@ -185,6 +191,10 @@
   withinAmount = startFacets.captured_within?.amount ?? '';
   withinUnit = SPAN_UNITS.includes(startFacets.captured_within?.unit) ? startFacets.captured_within.unit : 'days';
   developMode = startFacets.developed === true ? 'developed' : startFacets.developed === false ? 'undeveloped' : 'any';
+  creator = startFacets.creator || '';
+  city = startFacets.city || '';
+  caption = startFacets.caption || '';
+  copyright = startFacets.copyright || '';
   folder = startFacets.folder || '';
   collectionId = startFacets.collection_id || '';
   filename = startFacets.filename || '';
@@ -281,6 +291,10 @@
       capture_to: isoDay(dateTo, 1),
       captured_within: num(withinAmount) > 0 ? { amount: Math.round(num(withinAmount)), unit: withinUnit } : null,
       developed: developMode === 'developed' ? true : developMode === 'undeveloped' ? false : null,
+      creator: creator.trim() || null,
+      city: city.trim() || null,
+      caption: caption.trim() || null,
+      copyright: copyright.trim() || null,
       folder: folder || null,
       collection_id: collectionId || null,
       filename: filename.trim() || null,
@@ -382,17 +396,33 @@
     dateTo = '';
     withinAmount = '';
     developMode = 'any';
+    creator = '';
+    city = '';
+    caption = '';
+    copyright = '';
     folder = '';
     collectionId = '';
     filename = '';
   }
 
-  const currentIr = () => ({
-    ir_version: 1,
-    facets: composeFacets() || {},
-    residual_text: (libraryFilter.text || '').trim(),
-    limit: 60,
-  });
+  const currentIr = () => {
+    const panelFacets = composeFacets() || {};
+    const text = (libraryFilter.text || '').trim();
+    // What the search text was read as is a rule too. The other facets of the
+    // query that ran are the filters it ran under: the panel's own are above,
+    // the quick ones and the workspace are no rule of the collection.
+    const parsed = text ? libraryFilter.parsed : null;
+    const asked = { ...mergedFacets(), workspace_id: true };
+    const read = Object.entries(defined(parsed?.facets ?? {})).filter(([key]) => !(key in asked));
+    const ir = {
+      ir_version: 1,
+      facets: { ...Object.fromEntries(read), ...panelFacets },
+      residual_text: parsed ? (parsed.residual_text || '').trim() : text,
+      limit: 60,
+    };
+    if (parsed?.name_word && !panelFacets.filename) ir.name_word = parsed.name_word;
+    return ir;
+  };
 
   async function save(event) {
     event.preventDefault();
@@ -453,6 +483,7 @@
     exposure: [isoMin, isoMax, apertureMin, apertureMax, focalMin, focalMax].some((value) => String(value).trim() !== ''),
     date: Boolean(dateFrom || dateTo || num(withinAmount) > 0),
     keyword: Boolean(keyword),
+    iptc: Boolean(creator.trim() || city.trim() || caption.trim() || copyright.trim()),
     place: Boolean(folder || collectionId || filename.trim()),
   });
 </script>
@@ -628,6 +659,25 @@
   {@render combo('smartfilter-keyword', 'catalog.filtersKeyword', keywordOptions, keyword, (picked) => (keyword = picked))}
 {/snippet}
 
+{#snippet iptc()}
+  <div class="sf-row">
+    <span class="sf-label">{t('iptc.fields.creator')}</span>
+    <input class="sf-date" type="text" bind:value={creator} aria-label={t('iptc.fields.creator')} />
+  </div>
+  <div class="sf-row">
+    <span class="sf-label">{t('iptc.fields.city')}</span>
+    <input class="sf-date" type="text" bind:value={city} aria-label={t('iptc.fields.city')} />
+  </div>
+  <div class="sf-row">
+    <span class="sf-label">{t('iptc.fields.caption')}</span>
+    <input class="sf-date" type="text" bind:value={caption} aria-label={t('iptc.fields.caption')} />
+  </div>
+  <div class="sf-row">
+    <span class="sf-label">{t('iptc.fields.copyright')}</span>
+    <input class="sf-date" type="text" bind:value={copyright} aria-label={t('iptc.fields.copyright')} />
+  </div>
+{/snippet}
+
 <div class="sf">
   <div class="sf-head">
     <span class="sf-title">{t('catalog.filtersOpen')}</span>
@@ -669,6 +719,7 @@
     {@render group('exposure', 'catalog.filtersGroupExposure', exposure)}
     {@render group('date', 'catalog.filtersDate', dates)}
     {@render group('keyword', 'catalog.filtersKeyword', keywords)}
+    {@render group('iptc', 'catalog.filtersGroupIptc', iptc)}
     {@render group('place', 'catalog.filtersGroupPlace', place)}
   </div>
 

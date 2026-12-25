@@ -83,6 +83,12 @@ pub struct QueryIr {
     /// word stays in `residual_text` and photos tagged with it are merged
     /// ahead of the semantic hits. Additive field, absent in older IRs.
     pub keyword_boost: Option<String>,
+    /// The word of the typed text `facets.filename` was read from. A job
+    /// identifier reads like a file name, so the photos whose IPTC fields hold
+    /// the word are found beside the files it names. Persisted on saved smart
+    /// collections so job-ID searches keep matching IPTC after reload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name_word: Option<String>,
     pub limit: i64,
 }
 
@@ -93,6 +99,7 @@ impl Default for QueryIr {
             facets: FacetFilter::default(),
             residual_text: String::new(),
             keyword_boost: None,
+            name_word: None,
             limit: DEFAULT_QUERY_LIMIT,
         }
     }
@@ -109,6 +116,9 @@ impl QueryIr {
     pub fn merge_explicit(&mut self, explicit: &FacetFilter) {
         if explicit.keyword.is_some() {
             self.keyword_boost = None;
+        }
+        if explicit.filename.is_some() {
+            self.name_word = None;
         }
         let parsed = &mut self.facets;
         macro_rules! overlay {
@@ -140,6 +150,10 @@ impl QueryIr {
             folder,
             folder_exact,
             filename,
+            creator,
+            city,
+            caption,
+            copyright,
             missing,
             source_id,
             captured_within,

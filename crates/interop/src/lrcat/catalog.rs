@@ -33,11 +33,29 @@ use std::path::{Path, PathBuf};
 
 use crate::lrcat::types::SettingsSource;
 
+/// Leading marker on errors raised because Lightroom Classic holds the catalog.
+pub const LRCAT_OPEN_IN_LIGHTROOM_MARKER: &str = "LRCAT_OPEN_IN_LIGHTROOM";
+
 /// Lightroom Classic keeps `<catalog>.lock` beside a catalog it has open, and
 /// the database lock with it. The UI reads the leading marker to say it in the
 /// user's language.
 const OPEN_IN_LIGHTROOM: &str =
     "LRCAT_OPEN_IN_LIGHTROOM: Lightroom Classic has this catalog open: close it and try again";
+
+pub fn is_open_in_lightroom_error(error: &str) -> bool {
+    error.contains(LRCAT_OPEN_IN_LIGHTROOM_MARKER)
+}
+
+fn lock_path(path: &Path) -> PathBuf {
+    let mut lock = path.as_os_str().to_owned();
+    lock.push(".lock");
+    PathBuf::from(lock)
+}
+
+/// Whether `<catalog>.lock` exists beside `path` (Windows, macOS and Linux).
+pub fn is_catalog_locked(path: &Path) -> bool {
+    lock_path(path).exists()
+}
 
 pub(crate) fn pick_column(columns: &[String], candidates: &[&str]) -> Option<String> {
     candidates.iter().find_map(|candidate| {
@@ -270,9 +288,7 @@ pub(crate) fn path_tables_join(image_alias: &str) -> String {
 /// before any read, so no read lock of ours stalls Lightroom's writes; a lock
 /// another program holds fails at once instead of being waited on.
 pub(crate) fn open_catalog(path: &Path) -> Result<Connection, String> {
-    let mut lock = path.as_os_str().to_owned();
-    lock.push(".lock");
-    let lock = PathBuf::from(lock);
+    let lock = lock_path(path);
     if lock.exists() {
         return Err(format!("{OPEN_IN_LIGHTROOM} ({})", lock.display()));
     }

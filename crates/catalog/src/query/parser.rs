@@ -82,6 +82,7 @@ pub fn parse_query(text: &str, vocab: &FacetVocab) -> QueryIr {
     let mut facets = FacetFilter::default();
     let mut keyword_boost = None;
 
+    parse_typed_iptc(&tokens, &lower, &mut consumed, &mut facets);
     parse_relative_dates(&lower, &mut consumed, &mut facets);
     parse_developed(&lower, &mut consumed, &mut facets);
     parse_patterns(&lower, &mut consumed, &mut facets);
@@ -102,10 +103,93 @@ pub fn parse_query(text: &str, vocab: &FacetVocab) -> QueryIr {
         .collect::<Vec<_>>()
         .join(" ");
     QueryIr {
+        // A word typed with its extension names a file and nothing else.
+        name_word: facets.filename.clone().filter(|stem| lower.contains(stem)),
         facets,
         residual_text,
         keyword_boost,
         ..QueryIr::default()
+    }
+}
+
+/// Typed IPTC field filters (`creator:rossi`, `city:roma`, `caption:...`,
+/// `copyright:...`, with optional double-quoted multi-word values). Runs before
+/// date/filename/vocabulary rules so values like `copyright:2026` or
+/// `caption:dscf0001` stay in their named field.
+fn parse_typed_iptc(
+    tokens: &[&str],
+    lower: &[String],
+    consumed: &mut [bool],
+    facets: &mut FacetFilter,
+) {
+    const PREFIXES: &[(&str, &str)] = &[
+        ("creator:", "creator"),
+        ("autore:", "creator"),
+        ("city:", "city"),
+        ("citta:", "city"),
+        ("città:", "city"),
+        ("caption:", "caption"),
+        ("didascalia:", "caption"),
+        ("copyright:", "copyright"),
+    ];
+    let mut index = 0;
+    while index < tokens.len() {
+        if consumed[index] {
+            index += 1;
+            continue;
+        }
+        let lower_token = lower[index].as_str();
+        let Some((prefix, field)) = PREFIXES
+            .iter()
+            .find(|(prefix, _)| lower_token.starts_with(prefix))
+            .copied()
+        else {
+            index += 1;
+            continue;
+        };
+        let slot = match field {
+            "creator" => &mut facets.creator,
+            "city" => &mut facets.city,
+            "caption" => &mut facets.caption,
+            "copyright" => &mut facets.copyright,
+            _ => unreachable!(),
+        };
+        if slot.is_some() {
+            index += 1;
+            continue;
+        }
+        // Split on the prefix's char count so Unicode prefixes (`città:`) work
+        // even if case folding altered byte offsets.
+        let rest_raw: String = tokens[index].chars().skip(prefix.chars().count()).collect();
+        let (value, end_index) = if let Some(after_quote) = rest_raw.strip_prefix('"') {
+            if let Some(closed) = after_quote.strip_suffix('"') {
+                (closed.trim().to_string(), index)
+            } else {
+                let mut parts = vec![after_quote.to_string()];
+                let mut end = index;
+                while end + 1 < tokens.len() && !consumed[end + 1] {
+                    end += 1;
+                    let next = tokens[end];
+                    if let Some(closed) = next.strip_suffix('"') {
+                        parts.push(closed.to_string());
+                        break;
+                    }
+                    parts.push(next.to_string());
+                }
+                (parts.join(" ").trim().to_string(), end)
+            }
+        } else {
+            (rest_raw.trim().to_string(), index)
+        };
+        if !crate::iptc::query_words(&value).is_empty() {
+            *slot = Some(value);
+            for slot_consumed in &mut consumed[index..=end_index] {
+                *slot_consumed = true;
+            }
+            index = end_index + 1;
+        } else {
+            index += 1;
+        }
     }
 }
 

@@ -198,6 +198,10 @@
       chips.push({ key: `none:${index}:${text}`, text, keys: ['none'], excluded: index, location: false });
     });
     if (facets.filename) push(`${t('catalog.filtersFilename')} ${facets.filename}`, 'filename');
+    if (facets.creator) push(`${t('iptc.fields.creator')} ${facets.creator}`, 'creator');
+    if (facets.city) push(`${t('iptc.fields.city')} ${facets.city}`, 'city');
+    if (facets.caption) push(`${t('iptc.fields.caption')} ${facets.caption}`, 'caption');
+    if (facets.copyright) push(`${t('iptc.fields.copyright')} ${facets.copyright}`, 'copyright');
     if (facets.rating_min != null || facets.rating_max != null) {
       push(formatRatingFilter(facets, t), 'rating_min', 'rating_max');
     }

@@ -919,9 +919,15 @@ async fn rank_candidates(
                 .await
         }
         .map_err(|error| error.to_string())?,
-        Err(error) if is_keyword_name(ir) => {
-            tracing::warn!(%error, "search without the semantic model: tagged photos only");
-            Vec::new()
+        Err(error) if is_keyword_name(ir) || !ir.facets.iptc_matches.is_empty() => {
+            tracing::warn!(%error, "search without the semantic model: tagged and IPTC photos only");
+            store
+                .iptc_page(&ir.facets, ir.limit, restricted_ids)
+                .await
+                .map_err(|error| error.to_string())?
+                .into_iter()
+                .map(|id| (id, 0.0))
+                .collect()
         }
         Err(error) => return Err(error),
     };

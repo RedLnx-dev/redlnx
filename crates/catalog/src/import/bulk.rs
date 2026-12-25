@@ -25,13 +25,18 @@
 //! to stay far below the 65535 bind-parameter limit. One statement per chunk
 //! (each statement is atomic); no per-row round-trips.
 
+use std::collections::HashMap;
+
 use sqlx::{PgConnection, Postgres, QueryBuilder};
+use uuid::Uuid;
 
 use crate::error::Result;
+use crate::import::iptc::IptcRow;
 use crate::import::map::{
     AssetRow, ClosureRow, DevelopRow, FlagsRow, GpsRow, ImportFileRow, MetadataRow, NodeRow,
     PairRow, SmartCollectionRow, StackRow, VariantRow,
 };
+use crate::iptc::{index_columns, sanitize_fields};
 
 const CHUNK: usize = 1000;
 
@@ -138,6 +143,98 @@ bulk_insert_fn!(
             .push_bind(r.altitude_meters);
     }
 );
+
+pub(crate) async fn insert_iptc(connection: &mut PgConnection, rows: &[IptcRow]) -> Result<()> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    for chunk in rows.chunks(CHUNK) {
+        let mut ids = Vec::with_capacity(chunk.len());
+        let mut jsons = Vec::with_capacity(chunk.len());
+        let mut search_texts = Vec::with_capacity(chunk.len());
+        let mut creators = Vec::with_capacity(chunk.len());
+        let mut cities = Vec::with_capacity(chunk.len());
+        let mut captions = Vec::with_capacity(chunk.len());
+        let mut copyrights = Vec::with_capacity(chunk.len());
+        for row in chunk {
+            let clean = sanitize_fields(&row.fields);
+            if clean.is_empty() {
+                continue;
+            }
+            let cols = index_columns(&clean);
+            ids.push(row.asset_id);
+            jsons.push(serde_json::to_value(&clean)?);
+            search_texts.push(cols.search_text);
+            creators.push(cols.creator);
+            cities.push(cols.city);
+            captions.push(cols.caption);
+            copyrights.push(cols.copyright);
+        }
+        if ids.is_empty() {
+            continue;
+        }
+        sqlx::query(
+            "INSERT INTO iptc (asset_id, fields, search_text, creator, city, caption, copyright, in_xmp) \
+             SELECT v.asset_id, v.fields, \
+                    normalize(v.search_text, NFC), normalize(v.creator, NFC), \
+                    normalize(v.city, NFC), normalize(v.caption, NFC), \
+                    normalize(v.copyright, NFC), false \
+             FROM unnest($1::uuid[], $2::jsonb[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[]) \
+                  AS v(asset_id, fields, search_text, creator, city, caption, copyright) \
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(&ids)
+        .bind(&jsons)
+        .bind(&search_texts)
+        .bind(&creators)
+        .bind(&cities)
+        .bind(&captions)
+        .bind(&copyrights)
+        .execute(&mut *connection)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Seed `catalog_asset_source.baseline_iptc` for all master images of an import
+/// (using `{}` for images without structured IPTC) so subsequent syncs have a
+/// three-way baseline from the start.
+pub(crate) async fn seed_iptc_baselines(
+    connection: &mut PgConnection,
+    source_id: Uuid,
+    master_image_ids: &[i64],
+    iptc_rows: &[IptcRow],
+) -> Result<()> {
+    if master_image_ids.is_empty() {
+        return Ok(());
+    }
+    let mut by_image: HashMap<i64, serde_json::Value> = HashMap::with_capacity(iptc_rows.len());
+    for row in iptc_rows {
+        let clean = sanitize_fields(&row.fields);
+        if !clean.is_empty() {
+            by_image.insert(row.external_image_id, serde_json::to_value(&clean)?);
+        }
+    }
+    let empty = serde_json::json!({});
+    for chunk in master_image_ids.chunks(CHUNK) {
+        let baselines: Vec<serde_json::Value> = chunk
+            .iter()
+            .map(|id| by_image.get(id).cloned().unwrap_or_else(|| empty.clone()))
+            .collect();
+        sqlx::query(
+            "UPDATE catalog_asset_source AS cas \
+             SET baseline_iptc = fresh.baseline \
+             FROM unnest($2::bigint[], $3::jsonb[]) AS fresh(external_image_id, baseline) \
+             WHERE cas.source_id = $1 AND cas.external_image_id = fresh.external_image_id",
+        )
+        .bind(source_id)
+        .bind(chunk)
+        .bind(&baselines)
+        .execute(&mut *connection)
+        .await?;
+    }
+    Ok(())
+}
 
 bulk_insert_fn!(
     insert_keywords,

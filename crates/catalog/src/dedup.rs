@@ -319,7 +319,7 @@ impl Store {
     }
 
     /// PG side of the keeper merge, in one transaction. Collection/keyword/stack
-    /// memberships union onto the keeper; ratings/gps/develop and develop
+    /// memberships union onto the keeper; ratings/gps/IPTC/develop and develop
     /// history fill only where the keeper has none, from the oldest donor; the
     /// lrcat link moves when the keeper has none; then the absorbed assets are
     /// deleted (file/variant/status rows cascade). Their files, collected before
@@ -402,6 +402,17 @@ impl Store {
             "INSERT INTO gps (asset_id, lat, lon) \
              SELECT $1, lat, lon FROM gps \
              WHERE asset_id = ANY($2) AND lat IS NOT NULL ORDER BY asset_id LIMIT 1 \
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(keeper)
+        .bind(&absorbed)
+        .execute(&mut *tx)
+        .await?;
+        // The keeper's XMP does not hold them: its first edit writes them.
+        sqlx::query(
+            "INSERT INTO iptc (asset_id, fields, search_text, creator, city, caption, copyright, in_xmp) \
+             SELECT $1, fields, search_text, creator, city, caption, copyright, false FROM iptc \
+             WHERE asset_id = ANY($2) AND fields <> '{}' ORDER BY asset_id LIMIT 1 \
              ON CONFLICT DO NOTHING",
         )
         .bind(keeper)

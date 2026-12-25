@@ -29,7 +29,7 @@ use serde_json::Value;
 pub const BACKUP_EXT: &str = "redlnxbackup";
 /// Up to schema 4, the bundle folder's name and the manifest's `format`.
 pub const NAME_BEFORE_SCHEMA_5: &str = ".RedLnxCatalog";
-pub const BUNDLE_SCHEMA_VERSION: u32 = 7;
+pub const BUNDLE_SCHEMA_VERSION: u32 = 8;
 pub const MANIFEST_FILE: &str = "manifest.json";
 pub const DATA_FILE: &str = "catalog.json";
 pub const STYLE_LIBRARY_FILE: &str = "style-library.json";
@@ -166,6 +166,12 @@ pub const TABLE_INVENTORY: &[TableInventory] = &[
         "XMP keyword projection"
     ),
     table!("gps", false, Rebuildable, "EXIF/XMP projection"),
+    table!(
+        "iptc",
+        true,
+        Database,
+        "catalog-only IPTC rows (no sidecar carrier); XMP-backed rows remain rebuildable"
+    ),
     table!(
         "develop",
         true,

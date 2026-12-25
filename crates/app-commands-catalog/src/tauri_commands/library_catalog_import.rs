@@ -92,6 +92,7 @@ pub async fn library_import_lrcats(
     if control().running.swap(true, Ordering::SeqCst) {
         return Err("a Lightroom catalog import is already running".to_string());
     }
+    super::library_iptc::park_backfill();
     publish(
         &app,
         CatalogImportJobProgress {
@@ -185,6 +186,8 @@ pub async fn library_import_lrcats(
         progress.failed = progress.failed.max(1);
         publish(&app, progress);
         tracing::error!(%error, "Lightroom catalog batch import failed");
+    } else {
+        super::library_iptc::maybe_start_backfill(app.clone());
     }
     outcome
 }
@@ -241,6 +244,7 @@ pub async fn library_import_lrcat_scoped(
     app: tauri::AppHandle,
     request: ScopedCatalogImportRequest,
 ) -> Result<redlnx_catalog::ImportReport, String> {
+    super::library_iptc::park_backfill();
     let quota = governor().acquire(JobKind::Import).await;
     let placement = app
         .state::<crate::state::AppState>()
@@ -283,6 +287,7 @@ pub async fn library_import_lrcat_scoped(
     .map_err(|error| error.to_string())?;
     emit_import_carriers(&pool).await?;
     super::library::invalidate_facet_vocab();
+    super::library_iptc::maybe_start_backfill(app.clone());
     Ok(report)
 }
 

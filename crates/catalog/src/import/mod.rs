@@ -38,6 +38,7 @@ mod develop_fallback;
 mod develop_reset;
 pub mod flags;
 mod history;
+mod iptc;
 mod map;
 mod reuse;
 mod scope;
@@ -46,6 +47,7 @@ mod source;
 mod sync;
 mod sync_collections;
 mod sync_exif;
+mod sync_iptc;
 pub(crate) mod variants;
 
 use std::path::{Path, PathBuf};
@@ -360,6 +362,7 @@ pub async fn import_lrcat_scoped_with_options_and_progress(
     })
     .await?;
     mapped.files = stat_files(std::mem::take(&mut mapped.files), parse_threads).await?;
+    let iptc_rows = iptc::of_mapped(lrcat_path, &mapped).await?;
     let map_secs = map_started.elapsed().as_secs_f64();
 
     on_stage(ImportStage::Insert);
@@ -374,6 +377,7 @@ pub async fn import_lrcat_scoped_with_options_and_progress(
     bulk::insert_metadata(&mut tx, &mapped.metadata).await?;
     bulk::insert_ratings_flags(&mut tx, &mapped.flags).await?;
     bulk::insert_gps(&mut tx, &mapped.gps).await?;
+    bulk::insert_iptc(&mut tx, &iptc_rows).await?;
     bulk::insert_keywords(&mut tx, &mapped.keywords).await?;
     bulk::insert_asset_keywords(&mut tx, &mapped.asset_keywords).await?;
     bulk::insert_collections(&mut tx, &mapped.collections).await?;
@@ -383,6 +387,8 @@ pub async fn import_lrcat_scoped_with_options_and_progress(
     bulk::insert_stacks(&mut tx, &mapped.stacks).await?;
     bulk::insert_stack_members(&mut tx, &mapped.stack_members).await?;
     source::insert_asset_sources(&mut tx, source_id, &mapped.asset_sources).await?;
+    let master_ids = iptc::master_external_ids(&mapped);
+    bulk::seed_iptc_baselines(&mut tx, source_id, &master_ids, &iptc_rows).await?;
     source::insert_collection_sources(&mut tx, source_id, &mapped.collection_sources).await?;
     source::insert_collection_member_sources(&mut tx, source_id, &mapped.collection_member_sources)
         .await?;

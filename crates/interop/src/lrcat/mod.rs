@@ -35,6 +35,7 @@
 //! - [`provenance_columns`] — edit-provenance columns (develop flag, touchTime,
 //!   virtual-copy master/name)
 //! - [`camera_metadata`] — per-image camera metadata harvesting
+//! - [`iptc`] — per-image IPTC fields
 //! - [`summaries`] — collection & folder summaries
 //! - [`blob_parse`] — low-level Lua-table / XMP-setting extractors
 //! - [`adjustments`] — `parse_adjustments` + direct Lua/XMP develop-settings parsing
@@ -51,6 +52,7 @@ mod develop_records;
 mod geometry;
 mod history;
 mod images;
+mod iptc;
 mod keywords;
 mod masks;
 mod metadata_filter;
@@ -62,7 +64,10 @@ mod summaries;
 mod types;
 
 pub use adjustments::parse_adjustments;
-pub use catalog::parse_capture_time;
+pub use catalog::{
+    LRCAT_OPEN_IN_LIGHTROOM_MARKER, is_catalog_locked, is_open_in_lightroom_error,
+    parse_capture_time,
+};
 pub use collections::load_collection_tree;
 pub use develop_records::{
     load_develop_records, load_develop_records_filtered,
@@ -75,6 +80,10 @@ pub use history::{
     scan_history_steps_for_images,
 };
 pub use images::{load_image_index, orientation_exif_from_lr_code};
+pub use iptc::{
+    MAX_XMP_PACKET_DECOMPRESSED_BYTES, RawXmpPayload, STRUCTURED_IPTC_KEYS,
+    load_additional_xmp_blobs, load_image_iptc, load_image_iptc_batch, parse_lrcat_xmp_iptc,
+};
 pub use keywords::load_keyword_tree;
 pub use poison::detect_training_poison_reason;
 pub use snapshot::load_catalog_snapshot;

@@ -21,14 +21,17 @@
 //    A. Gramsci
 //
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use redlnx_xmp::IptcFields;
 use serde_json::Value;
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::backup::model::{CatalogBackupData, RestoreMode, TableCount, TableDump};
 use crate::error::{CatalogError, Result};
+use crate::iptc::{index_columns, sanitize_fields};
+use crate::path_text::canonical_path_text;
 
 struct DumpSpec {
     name: &'static str,
@@ -38,7 +41,11 @@ struct DumpSpec {
 
 /// Tables that can outgrow one jsonb value (256 MB): their `sql` returns one
 /// jsonb row per table row, gathered here instead of by `jsonb_agg`.
-const ROW_WISE: &[&str] = &["catalog_asset_source", "catalog_collection_member_source"];
+const ROW_WISE: &[&str] = &[
+    "catalog_asset_source",
+    "catalog_collection_member_source",
+    "iptc_catalog",
+];
 
 /// Rows per insert on restore, well under the jsonb limit of one parameter.
 const RESTORE_CHUNK: usize = 20_000;
@@ -149,6 +156,11 @@ const DUMP_SPECS: &[DumpSpec] = &[
         source_table: "catalog_collection_member_source",
         sql: "SELECT to_jsonb(x) FROM (SELECT m.*, encode(f.content_fingerprint, 'hex') AS _asset_fingerprint FROM catalog_collection_member_source m JOIN asset a ON a.id = m.asset_id LEFT JOIN file f ON f.id = COALESCE(a.primary_file_id, (SELECT id FROM file WHERE asset_id = a.id ORDER BY kind LIMIT 1))) x ORDER BY x.source_id, x.external_collection_id, x.external_image_global_id",
     },
+    DumpSpec {
+        name: "iptc_catalog",
+        source_table: "iptc",
+        sql: "SELECT to_jsonb(x) FROM (SELECT i.asset_id, i.fields, encode(f.content_fingerprint, 'hex') AS _asset_fingerprint, f.path AS _asset_path FROM iptc i JOIN asset a ON a.id = i.asset_id LEFT JOIN file f ON f.id = COALESCE(a.primary_file_id, (SELECT id FROM file WHERE asset_id = a.id ORDER BY kind LIMIT 1)) WHERE NOT i.in_xmp AND i.fields <> '{}'::jsonb) x ORDER BY x.asset_id",
+    },
 ];
 
 pub async fn estimate_tables(pool: &PgPool) -> Result<Vec<TableCount>> {
@@ -157,6 +169,10 @@ pub async fn estimate_tables(pool: &PgPool) -> Result<Vec<TableCount>> {
         let sql = if spec.name == "native_develop" {
             "SELECT COUNT(*)::bigint, COALESCE(SUM(pg_column_size(t)), 0)::bigint \
              FROM develop t WHERE adjustments->>'source' = 'native-redlnx'"
+                .to_string()
+        } else if spec.name == "iptc_catalog" {
+            "SELECT COUNT(*)::bigint, COALESCE(SUM(pg_column_size(t)), 0)::bigint \
+             FROM iptc t WHERE NOT t.in_xmp AND t.fields <> '{}'::jsonb"
                 .to_string()
         } else {
             format!(
@@ -222,6 +238,12 @@ pub async fn restore_data(
         sqlx::query("DELETE FROM develop WHERE adjustments->>'source' = 'native-redlnx'")
             .execute(&mut *tx)
             .await?;
+        // A backup from before the table says nothing of it.
+        if tables.iter().any(|dump| dump.table == "iptc_catalog") {
+            sqlx::query("DELETE FROM iptc WHERE NOT in_xmp")
+                .execute(&mut *tx)
+                .await?;
+        }
         // The lrcat source registry stays: a source already here keeps its id
         // (`adopt_sources`); only its links are replaced.
         for table in [
@@ -261,6 +283,13 @@ pub async fn restore_data(
             conflicts += skipped;
             continue;
         }
+        if dump.table == "iptc_catalog" {
+            let before = row_count(&dump.rows);
+            let affected = restore_catalog_iptc(&mut tx, &dump.rows).await?;
+            restored += affected;
+            conflicts += before.saturating_sub(affected);
+            continue;
+        }
         let before = row_count(&dump.rows);
         let affected = restore_table(&mut tx, dump).await?;
         restored += affected;
@@ -272,7 +301,7 @@ pub async fn restore_data(
 
 fn migrate_data(tables: &mut [TableDump], schema_version: u32) -> Result<()> {
     match schema_version {
-        1..=7 => Ok(()),
+        1..=8 => Ok(()),
         0 => {
             for table in tables {
                 if !table.rows.is_array() {
@@ -337,6 +366,9 @@ async fn remap_portable_rows(
             dump.table
         )));
     };
+    if dump.table == "iptc_catalog" {
+        return remap_iptc_catalog_rows(pool, rows).await;
+    }
     let links = dump.table.starts_with("catalog_") && dump.table != "catalog_source";
     let mut unmatched = 0u64;
     let mut keep = Vec::with_capacity(rows.len());
@@ -592,6 +624,139 @@ async fn file_path_for_fingerprint(
     .fetch_optional(pool)
     .await?;
     Ok(row.map(|(path,)| path))
+}
+
+async fn remap_iptc_catalog_rows(pool: &PgPool, rows: &mut Vec<Value>) -> Result<u64> {
+    if rows.is_empty() {
+        return Ok(0);
+    }
+    let file_rows: Vec<(Uuid, Option<String>, String)> = sqlx::query_as(
+        "SELECT asset_id, encode(content_fingerprint, 'hex'), path \
+         FROM file ORDER BY kind, id",
+    )
+    .fetch_all(pool)
+    .await?;
+    let existing_assets: HashSet<Uuid> = sqlx::query_scalar::<_, Uuid>("SELECT id FROM asset")
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect();
+    let mut by_fingerprint: HashMap<String, Uuid> = HashMap::new();
+    let mut by_path: HashMap<String, Uuid> = HashMap::new();
+    for (asset_id, fingerprint, path) in file_rows {
+        if let Some(fp) = fingerprint {
+            by_fingerprint.entry(fp).or_insert(asset_id);
+        }
+        by_path
+            .entry(canonical_path_text(&path))
+            .or_insert(asset_id);
+    }
+
+    let mut unmatched = 0u64;
+    let mut keep = Vec::with_capacity(rows.len());
+    for mut row in rows.drain(..) {
+        let resolved = row
+            .get("_asset_fingerprint")
+            .and_then(Value::as_str)
+            .map(|fp| fp.strip_prefix("blake3:").unwrap_or(fp))
+            .and_then(|hex| by_fingerprint.get(hex).copied())
+            .or_else(|| {
+                row.get("_asset_path")
+                    .and_then(Value::as_str)
+                    .and_then(|path| by_path.get(&canonical_path_text(path)).copied())
+            })
+            .or_else(|| {
+                row.get("asset_id")
+                    .and_then(Value::as_str)
+                    .and_then(|id| Uuid::parse_str(id).ok())
+                    .filter(|id| existing_assets.contains(id))
+            });
+        match resolved {
+            Some(asset_id) => {
+                row["asset_id"] = Value::String(asset_id.to_string());
+                keep.push(row);
+            }
+            None => unmatched += 1,
+        }
+    }
+    *rows = keep;
+    Ok(unmatched)
+}
+
+async fn restore_catalog_iptc(tx: &mut Transaction<'_, Postgres>, rows: &Value) -> Result<u64> {
+    let Some(rows) = rows.as_array() else {
+        return Err(CatalogError::Invalid(
+            "iptc_catalog is not an array".to_string(),
+        ));
+    };
+    if rows.is_empty() {
+        return Ok(0);
+    }
+    let mut parsed: Vec<(Uuid, IptcFields)> = Vec::with_capacity(rows.len());
+    let mut seen = HashSet::with_capacity(rows.len());
+    for row in rows {
+        let Some(asset_id) = row
+            .get("asset_id")
+            .and_then(Value::as_str)
+            .and_then(|id| Uuid::parse_str(id).ok())
+        else {
+            continue;
+        };
+        if !seen.insert(asset_id) {
+            continue;
+        }
+        let Some(fields_value) = row.get("fields") else {
+            continue;
+        };
+        let Ok(fields) = serde_json::from_value::<IptcFields>(fields_value.clone()) else {
+            continue;
+        };
+        let clean = sanitize_fields(&fields);
+        if !clean.is_empty() {
+            parsed.push((asset_id, clean));
+        }
+    }
+    let mut affected = 0u64;
+    for chunk in parsed.chunks(RESTORE_CHUNK) {
+        let mut ids = Vec::with_capacity(chunk.len());
+        let mut jsons = Vec::with_capacity(chunk.len());
+        let mut search_texts = Vec::with_capacity(chunk.len());
+        let mut creators = Vec::with_capacity(chunk.len());
+        let mut cities = Vec::with_capacity(chunk.len());
+        let mut captions = Vec::with_capacity(chunk.len());
+        let mut copyrights = Vec::with_capacity(chunk.len());
+        for (asset_id, fields) in chunk {
+            let cols = index_columns(fields);
+            ids.push(*asset_id);
+            jsons.push(serde_json::to_value(fields)?);
+            search_texts.push(cols.search_text);
+            creators.push(cols.creator);
+            cities.push(cols.city);
+            captions.push(cols.caption);
+            copyrights.push(cols.copyright);
+        }
+        affected += sqlx::query(
+            "INSERT INTO iptc (asset_id, fields, search_text, creator, city, caption, copyright, in_xmp) \
+             SELECT v.asset_id, v.fields, \
+                    normalize(v.search_text, NFC), normalize(v.creator, NFC), \
+                    normalize(v.city, NFC), normalize(v.caption, NFC), \
+                    normalize(v.copyright, NFC), false \
+             FROM unnest($1::uuid[], $2::jsonb[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[]) \
+                  AS v(asset_id, fields, search_text, creator, city, caption, copyright) \
+             ON CONFLICT (asset_id) DO NOTHING",
+        )
+        .bind(&ids)
+        .bind(&jsons)
+        .bind(&search_texts)
+        .bind(&creators)
+        .bind(&cities)
+        .bind(&captions)
+        .bind(&copyrights)
+        .execute(&mut **tx)
+        .await?
+        .rows_affected();
+    }
+    Ok(affected)
 }
 
 async fn restore_collection_flags(

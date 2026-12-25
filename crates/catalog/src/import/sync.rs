@@ -45,7 +45,8 @@ use super::map::MappedImport;
 use super::scope::{LrcatImportScope, apply_scope};
 use super::sync_collections::{self, CollectionChange, CollectionUndo};
 use super::sync_exif::{self, ExifChange, ExifSummary, ExifUndo};
-use super::{bulk, flags, map, source};
+use super::sync_iptc::{self, IptcChange, IptcSummary, IptcUndo};
+use super::{bulk, flags, iptc, map, source};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -274,6 +275,9 @@ struct PersistedSyncPlan {
     /// an older binary stays applicable, just without this category.
     #[serde(default)]
     exif_summary: ExifSummary,
+    /// Absent in plans persisted before IPTC sync existed.
+    #[serde(default)]
+    iptc_summary: IptcSummary,
 }
 
 /// One file an apply overwrote. Stored in `lrcat_sync_file_backup`; runs from
@@ -335,6 +339,8 @@ struct SyncUndoData {
     collections: Vec<CollectionUndo>,
     #[serde(default)]
     exif: Vec<ExifUndo>,
+    #[serde(default)]
+    iptc: Vec<IptcUndo>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -474,16 +480,26 @@ impl Store {
                     .install(|| plan_assets(&snapshot, &links, &develop_by_image, &existing_assets))
             })
         };
-        let (assets, (collection_changes, collection_conflicts), (exif_changes, exif_conflicts)) =
-            tokio::try_join!(
-                async {
-                    assets
-                        .await
-                        .map_err(|error| CatalogError::LrcatRead(error.to_string()))
-                },
-                sync_collections::prepare(self, source_id, &snapshot),
-                sync_exif::prepare(&self.pool, source_id, &snapshot),
-            )?;
+        let (
+            assets,
+            (collection_changes, collection_conflicts),
+            (exif_changes, exif_conflicts),
+            (iptc_changes, iptc_conflicts, iptc_hash),
+        ) = tokio::try_join!(
+            async {
+                assets
+                    .await
+                    .map_err(|error| CatalogError::LrcatRead(error.to_string()))
+            },
+            sync_collections::prepare(self, source_id, &snapshot),
+            sync_exif::prepare(&self.pool, source_id, &snapshot),
+            sync_iptc::prepare(
+                &self.pool,
+                source_id,
+                Path::new(&source_row.normalized_path),
+                &snapshot,
+            ),
+        )?;
         let AssetPlan {
             changes,
             mut conflicts,
@@ -503,6 +519,11 @@ impl Store {
         counts.conflicts += exif_conflicts.len();
         conflicts.extend(exif_conflicts);
         drop(exif_changes);
+        let iptc_summary = sync_iptc::summarize(&iptc_changes, &iptc_conflicts, iptc_hash);
+        counts.metadata_changes += iptc_summary.changed;
+        counts.conflicts += iptc_conflicts.len();
+        conflicts.extend(iptc_conflicts);
+        drop(iptc_changes);
 
         let run_id = Uuid::now_v7();
         let persisted = PersistedSyncPlan {
@@ -518,6 +539,7 @@ impl Store {
             asset_changes: changes,
             collection_changes,
             exif_summary,
+            iptc_summary,
         };
         sqlx::query(
             "INSERT INTO lrcat_sync_run \
@@ -582,7 +604,7 @@ impl Store {
             return Err(error);
         }
 
-        let exif_changes =
+        let (exif_changes, iptc_changes) =
             match ensure_local_plan_is_fresh(&self.pool, &plan, selection, &snapshot).await {
                 Ok(changes) => changes,
                 Err(error) => {
@@ -612,6 +634,10 @@ impl Store {
             } else {
                 None
             };
+            let iptc_rows = match &mapped {
+                Some((mapped, _)) => iptc::of_mapped(Path::new(&plan.source_path), mapped).await?,
+                None => Vec::new(),
+            };
             // Sidecars are written before the transaction opens, so the file I/O
             // does not hold user-edited rows locked; a later failure restores them.
             for change in &plan.asset_changes {
@@ -625,6 +651,8 @@ impl Store {
                     write_develop(&change.path, written, change.exif_orientation)?;
                 }
             }
+            let mut iptc_decisions = sync_iptc::decide(&iptc_changes, selection);
+            sync_iptc::write_sidecars(&mut iptc_decisions, &mut backups, cancel)?;
             let mut tx = self.pool.begin().await?;
 
             let new_asset_ids = if let Some((mapped, preexisting_asset_ids)) = mapped {
@@ -635,6 +663,21 @@ impl Store {
                     &preexisting_asset_ids,
                 );
                 insert_mapped_sync(&mut tx, plan.source_id, &mapped, selection).await?;
+                bulk::insert_iptc(&mut tx, &iptc_rows).await?;
+                let master_ids = iptc::master_external_ids(&mapped);
+                bulk::seed_iptc_baselines(&mut tx, plan.source_id, &master_ids, &iptc_rows).await?;
+                if let Some(min_id) = master_ids.iter().copied().min() {
+                    sqlx::query(
+                        "UPDATE catalog_source \
+                         SET iptc_xmp_done = false, \
+                             iptc_xmp_cursor = LEAST(iptc_xmp_cursor, $2) \
+                         WHERE id = $1",
+                    )
+                    .bind(plan.source_id)
+                    .bind(min_id.saturating_sub(1))
+                    .execute(&mut *tx)
+                    .await?;
+                }
                 report.new_photos = ids.len();
                 ids
             } else {
@@ -707,6 +750,12 @@ impl Store {
             report.conflicts_kept += collection_conflicts_kept;
 
             cancelled()?;
+            let iptc = sync_iptc::apply_db(&mut tx, plan.source_id, &iptc_decisions).await?;
+            report.metadata_applied += iptc.applied;
+            report.conflicts_kept += iptc.kept;
+            let iptc_undo = iptc.undo;
+
+            cancelled()?;
             let exif = sync_exif::apply(&mut tx, plan.source_id, &exif_changes, selection).await?;
             report.exif_applied = exif.applied;
             report.conflicts_kept += exif.kept.len();
@@ -728,6 +777,7 @@ impl Store {
                 new_asset_ids,
                 collections: collection_undo,
                 exif: exif_undo,
+                iptc: iptc_undo,
             };
             insert_file_backups(&mut tx, run_id, &backups.files).await?;
             sqlx::query(
@@ -828,6 +878,7 @@ impl Store {
         }
         sync_collections::restore(&mut tx, source_id, &undo.collections).await?;
         sync_exif::restore(&mut tx, source_id, &undo.exif).await?;
+        sync_iptc::restore(&mut tx, source_id, &undo.iptc).await?;
         if !undo.new_asset_ids.is_empty() {
             sqlx::query("DELETE FROM asset WHERE id = ANY($1)")
                 .bind(&undo.new_asset_ids)
@@ -840,9 +891,16 @@ impl Store {
         // The run is never marked undone over unrestored files.
         restore_files(&undo.files)?;
         tx.commit().await?;
+        let restored_base_assets: HashSet<Uuid> =
+            undo.assets.iter().map(|asset| asset.asset_id).collect();
+        let extra_iptc_assets = undo
+            .iptc
+            .iter()
+            .filter(|entry| entry.touched && !restored_base_assets.contains(&entry.asset_id))
+            .count();
         Ok(LrcatSyncUndoReport {
             run_id,
-            restored_assets: undo.assets.len(),
+            restored_assets: undo.assets.len() + extra_iptc_assets,
             removed_new_photos: undo.new_asset_ids.len(),
             restored_files: undo.files.len(),
         })
@@ -1539,14 +1597,14 @@ async fn claim_run(pool: &sqlx::PgPool, run_id: Uuid) -> Result<()> {
     Ok(())
 }
 
-/// Returns the EXIF changes to apply: recomputed here, against current local
-/// state, and accepted only if they still summarize to what was reviewed.
+/// Returns the EXIF and IPTC changes to apply: recomputed here, against current
+/// local state, and accepted only if they still summarize to what was reviewed.
 async fn ensure_local_plan_is_fresh(
     pool: &sqlx::PgPool,
     plan: &PersistedSyncPlan,
     selection: &LrcatSyncSelection,
     snapshot: &LrcatSnapshot,
-) -> Result<Vec<ExifChange>> {
+) -> Result<(Vec<ExifChange>, Vec<IptcChange>)> {
     // One read of every link, not a round-trip per change (a plan can hold
     // one change per photo). Sidecars open only for changes with a delta.
     let rows = load_asset_links(pool, plan.source_id).await?;
@@ -1598,15 +1656,29 @@ async fn ensure_local_plan_is_fresh(
     }
     sync_collections::ensure_fresh(pool, plan.source_id, &plan.collection_changes, selection)
         .await?;
-    if !selection.exif {
-        return Ok(Vec::new());
-    }
-    let (exif_changes, exif_conflicts) = sync_exif::prepare(pool, plan.source_id, snapshot).await?;
-    sync_exif::verify_summary(
-        &sync_exif::summarize(&exif_changes, &exif_conflicts),
-        &plan.exif_summary,
-    )?;
-    Ok(exif_changes)
+    let exif_changes = if selection.exif {
+        let (changes, conflicts) = sync_exif::prepare(pool, plan.source_id, snapshot).await?;
+        sync_exif::verify_summary(
+            &sync_exif::summarize(&changes, &conflicts),
+            &plan.exif_summary,
+        )?;
+        changes
+    } else {
+        Vec::new()
+    };
+    let iptc_changes = if selection.metadata && !plan.iptc_summary.hash.is_empty() {
+        let (changes, conflicts, hash) =
+            sync_iptc::prepare(pool, plan.source_id, Path::new(&plan.source_path), snapshot)
+                .await?;
+        sync_iptc::verify_summary(
+            &sync_iptc::summarize(&changes, &conflicts, hash),
+            &plan.iptc_summary,
+        )?;
+        changes
+    } else {
+        Vec::new()
+    };
+    Ok((exif_changes, iptc_changes))
 }
 
 fn snapshot_for_roots(snapshot: &LrcatSnapshot, roots: &HashSet<String>) -> LrcatSnapshot {
@@ -1765,7 +1837,7 @@ async fn load_asset_undo(
     })
 }
 
-fn backup_once(backups: &mut FileBackups, raw_path: &str) -> Result<()> {
+pub(super) fn backup_once(backups: &mut FileBackups, raw_path: &str) -> Result<()> {
     let path = redlnx_xmp::resolve_sidecar_path(Path::new(raw_path));
     backup_file_once(backups, &path)
 }
@@ -1830,7 +1902,7 @@ fn write_metadata(raw_path: &str, state: &LrcatMetadataState) -> Result<()> {
         .map_err(xmp_write_error)
 }
 
-fn xmp_write_error(error: redlnx_common::PhotoStyleError) -> CatalogError {
+pub(super) fn xmp_write_error(error: redlnx_common::PhotoStyleError) -> CatalogError {
     match error {
         redlnx_common::PhotoStyleError::Io(error) => CatalogError::Io(error),
         error => CatalogError::Invalid(error.to_string()),

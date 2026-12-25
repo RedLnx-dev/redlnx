@@ -601,6 +601,15 @@ impl Store {
             .execute(&mut *tx)
             .await?;
         }
+        // The survivor's XMP does not hold them: its first edit writes them.
+        sqlx::query(
+            "UPDATE iptc SET asset_id = $1, in_xmp = false WHERE asset_id = $2 \
+             AND NOT EXISTS (SELECT 1 FROM iptc WHERE asset_id = $1)",
+        )
+        .bind(survivor)
+        .bind(donor)
+        .execute(&mut *tx)
+        .await?;
 
         let survivor_has_master: (bool,) = sqlx::query_as(
             "SELECT EXISTS (SELECT 1 FROM variant WHERE asset_id = $1 AND kind = 'master')",

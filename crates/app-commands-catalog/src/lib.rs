@@ -113,6 +113,11 @@ pub fn owns_command(command: &str) -> bool {
             | "library_asset_details"
             | "library_iptc"
             | "library_iptc_update"
+            | "library_iptc_backfill_start"
+            | "library_iptc_backfill_pause"
+            | "library_iptc_backfill_progress"
+            | "library_iptc"
+            | "library_iptc_update"
             | "library_keywords"
             | "library_keywords_update"
             | "library_map_extent"
@@ -202,6 +207,8 @@ pub fn owns_command(command: &str) -> bool {
             | "library_remove_from_catalog"
             | "library_fileops_plan"
             | "library_fileops_plan_folder"
+            | "library_rename_photos"
+            | "library_rename_scope"
             | "library_fileops_move"
             | "library_rename_photo"
             | "library_rename_photos"
@@ -344,6 +351,11 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::library_previews::library_previews_pause,
         tauri_commands::library_previews::library_previews_progress,
         tauri_commands::library_previews::library_previews_config_get,
+        tauri_commands::library_iptc::library_iptc,
+        tauri_commands::library_iptc::library_iptc_update,
+        tauri_commands::library_iptc::library_iptc_backfill_start,
+        tauri_commands::library_iptc::library_iptc_backfill_pause,
+        tauri_commands::library_iptc::library_iptc_backfill_progress,
         tauri_commands::library_previews::library_previews_config_set,
         tauri_commands::library_previews::library_previews_stats,
         tauri_commands::library_previews::library_previews_purge,
@@ -435,6 +447,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Syn
         tauri_commands::library_file_ops::library_relocate_apply,
         tauri_commands::library_missing_locate::library_missing_locate,
         tauri_commands::library_missing_locate::library_missing_locate_cancel,
+        tauri_commands::library_fileops_apply::library_rename_photos,
+        tauri_commands::library_fileops_plan::library_rename_scope,
         tauri_commands::library_missing_locate::library_relocate_apply_located,
         tauri_commands::library_missing_twins::library_missing_twins,
         tauri_commands::library_missing_twins::library_missing_twins_merge,
