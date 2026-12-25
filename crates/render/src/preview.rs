@@ -1988,6 +1988,7 @@ fn economic_cut_in(
         demosaic_sharpen: base.demosaic_sharpen,
         adj,
         detail_scale,
+        output_scale: detail_scale,
         frame: frame_context,
         iso: base.iso,
         sensor_to_buffer: base.sensor_to_buffer,
@@ -2583,6 +2584,7 @@ fn spatial_cut_in(
         demosaic_sharpen: false,
         adj,
         detail_scale,
+        output_scale: detail_scale,
         frame: crate::frame_context::FrameContext::full_frame(
             Some(base.native),
             frame.dimensions(),
@@ -4171,6 +4173,7 @@ fn tonescale_cut_in(
         demosaic_sharpen: base.demosaic_sharpen,
         adj,
         detail_scale,
+        output_scale: detail_scale,
         frame: window
             .and_then(|window| {
                 crate::frame_context::FrameContext::full_frame(Some(base.native), window.canvas)

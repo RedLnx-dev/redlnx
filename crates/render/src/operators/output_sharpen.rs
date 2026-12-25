@@ -37,23 +37,21 @@ use super::detail::DetailScale;
 use crate::filters::unsharp_luma_band_cancellable;
 use crate::pipeline::LinearImage;
 
-/// Apply output sharpening, resolution-aware.
+/// Apply output sharpening.
 ///
-/// `detail_scale` is the pipe scale (`render_long / native_long`, see
-/// [`DetailScale`]): the USM blur radius is a px parameter and is multiplied by
-/// it (darktable `sharpen.c`: `rad = radius * roi_in->scale / piece->iscale`),
-/// so a preset has the same effect on a preview as at export.
-///
-// Shown in the preview by design; an export-only output sharpening would gate
-// this call to the export path.
-pub fn apply(image: &mut LinearImage, out: &OutputSharpening, detail_scale: DetailScale) {
-    let _ = apply_cancellable(image, out, detail_scale, &|| false);
+/// The USM blur radius counts px of the file that leaves: `output_scale` is
+/// native at export, whatever the size asked for, and the pipe scale
+/// (`render_long / native_long`, see [`DetailScale`]) in a preview, which shows
+/// a preset as the full-size file will carry it (darktable `sharpen.c`:
+/// `rad = radius * roi_in->scale / piece->iscale`).
+pub fn apply(image: &mut LinearImage, out: &OutputSharpening, output_scale: DetailScale) {
+    let _ = apply_cancellable(image, out, output_scale, &|| false);
 }
 
 pub fn apply_cancellable(
     image: &mut LinearImage,
     out: &OutputSharpening,
-    detail_scale: DetailScale,
+    output_scale: DetailScale,
     should_abort: &(dyn Fn() -> bool + Sync),
 ) -> bool {
     if is_identity(out) {
@@ -66,8 +64,7 @@ pub fn apply_cancellable(
     if amount <= 0.0 {
         return !should_abort();
     }
-    // Resolution-aware px radius.
-    let radius = detail_scale.px(target_radius(out.target));
+    let radius = output_scale.px(target_radius(out.target));
     let detail_boost = (out.detail_boost.clamp(0.0, 100.0) / 100.0) * 0.5;
     let mask_thresh = (out.edge_masking.clamp(0.0, 100.0) / 100.0) * 0.05;
 

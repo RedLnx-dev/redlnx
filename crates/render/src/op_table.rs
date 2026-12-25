@@ -92,6 +92,10 @@ pub enum Cut {
 pub struct OpCtx<'a> {
     pub adj: &'a DevelopSettings,
     pub detail_scale: DetailScale,
+    /// The scale of the output sharpening's radius, a px count of the file
+    /// that leaves: native for an export at any size, `detail_scale` for a
+    /// preview, which stands for the full-size file.
+    pub output_scale: DetailScale,
     /// The frame this buffer belongs to: native extent, stage canvas and buffer
     /// region, so the transform crop spans resolve against the native extent.
     pub frame: crate::frame_context::FrameContext,
@@ -864,11 +868,11 @@ fn output_sharpen_apply(image: &mut LinearImage, ctx: &OpCtx) {
         output_sharpen::apply_cancellable(
             image,
             &ctx.adj.output_sharpening,
-            ctx.detail_scale,
+            ctx.output_scale,
             &|| cancel_probe.check(),
         );
     } else {
-        output_sharpen::apply(image, &ctx.adj.output_sharpening, ctx.detail_scale);
+        output_sharpen::apply(image, &ctx.adj.output_sharpening, ctx.output_scale);
     }
 }
 

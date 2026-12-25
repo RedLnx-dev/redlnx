@@ -539,6 +539,7 @@ fn frame_point_color_row_follows_color_grading_cpu_parity() {
         let op_ctx = redlnx_render::op_table::OpCtx {
             adj,
             detail_scale: redlnx_render::operators::detail::DetailScale::from_factor(1.0),
+            output_scale: redlnx_render::operators::detail::DetailScale::NATIVE,
             frame: redlnx_render::frame_context::FrameContext::unknown(),
             demosaic_sharpen: false,
             iso: None,

@@ -1128,6 +1128,7 @@ impl ExportChains {
         for run in &mut runs {
             run.bind_mask_rasters(ctx.rasters);
             run.bind_local_curves(ctx.local_curves.clone());
+            run.bind_output_scale(ctx.output_scale);
         }
         let mut tail = PlannedChains::new(runs, ResidentLifetime::Caller);
         // An op declaring more than the chain row asks again, after letting go

@@ -2066,6 +2066,7 @@ fn render_core_with_denoise_strength(
         ),
         adj,
         detail_scale,
+        output_scale: detail::DetailScale::NATIVE,
         frame: crate::frame_context::FrameContext::full_frame(native, (image.width, image.height)),
         iso: if frame.is_rendered_source() {
             None

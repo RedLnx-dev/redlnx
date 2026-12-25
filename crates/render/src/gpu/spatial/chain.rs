@@ -557,6 +557,16 @@ impl ChainRun {
         }
     }
 
+    /// [`crate::op_table::OpCtx::output_scale`], where it is not the scale the
+    /// run was planned at.
+    pub fn bind_output_scale(&mut self, output_scale: DetailScale) {
+        for op in &mut self.ops {
+            if let OpPayload::OutputSharpen { scale, .. } = op {
+                *scale = output_scale;
+            }
+        }
+    }
+
     /// The canvas a regional run's buffer is cut from: the rows that place
     /// or size pixels on the canvas (vignette, grain, the glow effects) read it instead of taking
     /// the buffer for the whole canvas.
