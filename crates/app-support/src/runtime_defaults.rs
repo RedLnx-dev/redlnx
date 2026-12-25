@@ -143,6 +143,14 @@ pub const LINUX_WEBGPU_ORT: PinnedArchive = PinnedArchive {
     bytes: 13_117_010,
 };
 
+/// The same core for arm64, on the same glibc.
+pub const LINUX_AARCH64_WEBGPU_ORT: PinnedArchive = PinnedArchive {
+    url: "https://github.com/RedLnx-deps/redlnx-runtime-deps/releases/download/v2-linux-arm64-runtime/redlnx-onnxruntime-linux-aarch64-webgpu-1.31.1-glibc2.28.tar.zst",
+    archive: "redlnx-onnxruntime-linux-aarch64-webgpu-1.31.1-glibc2.28.tar.zst",
+    sha256: "e400d2c9ba225cdc1997a084ac70038c5a7fa379ecf15fd0637df8dd85710912",
+    bytes: 15_532_895,
+};
+
 /// Microsoft's ONNX Runtime NuGet package (nuget.org keeps each version
 /// immutable), and the macOS arm64 core inside it: CoreML and WebGPU compiled
 /// in, minimum macOS 14.0.
@@ -153,3 +161,12 @@ pub const MACOS_ORT: PinnedArchive = PinnedArchive {
     bytes: 159_626_394,
 };
 pub const MACOS_ORT_DYLIB: &str = "runtimes/osx-arm64/native/libonnxruntime.dylib";
+/// The Intel Mac core, which that package does not hold: the same providers
+/// and minimum macOS, in the package's layout.
+pub const MACOS_X64_ORT: PinnedArchive = PinnedArchive {
+    url: "https://github.com/RedLnx-deps/redlnx-runtime-deps/releases/download/v2-macos-intel-runtime/redlnx-onnxruntime-macos-x64-webgpu-1.31.1.zip",
+    archive: "redlnx-onnxruntime-macos-x64-webgpu-1.31.1.zip",
+    sha256: "4d153a7fe731cfdad81a1a6f7cb3609e11c7bce6baf650143cd9fe6657b411dc",
+    bytes: 13_120_432,
+};
+pub const MACOS_X64_ORT_DYLIB: &str = "runtimes/osx-x64/native/libonnxruntime.dylib";

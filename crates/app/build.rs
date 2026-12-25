@@ -48,7 +48,10 @@ mod frontend_stage;
 
 #[path = "../app-support/src/runtime_defaults.rs"]
 mod runtime_defaults;
-use runtime_defaults::{DEFAULT_ORT_VERSION, MACOS_ORT, MACOS_ORT_DYLIB, WINDOWS_CUDA_ORT};
+use runtime_defaults::{
+    DEFAULT_ORT_VERSION, MACOS_ORT, MACOS_ORT_DYLIB, MACOS_X64_ORT, MACOS_X64_ORT_DYLIB,
+    WINDOWS_CUDA_ORT,
+};
 const WINDOWS_ORT_CORE: &str = "onnxruntime.dll";
 const REQUIRED_WINDOWS_WEBGPU_FILES: [&str; 3] =
     ["onnxruntime.dll", "webgpu_dawn.dll", "dxcompiler.dll"];
@@ -91,7 +94,7 @@ const VC_RUNTIME_DLLS: [(&str, &str); 5] = [
 const POSTGRESQL_VERSION: &str = "16.16.0";
 const PGVECTOR_RELEASE: &str = "0.16.105";
 /// (target, PostgreSQL package SHA-256, pgvector package SHA-256)
-const POSTGRESQL_PACKAGES: [(&str, &str, &str); 3] = [
+const POSTGRESQL_PACKAGES: [(&str, &str, &str); 5] = [
     (
         "x86_64-pc-windows-msvc",
         "4557b8251bb967c1c09eab57439fb2f1179d35c70debfc692fe637bb08d2f20c",
@@ -106,6 +109,16 @@ const POSTGRESQL_PACKAGES: [(&str, &str, &str); 3] = [
         "x86_64-unknown-linux-gnu",
         "f668fbc685cdcb71d6a82f57035bed7d97b059e2d8a1d3adf317ec36c5e861d2",
         "ffa189a117ad2e3a3b2f5d73ef3f8130db3e062d2e82063350dee5201798e922",
+    ),
+    (
+        "x86_64-apple-darwin",
+        "6bcc3f98c76fdb4b52bf4e59781308ea996058941566579a0961b3a25626b6bb",
+        "4b1d54d1098a13c9d98803bcc04cc3d2c1079f92c5f4580bfa1ec1eccadc3d8d",
+    ),
+    (
+        "aarch64-unknown-linux-gnu",
+        "05f13472e1da9df11e801fc7b1ad92408ba02fb6af7f7cbaffd346934a5e5b0a",
+        "3f7619b1c8bca8c0b1851a8420ef25e10ea027f9089d58586063f1cd0b9fc002",
     ),
 ];
 /// Shared libraries outside the load graph of `postgres`, `pg_ctl`, `initdb`
@@ -642,8 +655,8 @@ fn stage_windows_runtime() -> Result<(), String> {
     Ok(())
 }
 
-/// macOS ships neither the ONNX Runtime core (Microsoft's osx-arm64 build has
-/// CoreML compiled in) nor the Vulkan driver ncnn runs on, so the bundle
+/// macOS ships neither the ONNX Runtime core (CoreML is compiled into it, on
+/// Apple silicon and on Intel) nor the Vulkan driver ncnn runs on, so the bundle
 /// carries both: the core in `Resources/gen/runtime`, where the app looks for
 /// it, and MoltenVK in `Contents/Frameworks` (`bundle.macOS.frameworks`).
 fn stage_macos_runtime() -> Result<(), String> {
@@ -652,11 +665,12 @@ fn stage_macos_runtime() -> Result<(), String> {
     fs::create_dir_all(&downloads_dir)
         .map_err(|e| format!("failed to create download cache: {e}"))?;
 
-    let ort_archive = fetch_pinned(
-        MACOS_ORT.url,
-        &downloads_dir.join(MACOS_ORT.archive),
-        MACOS_ORT.sha256,
-    )?;
+    let (ort, ort_dylib) = if env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64") {
+        (MACOS_X64_ORT, MACOS_X64_ORT_DYLIB)
+    } else {
+        (MACOS_ORT, MACOS_ORT_DYLIB)
+    };
+    let ort_archive = fetch_pinned(ort.url, &downloads_dir.join(ort.archive), ort.sha256)?;
     let moltenvk_archive = fetch_pinned(
         &format!(
             "https://github.com/KhronosGroup/MoltenVK/releases/download/v{MOLTENVK_VERSION}/MoltenVK-macos.tar"
@@ -673,7 +687,7 @@ fn stage_macos_runtime() -> Result<(), String> {
     extract_zip_entries(
         &ort_archive,
         &[
-            (MACOS_ORT_DYLIB, runtime_dir.join("libonnxruntime.dylib")),
+            (ort_dylib, runtime_dir.join("libonnxruntime.dylib")),
             ("LICENSE", runtime_dir.join("LICENSE")),
             (
                 "ThirdPartyNotices.txt",
@@ -771,6 +785,23 @@ fn extract_zip_entries(archive_path: &Path, entries: &[(&str, PathBuf)]) -> Resu
     Ok(())
 }
 
+/// Where the pgvector package of `target` is published: upstream's compiled
+/// release, or RedLnx's own build for the targets that release leaves out.
+fn pgvector_url(target: &str) -> String {
+    let name = format!("pgvector-{target}-pg16.zip");
+    match target {
+        "x86_64-apple-darwin" => format!(
+            "https://github.com/RedLnx-deps/redlnx-runtime-deps/releases/download/v2-macos-intel-runtime/{name}"
+        ),
+        "aarch64-unknown-linux-gnu" => format!(
+            "https://github.com/RedLnx-deps/redlnx-runtime-deps/releases/download/v2-linux-arm64-runtime/{name}"
+        ),
+        _ => format!(
+            "https://github.com/portalcorp/pgvector_compiled/releases/download/v{PGVECTOR_RELEASE}/{name}"
+        ),
+    }
+}
+
 /// Stage the pinned PostgreSQL package and pgvector into `gen/postgresql`.
 /// `package.txt` records what was staged; a tree that matches it is kept.
 fn stage_postgresql() -> Result<(), String> {
@@ -801,11 +832,8 @@ fn stage_postgresql() -> Result<(), String> {
         &downloads_dir.join(format!("{postgresql_root}.tar.gz")),
         postgresql_sha256,
     )?;
-    let pgvector_name = format!("pgvector-{target}-pg16.zip");
     let pgvector_archive = fetch_pinned(
-        &format!(
-            "https://github.com/portalcorp/pgvector_compiled/releases/download/v{PGVECTOR_RELEASE}/{pgvector_name}"
-        ),
+        &pgvector_url(&target),
         &downloads_dir.join(format!("pgvector-{PGVECTOR_RELEASE}-{target}-pg16.zip")),
         pgvector_sha256,
     )?;

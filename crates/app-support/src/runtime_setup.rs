@@ -636,8 +636,8 @@ pub fn build_nr_execution_plan(
                     let backend = ShaderBackend::from_wgpu_label(&snapshot.backend);
                     NrAdapterIdentity {
                         name: snapshot.name,
-                        // Metal reports no PCI ids; the arm64 macOS build only
-                        // ever runs on an Apple GPU.
+                        // Metal reports no PCI ids, an Intel Mac's GPU
+                        // included: every Mac takes Apple's chain.
                         vendor: if backend == ShaderBackend::Metal {
                             AdapterVendor::Apple
                         } else {
@@ -1000,6 +1000,7 @@ fn is_offered_file(path: &Path, offered: &[&str]) -> bool {
 pub fn this_machine() -> hardware_offer::Machine {
     #[cfg(feature = "gpu")]
     let adapter = redlnx_render::gpu::probe::adapter_snapshot().map(|adapter| {
+        use crate::runtime_install::{RuntimeFlavour, supported_flavours};
         let vendor = hardware_offer::Vendor::from_pci(adapter.vendor);
         let nvidia = vendor == hardware_offer::Vendor::Nvidia;
         let compute_capability =
@@ -1007,10 +1008,15 @@ pub fn this_machine() -> hardware_offer::Machine {
         let nvidia_driver = nvidia
             .then(|| hardware_offer::nvidia_driver_branch(&adapter.driver))
             .flatten()
-            .filter(|_| redlnx_ml::runtime::cuda_driver_library_present());
+            .filter(|_| {
+                supported_flavours().contains(&RuntimeFlavour::Cuda)
+                    && redlnx_ml::runtime::cuda_driver_library_present()
+            });
         let amd = vendor == hardware_offer::Vendor::Amd;
         let amd_rdna3 = amd && hardware_offer::amd_rdna3_or_later(adapter.device);
-        let rocm_device = amd && redlnx_ml::migraphx::compute_device_accessible();
+        let rocm_device = amd
+            && supported_flavours().contains(&RuntimeFlavour::MiGraphX)
+            && redlnx_ml::migraphx::compute_device_accessible();
         (
             vendor,
             compute_capability,

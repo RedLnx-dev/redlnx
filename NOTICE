@@ -173,10 +173,10 @@ Third-party RAW decoding libraries
 Bundled catalog database server
 
 - PostgreSQL 16.16 (https://www.postgresql.org), the catalog's database server, shipped in the app's `postgresql/` folder: the `postgres`, `pg_ctl` and `initdb` programs, the server modules and `share/`. Binaries: theseus-rs/postgresql-binaries release 16.16.0 (https://github.com/theseus-rs/postgresql-binaries), unmodified; their build scripts are under the PostgreSQL Licence, Copyright (c) 2024, Theseus (`postgresql/LICENSE`). License: PostgreSQL Licence, text below.
-- pgvector (https://github.com/pgvector/pgvector), the vector similarity extension, in `postgresql/lib` and `postgresql/share/extension`: version 0.8.0 on Windows and macOS, 0.7.4 on Linux. Binaries: portalcorp/pgvector_compiled release v0.16.105 (https://github.com/portalcorp/pgvector_compiled), unmodified. License: PostgreSQL Licence, Portions Copyright (c) 1996-2024, PostgreSQL Global Development Group; Portions Copyright (c) 1994, The Regents of the University of California; same terms as below.
+- pgvector (https://github.com/pgvector/pgvector), the vector similarity extension, in `postgresql/lib` and `postgresql/share/extension`: version 0.8.0 on Windows, macOS and Linux arm64, 0.7.4 on Linux x64. Binaries: portalcorp/pgvector_compiled release v0.16.105 (https://github.com/portalcorp/pgvector_compiled), unmodified; on Intel Macs and Linux arm64, built by RedLnx and distributed in the `redlnx-runtime-deps` release repository. License: PostgreSQL Licence, Portions Copyright (c) 1996-2024, PostgreSQL Global Development Group; Portions Copyright (c) 1994, The Regents of the University of California; same terms as below.
 - Libraries the server loads, shipped as separate shared libraries beside it. Their upstream license texts ship in `postgresql/dependency-notices/`.
   - Windows (vcpkg builds): ICU 79 (Unicode License v3), OpenSSL 3 (Apache License 2.0), libxml2 and libxslt (MIT), zlib (zlib License), lz4 (BSD-2-Clause), zstd (BSD-3-Clause option of its BSD/GPL-2.0 dual license), GNU libiconv 1.19 as `iconv-2.dll` (LGPL-2.1-or-later, https://www.gnu.org/software/libiconv/). Its source is attached to every RedLnx release on GitHub: `libiconv-1.19.tar.gz`, the upstream release (SHA-256 `88dd96a8c0464eca144fc791ae60cd31cd8ee78321e67397e25fc095c4a19aa6`), and `libiconv-1.19-vcpkg-port.tar.gz`, the vcpkg port that built the DLL with its patches (https://github.com/microsoft/vcpkg/tree/d208d23cd962bdc2a61cc44f3cc64ed671ddc8bd/ports/libiconv).
-  - macOS (Homebrew builds): ICU 79 (Unicode License v3), OpenSSL 3 (Apache License 2.0), libxml2 and libxslt (MIT), lz4 (BSD-2-Clause), liblzma from xz (0BSD), zstd (BSD-3-Clause option). libiconv, zlib and libc++ are the system's.
+  - macOS (Homebrew builds): ICU 79, 78 on Intel (Unicode License v3), OpenSSL 3 (Apache License 2.0), libxml2 and libxslt (MIT), lz4 (BSD-2-Clause), liblzma from xz (0BSD), zstd (BSD-3-Clause option). libiconv, zlib and libc++ are the system's.
   - Linux (Debian 12 builds): ICU 72 (Unicode/ICU License), OpenSSL 3 (Apache License 2.0), MIT Kerberos libkrb5, libgssapi_krb5, libk5crypto and libkrb5support (MIT Kerberos License), libcom_err from e2fsprogs (MIT-style), OSSP uuid (MIT-style), libxml2 and libxslt (MIT), zlib (zlib License), lz4 (BSD-2-Clause), liblzma from xz (public domain), zstd (BSD-3-Clause option). libkeyutils, libstdc++ and libgcc_s are the system's: the `.deb` and `.rpm` depend on the distribution's packages.
 
 PostgreSQL Licence
@@ -706,9 +706,11 @@ Linux ONNX Runtime CUDA runtime
 
 Linux ONNX Runtime WebGPU/Vulkan runtime
 
-- RedLnx may download a pre-built Linux x64 ONNX Runtime runtime bundle from the `redlnx-runtime-deps` release repository to enable local GPU-accelerated inference through the ONNX Runtime WebGPU execution provider with the Dawn Vulkan backend.
+- RedLnx may download a pre-built Linux x64 or arm64 ONNX Runtime runtime bundle from the `redlnx-runtime-deps` release repository to enable local GPU-accelerated inference through the ONNX Runtime WebGPU execution provider with the Dawn Vulkan backend.
 - Current package: `redlnx-onnxruntime-linux-x64-webgpu-1.31.1-glibc2.28.tar.zst`
 - SHA256: `5ccc2d2cd3f81060762874337b40e739a4f5c6d65a9c55927891cc77528fc983`
+- arm64 package: `redlnx-onnxruntime-linux-aarch64-webgpu-1.31.1-glibc2.28.tar.zst`
+- SHA256: `e400d2c9ba225cdc1997a084ac70038c5a7fa379ecf15fd0637df8dd85710912`
 - The bundle includes ONNX Runtime `libonnxruntime.so` and `libonnxruntime_providers_shared.so` built from ONNX Runtime 1.31.1 with telemetry off, on AlmaLinux 8 (glibc 2.28); the WebGPU execution provider and Dawn are linked into `libonnxruntime.so`.
 - ONNX Runtime is licensed under the MIT License. The release archive includes ONNX Runtime `LICENSE` and `ThirdPartyNotices.txt` files with notices for bundled third-party components, including Dawn/WebGPU-related dependencies.
 - These runtime libraries are separate third-party binary artifacts and are not covered by the RedLnx AGPL-3.0 source-code license.
@@ -724,6 +726,7 @@ Linux AMD MIGraphX runtime
 macOS ONNX Runtime core
 
 - The macOS app bundles Microsoft's official ONNX Runtime 1.31.1 from the NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1 (`microsoft.ml.onnxruntime.1.31.1.nupkg`, SHA256 `6871ccbc97f3d5bdb4095a1dcec33aa78d56f6ed8de5980ef5fa1d9f2e7c679a`), downloaded at build time; `libonnxruntime.dylib` is the unmodified `runtimes/osx-arm64/native/libonnxruntime.dylib`, with the CoreML and WebGPU execution providers compiled in.
+- On Intel Macs the app bundles ONNX Runtime 1.31.1 built by RedLnx with the CoreML and WebGPU execution providers and telemetry off, `redlnx-onnxruntime-macos-x64-webgpu-1.31.1.zip` (SHA256 `4d153a7fe731cfdad81a1a6f7cb3609e11c7bce6baf650143cd9fe6657b411dc`) from the `redlnx-runtime-deps` release repository.
 - ONNX Runtime is licensed under the MIT License. Its `LICENSE` and `ThirdPartyNotices.txt` ship beside the core in `Contents/Resources/gen/runtime`.
 - This runtime library is a separate third-party binary artifact and is not covered by the RedLnx AGPL-3.0 source-code license.
 
@@ -754,7 +757,7 @@ Practical summary
 - `models/raw_denoiser_bayer.onnx`: upstream RawNIND Bayer-to-camera-RGB denoiser/demosaicer; same dual GPL-3.0 OR CC-BY-4.0 weights grant, redistributed under CC-BY-4.0; Bayer split CC0, X-Trans excluded. See the dedicated provenance note above and `models/raw_denoiser_bayer.LICENSE.txt`.
 - NVIDIA runtime DLLs (if downloaded): proprietary NVIDIA binaries, separate license; the TensorRT for RTX plugin itself is Apache-2.0
 - Linux ONNX Runtime WebGPU/Vulkan runtime (if downloaded): MIT-licensed ONNX Runtime binary bundle with included third-party notices
-- macOS app bundle: MIT-licensed ONNX Runtime core and Apache-2.0-licensed MoltenVK, unmodified upstream binaries with their licenses
+- macOS app bundle: MIT-licensed ONNX Runtime core (Microsoft's unmodified binary on Apple silicon, RedLnx's build on Intel) and Apache-2.0-licensed MoltenVK, an unmodified upstream binary, with their licenses
 - Windows installer: MIT-licensed ONNX Runtime core, the unmodified Microsoft binary with its license and third-party notices
 - User-generated style outputs: controlled by the user, subject to the origin of that user content
 

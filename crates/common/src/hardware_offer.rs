@@ -143,13 +143,14 @@ pub struct Gpu {
     /// NVIDIA only.
     pub compute_capability: Option<(u32, u32)>,
     /// NVIDIA only: [`nvidia_driver_branch`] of the adapter's driver; `None`
-    /// where CUDA's driver library does not load.
+    /// where CUDA's driver library does not load or no CUDA runtime is built
+    /// for the system.
     pub nvidia_driver: Option<u32>,
     /// AMD only: [`amd_rdna3_or_later`] of the PCI device id.
     pub amd_rdna3: bool,
     /// AMD on Linux: ROCm's compute device opens for this user, which
     /// MIGraphX computes through. A Flatpak sandbox does not expose it, and a
-    /// user outside its group is refused.
+    /// user outside its group is refused; arm64 has no MIGraphX runtime.
     pub rocm_device: bool,
     /// Device memory; ignored when `unified`.
     pub vram: u64,

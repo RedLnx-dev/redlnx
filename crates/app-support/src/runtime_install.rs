@@ -202,13 +202,18 @@ pub fn supported_flavours() -> &'static [RuntimeFlavour] {
             RuntimeFlavour::MiGraphX,
         ]
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_arch = "aarch64")))]
     {
         &[
             RuntimeFlavour::Cuda,
             RuntimeFlavour::MiGraphX,
             RuntimeFlavour::WebGpu,
         ]
+    }
+    // The CUDA and MIGraphX packages hold x86-64 libraries alone.
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    {
+        &[RuntimeFlavour::WebGpu]
     }
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
@@ -597,8 +602,8 @@ pub struct InstallOutcome {
 
 #[cfg(target_os = "linux")]
 use crate::runtime_defaults::{
-    LINUX_CUDA_LIBS, LINUX_CUDA_ORT, LINUX_CUDA_SONAMES, LINUX_MIGRAPHX_ORT, LINUX_WEBGPU_ORT,
-    PinnedArchive,
+    LINUX_AARCH64_WEBGPU_ORT, LINUX_CUDA_LIBS, LINUX_CUDA_ORT, LINUX_CUDA_SONAMES,
+    LINUX_MIGRAPHX_ORT, LINUX_WEBGPU_ORT, PinnedArchive,
 };
 #[cfg(target_os = "windows")]
 use crate::runtime_defaults::{
@@ -844,7 +849,15 @@ fn flavour_packages(flavour: RuntimeFlavour) -> Result<Vec<Package>, String> {
 
 #[cfg(target_os = "linux")]
 fn flavour_packages(flavour: RuntimeFlavour) -> Result<Vec<Package>, String> {
+    let webgpu = if cfg!(target_arch = "aarch64") {
+        &LINUX_AARCH64_WEBGPU_ORT
+    } else {
+        &LINUX_WEBGPU_ORT
+    };
     let packages = match flavour {
+        RuntimeFlavour::Cuda | RuntimeFlavour::MiGraphX if cfg!(target_arch = "aarch64") => {
+            return Err(format!("{} is an x86-64 runtime flavour", flavour.id()));
+        }
         // The first archive is the CUDA-flavoured ONNX Runtime; the others
         // are the CUDA and cuDNN user-space libraries it links against.
         RuntimeFlavour::Cuda => std::iter::once(&LINUX_CUDA_ORT)
@@ -864,11 +877,11 @@ fn flavour_packages(flavour: RuntimeFlavour) -> Result<Vec<Package>, String> {
             })
             .collect(),
         RuntimeFlavour::WebGpu => vec![Package {
-            archive_name: LINUX_WEBGPU_ORT.archive.to_string(),
-            url: LINUX_WEBGPU_ORT.url.to_string(),
+            archive_name: webgpu.archive.to_string(),
+            url: webgpu.url.to_string(),
             label: "Linux WebGPU/Vulkan runtime".to_string(),
-            sha256: LINUX_WEBGPU_ORT.sha256.to_string(),
-            bytes: LINUX_WEBGPU_ORT.bytes,
+            sha256: webgpu.sha256.to_string(),
+            bytes: webgpu.bytes,
             kind: PackageKind::OrtRuntime,
         }],
         RuntimeFlavour::MiGraphX => vec![Package {
