@@ -47,30 +47,53 @@ pub fn apply_app_icon(app: tauri::AppHandle, variant: String) -> Result<(), Stri
 }
 
 pub fn apply_saved(app: &tauri::AppHandle) {
-    let variant = app
-        .state::<AppState>()
-        .runtime_settings
-        .lock()
-        .map(|settings| settings.app_icon.clone())
-        .unwrap_or_default();
+    let variant = saved_variant(app);
     if let Err(error) = apply(app, &variant) {
         log_error(format!("app icon '{variant}' not applied: {error}"));
     }
 }
 
-fn apply(app: &tauri::AppHandle, variant: &str) -> Result<(), String> {
-    let png = variant_png(variant);
-    let icon = match png {
+/// Apply the saved desktop icon to one window right after it is created,
+/// without touching shortcuts or the Dock again.
+pub fn apply_saved_to_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
+    let variant = saved_variant(app);
+    match window_icon(app, &variant) {
+        Ok(Some(icon)) => {
+            if let Err(error) = window.set_icon(icon) {
+                log_error(format!(
+                    "app icon '{variant}' not applied to window: {error}"
+                ));
+            }
+        }
+        Ok(None) => {}
+        Err(error) => log_error(format!("app icon '{variant}' not loaded: {error}")),
+    }
+}
+
+fn saved_variant(app: &tauri::AppHandle) -> String {
+    app.state::<AppState>()
+        .runtime_settings
+        .lock()
+        .map(|settings| settings.app_icon.clone())
+        .unwrap_or_default()
+}
+
+fn window_icon<'a>(app: &'a tauri::AppHandle, variant: &str) -> Result<Option<Image<'a>>, String> {
+    match variant_png(variant) {
         Some(bytes) => {
             let rgba = image::load_from_memory(bytes)
                 .map_err(|error| error.to_string())?
                 .to_rgba8();
             let (width, height) = rgba.dimensions();
-            Some(Image::new_owned(rgba.into_raw(), width, height))
+            Ok(Some(Image::new_owned(rgba.into_raw(), width, height)))
         }
-        None => app.default_window_icon().cloned(),
-    };
-    if let Some(icon) = icon {
+        None => Ok(app.default_window_icon().cloned()),
+    }
+}
+
+fn apply(app: &tauri::AppHandle, variant: &str) -> Result<(), String> {
+    let png = variant_png(variant);
+    if let Some(icon) = window_icon(app, variant)? {
         for window in app.webview_windows().into_values() {
             window
                 .set_icon(icon.clone())

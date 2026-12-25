@@ -22,6 +22,7 @@
 //
 
 const STORAGE_KEY = 'redlnx.shortcuts.v1';
+const IS_MAC = /Mac/.test(globalThis.navigator?.userAgent ?? '');
 
 const ACTIONS = [
   { id: 'global.palette', labelKey: 'shortcuts.actions.palette', context: 'global', defaultShortcut: 'Ctrl+KeyK' },
@@ -34,6 +35,8 @@ const ACTIONS = [
   { id: 'global.selectFolders', labelKey: 'shortcuts.actions.selectFolders', context: 'global', defaultShortcut: 'Ctrl+KeyO' },
   { id: 'global.import', labelKey: 'home.importAction', context: 'global', defaultShortcut: '' },
   { id: 'global.print', labelKey: 'shortcuts.actions.print', context: 'global', defaultShortcut: 'Ctrl+KeyP' },
+  // F11 is reserved by macOS Show Desktop; Cmd+Shift+F is conflict-free across all presets.
+  { id: 'global.secondWindow', labelKey: 'shortcuts.actions.secondWindow', context: 'global', defaultShortcut: IS_MAC ? 'Ctrl+Shift+KeyF' : 'F11' },
   { id: 'global.dismiss', labelKey: 'shortcuts.actions.dismiss', context: 'global', defaultShortcut: 'Escape', hidden: true },
   { id: 'home.resumeDevelop', labelKey: 'shortcuts.actions.resumeDevelop', context: 'home', defaultShortcut: 'KeyD' },
   { id: 'cull.selectAll', labelKey: 'shortcuts.actions.selectAll', context: 'cull', defaultShortcut: 'Ctrl+KeyA' },
@@ -336,7 +339,7 @@ function equivalentShortcut(shortcut, event) {
 function answers(action, context, inDialog = false) {
   if (action.context === context) return true;
   if (action.context !== 'global' || context === DIALOG_CONTEXT) return false;
-  return !inDialog || action.id === 'global.dismiss';
+  return !inDialog || action.id === 'global.dismiss' || action.id === 'global.secondWindow';
 }
 
 function candidatesFor(shortcut, context, inDialog) {
@@ -433,6 +436,30 @@ export function registerShortcutHandler(id, handler) {
 export function executeShortcutAction(id) {
   const action = actionById.get(id);
   return action && action.kind !== 'hold' ? withOwnerSnapshot(() => runAction(action, 'press')) : false;
+}
+
+/// Dispatch a keydown forwarded from an auxiliary window against the allowed
+/// actions, honouring user overrides, presets, Numpad and active context.
+export function dispatchForwardedShortcut(event, allowedIds) {
+  const shortcut = eventShortcut(event);
+  if (!shortcut) return false;
+  return withOwnerSnapshot(() => {
+    const context = actionContext();
+    const inDialog = ownerIsDialog();
+    const assigned = (action) => Number(Object.hasOwn(overrides, action.id));
+    const candidates = ACTIONS.filter((candidate) =>
+      allowedIds.has(candidate.id) &&
+      candidate.kind !== 'hold' &&
+      equivalentShortcut(shortcutFor(candidate), event) &&
+      (candidate.id === 'global.secondWindow' || answers(candidate, context, inDialog)),
+    ).sort(
+      (left, right) =>
+        Number(right.context === context) - Number(left.context === context) ||
+        assigned(right) - assigned(left) ||
+        Number(shortcutFor(right) === shortcut) - Number(shortcutFor(left) === shortcut),
+    );
+    return candidates.some((action) => runAction(action, 'press', event));
+  });
 }
 
 export function releaseHeldShortcuts() {
@@ -613,7 +640,7 @@ export function resetAllShortcutOverrides() {
 }
 
 // Ctrl and Cmd are one modifier here; each system knows it by its own key.
-const CTRL_LABEL = /Mac/.test(globalThis.navigator?.userAgent ?? '') ? '⌘' : 'Ctrl';
+const CTRL_LABEL = IS_MAC ? '⌘' : 'Ctrl';
 
 export function formatShortcut(shortcut) {
   if (!shortcut) return '';

@@ -34,7 +34,7 @@
     supportsNativeTitleBarSetting,
   } from '../../features/settings/native-title-bar.js';
   import Button from '../atoms/Button.svelte';
-  import { t, navigateTo, onSectionChanged } from '../lib/shell-bridge.js';
+  import { EDIT_SECTIONS, t, navigateTo, onSectionChanged } from '../lib/shell-bridge.js';
   import { registerShortcutHandler } from '../lib/shortcut-bridge.js';
   import { openImport } from '../lib/library/library-ingress.svelte.js';
   import { jobsStore, refreshJobs, startJobsPolling } from '../lib/jobs-store.svelte.js';
@@ -44,6 +44,7 @@
   import DenoiseProgressModal from '../molecules/DenoiseProgressModal.svelte';
   import EngineCompileModal from '../molecules/EngineCompileModal.svelte';
   import { watchEngineCompile } from '../lib/engine-compile.js';
+  import { secondWindow, toggleSecondWindow, watchSecondWindow } from '../lib/second-window.svelte.js';
   import ImportModal from './ImportModal.svelte';
   import ContextMenu from '../molecules/ContextMenu.svelte';
   import TrainingLock from '../molecules/TrainingLock.svelte';
@@ -56,6 +57,7 @@
   import EditModeSwitch from '../molecules/EditModeSwitch.svelte';
 
   let active = $state('home');
+  const editing = $derived(Object.values(EDIT_SECTIONS).includes(active));
   let lang = $state(document.documentElement.lang || 'en');
   let jobsOpen = $state(false);
   let denoiseOpen = $state(false);
@@ -95,6 +97,7 @@
   // the listeners down and drop the events in between.
   $effect(() => untrack(() => startJobsPolling()));
   $effect(() => watchEngineCompile());
+  $effect(() => watchSecondWindow());
 
   // The user's logo from Settings > Appearance replaces the mark until restored.
   let userLogo = $state(logoSrc(readAppearance().logo));
@@ -167,6 +170,11 @@
       run: () => window.dispatchEvent(new CustomEvent('redlnx:batch-pick-folders')),
     }));
     cleanups.push(registerShortcutHandler('global.import', { run: () => openImport() }));
+    // It opens from the editor, and closes from anywhere.
+    cleanups.push(registerShortcutHandler('global.secondWindow', {
+      enabled: () => editing || secondWindow.open,
+      run: () => void toggleSecondWindow(),
+    }));
     return () => cleanups.forEach((cleanup) => cleanup());
   });
 </script>
@@ -234,8 +242,17 @@
     {/each}
   </nav>
 
-  <!-- The status chip lives in the footer bar (StatusBar); only settings stay here. -->
+  <!-- The status chip lives in the footer bar (StatusBar). -->
   <div class="system-tools">
+    {#if editing}
+      <button
+        class="btn-ghost btn-icon"
+        type="button"
+        aria-label={tr('secondWindow.toggle')}
+        aria-pressed={secondWindow.open}
+        onclick={toggleSecondWindow}
+      >{@html ICONS.monitor(18)}</button>
+    {/if}
     <button class="btn-ghost btn-icon" type="button" aria-label={tr('nav.settings')} onclick={() => navigateTo(settingsTarget)}>
       <svg viewBox="0 0 18 18" aria-hidden="true">
         <g fill="none" stroke="currentColor" stroke-linecap="round">
@@ -346,6 +363,9 @@
   .btn-icon:hover {
     color: var(--text-bright);
     background: var(--bg-subtle);
+  }
+  .btn-icon[aria-pressed='true'] {
+    color: var(--primary);
   }
   .system-tools svg {
     width: 18px;

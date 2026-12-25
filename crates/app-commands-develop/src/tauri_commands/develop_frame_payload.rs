@@ -24,12 +24,78 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // One render result has one transport; Rust owns eligibility and fallback.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
+
 #[cfg(feature = "gpu")]
 use tauri::Emitter;
 use tauri::{AppHandle, Manager};
 
 use crate::state::AppState;
 use crate::tauri_commands::render_frame_channel::FrameEnvelopeHeader;
+
+/// Keeps the compressed-route JPEG for the second window while that window is
+/// open. Zero allocations and zero locks while the second window is closed.
+static SECOND_WINDOW_OPEN: AtomicBool = AtomicBool::new(false);
+
+struct CompressedSlot {
+    photo_id: String,
+    edit: Option<(Vec<u8>, u32, u32)>,
+    baseline: Option<(Vec<u8>, u32, u32)>,
+}
+
+static COMPRESSED_SECOND: Mutex<Option<CompressedSlot>> = Mutex::new(None);
+
+pub fn set_second_window_open(open: bool) {
+    SECOND_WINDOW_OPEN.store(open, Ordering::Release);
+    if !open {
+        *COMPRESSED_SECOND
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = None;
+    }
+}
+
+pub fn latest_compressed_frame(photo_id: &str, before: bool) -> Option<(Vec<u8>, u32, u32)> {
+    let guard = COMPRESSED_SECOND
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let slot = guard.as_ref().filter(|slot| slot.photo_id == photo_id)?;
+    let chosen = if before {
+        slot.baseline.as_ref().or(slot.edit.as_ref())
+    } else {
+        slot.edit.as_ref()
+    };
+    chosen.cloned()
+}
+
+fn store_compressed_for_second(
+    photo_id: &str,
+    baseline: bool,
+    bytes: &[u8],
+    width: u32,
+    height: u32,
+) {
+    if !SECOND_WINDOW_OPEN.load(Ordering::Acquire) {
+        return;
+    }
+    let mut guard = COMPRESSED_SECOND
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let slot = match guard.as_mut() {
+        Some(slot) if slot.photo_id == photo_id => slot,
+        _ => guard.insert(CompressedSlot {
+            photo_id: photo_id.to_string(),
+            edit: None,
+            baseline: None,
+        }),
+    };
+    let entry = Some((bytes.to_vec(), width, height));
+    if baseline {
+        slot.baseline = entry;
+    } else {
+        slot.edit = entry;
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoutingReason {
@@ -264,6 +330,7 @@ pub fn deliver(
             )
         }
         DevelopFramePayload::Compressed { bytes, reason } => {
+            store_compressed_for_second(photo_id, baseline.is_some(), &bytes, width, height);
             let header = FrameEnvelopeHeader {
                 photo_id: photo_id.to_string(),
                 generation,
@@ -333,6 +400,10 @@ fn deliver_native(
     };
     match presented {
         Ok(report) => {
+            if report.disposition == PresentDisposition::SecondParked {
+                let _ = app.emit_to("second", "second-window://refined", photo_id);
+                return Ok(FrameDelivered::WithheldByTier);
+            }
             let withheld = matches!(
                 report.disposition,
                 PresentDisposition::WithheldByTier | PresentDisposition::WithheldNoBase

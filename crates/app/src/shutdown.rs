@@ -29,6 +29,10 @@ use tauri::Manager;
 static STARTED: AtomicBool = AtomicBool::new(false);
 static DRAINED: AtomicBool = AtomicBool::new(false);
 
+pub(crate) fn is_started() -> bool {
+    STARTED.load(Ordering::Acquire)
+}
+
 pub(crate) fn request(app: &tauri::AppHandle, api: &tauri::ExitRequestApi, code: Option<i32>) {
     if DRAINED.load(Ordering::Acquire) {
         return;
@@ -40,6 +44,11 @@ pub(crate) fn request(app: &tauri::AppHandle, api: &tauri::ExitRequestApi, code:
     tracing::info!("exit requested; draining render and collateral work");
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
+        let handle = app.clone();
+        let _ = tauri::async_runtime::spawn_blocking(move || {
+            crate::second_window::close_for_shutdown(&handle);
+        })
+        .await;
         let state = app.state::<crate::state::AppState>();
         crate::tauri_commands::render_session::shutdown_render_session(&state).await;
         let _ = tauri::async_runtime::spawn_blocking(redlnx_app::collateral_jobs::shutdown).await;

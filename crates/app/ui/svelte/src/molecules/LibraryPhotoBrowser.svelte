@@ -145,6 +145,7 @@
   } from '../lib/library/photo-sort.js';
   import {
     selectAllVisible,
+    selectionAnchor,
     selectionCount,
     isSelected,
     selectionKeyOf,
@@ -1851,8 +1852,77 @@
     suspend();
   }
 
+  function gridOrigin() {
+    if (cullShown) return 'cull';
+    return mode === 'search' ? 'search' : 'timeline';
+  }
+
+  function scrollGridAssetIntoView(asset, origin, index) {
+    const pad = 16;
+    if (origin === 'search' && searchScrollEl) {
+      const position = searchManager.positions[index];
+      if (!position) return;
+      const top = position.top + (searchHeaderEl?.offsetHeight || 0);
+      const bottom = top + position.height;
+      if (top < searchScrollEl.scrollTop) {
+        searchScrollEl.scrollTop = Math.max(0, top - pad);
+      } else if (bottom > searchScrollEl.scrollTop + searchScrollEl.clientHeight) {
+        searchScrollEl.scrollTop = Math.max(0, bottom - searchScrollEl.clientHeight + pad);
+      }
+      onSearchScroll();
+      return;
+    }
+    if (origin === 'timeline' && scrollEl) {
+      const key = selectionKeyOf(asset);
+      const section = sections.find((entry) => entry.assets?.some((item) => selectionKeyOf(item) === key));
+      if (!section?.manager || !section.assets) return;
+      if (geometryDirty || sectionGeometry.length !== sections.length) {
+        refreshSectionGeometry(scrollEl);
+      }
+      const geometry = sectionGeometry.find((entry) => entry.ym === section.ym);
+      const offset = section.assets.findIndex((item) => selectionKeyOf(item) === key);
+      const position = geometry && offset >= 0 ? section.manager.positions[offset] : null;
+      if (!position) return;
+      const top = geometry.top + position.top;
+      const bottom = top + position.height;
+      if (top < scrollEl.scrollTop) {
+        scrollEl.scrollTop = Math.max(0, top - pad);
+      } else if (bottom > scrollEl.scrollTop + scrollEl.clientHeight) {
+        scrollEl.scrollTop = Math.max(0, bottom - scrollEl.clientHeight + pad);
+      }
+      syncSections();
+      scheduleTimelineWork();
+    }
+  }
+
+  function stepGrid(delta) {
+    const origin = gridOrigin();
+    const list = visibleOrder(origin);
+    if (!list.length) return false;
+    const anchorKey = selectionAnchor.key;
+    let currentIndex = anchorKey ? list.findIndex((item) => selectionKeyOf(item) === anchorKey) : -1;
+    if (currentIndex < 0) {
+      currentIndex = list.findIndex((item) => isSelected(selectionKeyOf(item)));
+    }
+    const nextIndex = currentIndex < 0
+      ? (delta > 0 ? 0 : list.length - 1)
+      : Math.max(0, Math.min(list.length - 1, currentIndex + delta));
+    if (currentIndex >= 0 && nextIndex === currentIndex) return false;
+    const target = list[nextIndex];
+    selectAllVisible([target]);
+    setSelectionAnchor(target);
+    scrollGridAssetIntoView(target, origin, nextIndex);
+    if (origin === 'search' && nextIndex >= list.length - 6 && searchHasMore) {
+      void loadMoreSearch();
+    }
+    return true;
+  }
+
   $effect(() => {
     const visible = () => Boolean(gridRoot?.offsetParent) && !keyboardCaptured(gridRoot);
+    // On a resize handle the arrows size what it holds.
+    const stepping = () => visible() && (mode === 'timeline' || mode === 'search') && !cullAssist.compareSeries
+      && !document.activeElement?.closest('.column-resize-handle');
     const copyEnabled = () => Object.values(librarySelection.assets).filter(isEditablePhoto).length === 1;
     const pasteEnabled = () => hasClipboard && pasteTargetsFor(null).length > 0;
     const cleanups = [
@@ -1863,6 +1933,16 @@
           run: () => gradeFromKeyboard(gradingChange(kind, value)),
         }),
       ),
+      registerShortcutHandler('cull.previous', {
+        when: stepping,
+        enabled: () => visibleOrder(gridOrigin()).length > 0,
+        run: () => stepGrid(-1),
+      }),
+      registerShortcutHandler('cull.next', {
+        when: stepping,
+        enabled: () => visibleOrder(gridOrigin()).length > 0,
+        run: () => stepGrid(1),
+      }),
       registerShortcutHandler('cull.rename', {
         when: visible,
         enabled: () => Object.values(librarySelection.assets).some(isEditablePhoto),

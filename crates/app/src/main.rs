@@ -61,6 +61,7 @@ mod external_editor;
 mod media_watcher;
 #[cfg(target_os = "linux")]
 mod resource_telemetry;
+mod second_window;
 mod shutdown;
 mod smoke_test;
 pub(crate) use redlnx_app_commands_develop::state;
@@ -896,6 +897,8 @@ fn main() -> std::process::ExitCode {
         external_editor::choose_external_editor,
         external_editor::check_external_editor,
         external_editor::open_in_external_editor,
+        second_window::toggle_second_window,
+        second_window::second_window_frame,
     ];
 
     let app = tauri::Builder::default()
@@ -1009,6 +1012,9 @@ fn main() -> std::process::ExitCode {
     // Await native render/collateral work before silencing ORT teardown logs.
     // Dawn's device-lost callback must not reach destroyed tracing thread locals.
     app.run(move |app_handle, event| {
+        if crate::second_window::on_run_event(app_handle, &event) {
+            return;
+        }
         if let tauri::RunEvent::WindowEvent {
             label,
             event: tauri::WindowEvent::Destroyed,
@@ -1067,6 +1073,7 @@ fn main() -> std::process::ExitCode {
             crate::shutdown::request(app_handle, api, *code);
         }
         if matches!(event, tauri::RunEvent::Exit) {
+            crate::second_window::mark_shutting_down();
             redlnx_app::print_sheet::cleanup_print_session();
             redlnx_ml::begin_ort_shutdown();
             // macOS Quit (Cmd+Q) and a Windows session end reach Exit without

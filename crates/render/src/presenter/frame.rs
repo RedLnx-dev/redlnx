@@ -342,6 +342,26 @@ impl PresentedGpuFrame {
         Ok(images)
     }
 
+    /// A second handle on the same device allocation, for a reader that must
+    /// not hold the presenter.
+    pub fn share(&self) -> Self {
+        Self {
+            image: self.image.share(),
+            key: self.key.clone(),
+            source_quad: self.source_quad,
+            display_profile: self.display_profile,
+        }
+    }
+
+    /// The frame resampled on the device to fit inside `max_dim`, under the
+    /// key of the canvas it holds; the same pixels when it already fits.
+    pub fn fitted(&self, ctx: &GpuContext, max_dim: u32) -> Result<Self, String> {
+        let frame = self.share();
+        let image =
+            crate::gpu::spatial::resample_gpu::resize_resident(ctx, frame.image, max_dim)?.0;
+        Ok(Self { image, ..frame })
+    }
+
     pub fn scope_tap(&self) -> ScopeTapFrame {
         ScopeTapFrame {
             image: GpuImage {

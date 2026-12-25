@@ -178,6 +178,11 @@ export function bumpLibraryData({ folders = true } = {}) {
   window.dispatchEvent(new CustomEvent(DATA_CHANGED, { detail: { folders } }));
 }
 
+export function onLibraryDataChanged(listener) {
+  window.addEventListener(DATA_CHANGED, listener);
+  return () => window.removeEventListener(DATA_CHANGED, listener);
+}
+
 // The photo views' scope changed (the active workspace): they reload. Folder
 // counts and the collection tree do not depend on it.
 export function bumpLibraryScope() {

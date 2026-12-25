@@ -427,6 +427,9 @@ pub(crate) struct ViewportRegionRequest {
     requested_at: Instant,
     /// The side each axis' guard band leads on (see [`pan_lead`]).
     lead: (i8, i8),
+    /// Asked by the second window: its frame is parked for that window and
+    /// never reaches the viewer.
+    pub second: bool,
 }
 
 impl ViewportRegionRequest {
@@ -469,15 +472,92 @@ impl ViewportRegionRequest {
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-struct NativePreviewCrop {
-    left: f64,
-    top: f64,
-    right: f64,
-    bottom: f64,
+pub struct NativePreviewCrop {
+    pub left: f64,
+    pub top: f64,
+    pub right: f64,
+    pub bottom: f64,
+}
+
+/// What the second window shows of the open photo: its size in physical pixels,
+/// with the zoom and the pan of a [`NativeViewport`] of that size.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SecondView {
+    pub width: f64,
+    pub height: f64,
+    pub zoom: f64,
+    pub pan_x: f64,
+    pub pan_y: f64,
+}
+
+impl SecondView {
+    pub fn validate(self) -> Result<Self, String> {
+        let finite = [self.width, self.height, self.zoom, self.pan_x, self.pan_y]
+            .into_iter()
+            .all(f64::is_finite);
+        if !finite || self.width < 1.0 || self.height < 1.0 || self.zoom <= 0.0 {
+            return Err("invalid second window view".to_string());
+        }
+        Ok(self)
+    }
+
+    /// The same view on a smaller pane.
+    fn scaled(self, scale: f64) -> Self {
+        Self {
+            width: (self.width * scale).max(1.0),
+            height: (self.height * scale).max(1.0),
+            zoom: self.zoom,
+            pan_x: self.pan_x * scale,
+            pan_y: self.pan_y * scale,
+        }
+    }
+
+    /// This view of the photo `main` shows, as a viewport of its own.
+    fn viewport(self, main: &NativeViewport) -> NativeViewport {
+        NativeViewport {
+            css_x: 0.0,
+            css_y: 0.0,
+            css_w: self.width,
+            css_h: self.height,
+            dpr: 1.0,
+            zoom: self.zoom,
+            pan_x: self.pan_x,
+            pan_y: self.pan_y,
+            surface_w: self.width.round() as u32,
+            surface_h: self.height.round() as u32,
+            viewer_rect: None,
+            compare: CompareView::Off,
+            clipping: ClippingWarning::default(),
+            ..*main
+        }
+    }
+}
+
+/// A picture of the open photo for the second window.
+pub struct SecondPicture {
+    pub jpeg: Vec<u8>,
+    /// The photograph on screen in its native pixels: the canvas, or the crop
+    /// window the crop tool holds.
+    pub native: (f64, f64),
+    /// The part of it the picture holds: left, top, right and bottom, as
+    /// fractions.
+    pub part: [f64; 4],
+    /// Whether the frames hold a pixel for each of the picture's.
+    pub sharp: bool,
+}
+
+/// The pass developed for the second window, kept after it ended: the same
+/// question is not asked twice of one edit.
+struct SecondPass {
+    generation: u64,
+    coherence_id: u64,
+    canvas: (u32, u32),
+    visible: FrameRegion,
 }
 
 impl NativePreviewCrop {
-    fn validate(self) -> Result<Self, String> {
+    pub fn validate(self) -> Result<Self, String> {
         if [self.left, self.top, self.right, self.bottom]
             .into_iter()
             .all(f64::is_finite)
@@ -987,6 +1067,8 @@ pub enum PresentDisposition {
     /// A region refinement arrived with no coherent full-canvas base under it.
     /// Nothing is drawn or replaced until the full frame arrives.
     WithheldNoBase,
+    /// A frame developed for the second window was parked beside the viewer's.
+    SecondParked,
 }
 
 #[derive(Default)]
@@ -999,6 +1081,11 @@ struct OwnerState {
     viewport: NativeViewport,
     /// What the draws proof the photo with; it outlives the photos.
     proof: Option<Arc<SoftProof>>,
+    /// What the second window shows of the open photo, while it does.
+    second: Option<SecondView>,
+    second_pass: Option<SecondPass>,
+    /// The frame parked for the second window.
+    second_fact: Option<TierFact>,
     route_facts: RouteFacts,
     photo_id: Option<String>,
     last_key: Option<PreviewFrameKey>,
@@ -1107,6 +1194,9 @@ pub struct PresenterOwner {
     /// The catalog photo of the reference view, locked after `baseline`. It
     /// belongs to no photo session: it stays while the photos change.
     reference: ResidentSlot<PresentedGpuFrame>,
+    /// The frame developed for the second window at the density it shows the
+    /// photo at; the viewer never draws it.
+    second: ResidentSlot<(PresentedGpuFrame, Permit)>,
     next_viewport_revision: AtomicU64,
     /// The generation of the region render in flight once it no longer
     /// intersects the view, read lock-free by its abort check; 0 (no render
@@ -1123,6 +1213,7 @@ impl Default for PresenterOwner {
             current: ResidentSlot::new(),
             baseline: ResidentSlot::new(),
             reference: ResidentSlot::new(),
+            second: ResidentSlot::new(),
             next_viewport_revision: AtomicU64::new(0),
             obsolete_region: AtomicU64::new(0),
             overlay_animation_generation: AtomicU64::new(0),
@@ -1189,6 +1280,7 @@ impl PresenterOwner {
         let mut state = self.lock();
         clear_current(&mut state, &self.current, "begin-photo");
         self.clear_baseline(&mut state);
+        self.clear_second(&mut state);
         state.viewport.clear_preview_geometry();
         state.photo_id = Some(photo_id.to_string());
         state.last_key = None;
@@ -1203,6 +1295,7 @@ impl PresenterOwner {
         let mut state = self.lock();
         clear_current(&mut state, &self.current, "close");
         self.clear_baseline(&mut state);
+        self.clear_second(&mut state);
         state.surface = None;
         state.photo_id = None;
         state.last_key = None;
@@ -1214,6 +1307,7 @@ impl PresenterOwner {
         self.current.clear();
         let mut state = self.lock();
         self.clear_baseline(&mut state);
+        self.clear_second(&mut state);
         reset_demand_debt(&mut state, "detach");
         state.surface = None;
         state.window = None;
@@ -1262,6 +1356,7 @@ impl PresenterOwner {
         state.last_region_ask = None;
         self.current.clear();
         self.clear_baseline(&mut state);
+        self.clear_second(&mut state);
     }
 
     pub fn present_with_cm(
@@ -1291,6 +1386,13 @@ impl PresenterOwner {
         let key = source_frame.key().clone();
         let source = source_frame.source();
         let candidate = TierFact::from_key(&key);
+        if state
+            .second_pass
+            .as_ref()
+            .is_some_and(|pass| pass.generation == key.generation)
+        {
+            return self.park_second(&ctx, &mut state, source_frame);
+        }
         if !candidate.is_full_canvas() {
             return self.present_refinement(
                 &ctx,
@@ -1348,6 +1450,12 @@ impl PresenterOwner {
         state.refinement_facts.clear();
         state.last_region_ask = None;
         state.pan_spent = None;
+        if state
+            .second_fact
+            .is_some_and(|fact| fact.coherence_id != candidate.coherence_id)
+        {
+            self.clear_second(&mut state);
+        }
         match self.draw_with_baseline(&ctx, &mut state, &current) {
             SurfaceDrawOutcome::Presented => {
                 let submit_us = started.elapsed().as_micros();
@@ -1509,6 +1617,250 @@ impl PresenterOwner {
         state.baseline_fact = None;
         state.baseline_refinement_facts.clear();
         state.last_baseline_ask = None;
+    }
+
+    fn clear_second(&self, state: &mut OwnerState) {
+        self.second.clear();
+        state.second_fact = None;
+        state.second_pass = None;
+    }
+
+    /// Keep a frame developed for the second window beside the viewer's, which
+    /// neither draws nor counts it. Without room on the device it is dropped.
+    fn park_second(
+        &self,
+        ctx: &redlnx_render::gpu::context::GpuContext,
+        state: &mut OwnerState,
+        source_frame: DisplayFrameSource,
+    ) -> Result<PresentReport, PresentReason> {
+        let candidate = TierFact::from_key(source_frame.key());
+        let source = source_frame.source();
+        let (frame, _) = presented_on_device(ctx, source_frame, Instant::now())?;
+        let parked = resource_budget::vram(Part::Preview)
+            .try_acquire(frame.device_bytes())
+            .map(|held| {
+                state.second_fact = Some(candidate);
+                self.second.park((frame, held));
+            })
+            .is_some();
+        Ok(PresentReport {
+            disposition: if parked {
+                PresentDisposition::SecondParked
+            } else {
+                PresentDisposition::WithheldByTier
+            },
+            submit_us: 0,
+            upload: None,
+            requested_tier: candidate.tier,
+            presented_tier: candidate.tier,
+            counters: transport_counters(source, false),
+            source,
+            adapter: ctx.adapter_name.clone(),
+            backend: ctx.backend.clone(),
+        })
+    }
+
+    /// Set what the second window shows of the open photo, `None` while it
+    /// shows none. Returns whether the session has more pixels to develop for
+    /// it.
+    pub fn set_second_view(&self, view: Option<SecondView>) -> bool {
+        let mut state = self.lock();
+        state.second = view;
+        if view.is_none() {
+            self.clear_second(&mut state);
+            return false;
+        }
+        second_region_ask(&state).is_some()
+    }
+
+    /// The question the second window's view poses, with the density it needs
+    /// of the whole photo.
+    pub(crate) fn second_region_request(&self) -> Option<(ViewportRegionRequest, u32)> {
+        second_region_ask(&self.lock())
+    }
+
+    /// `view` of `photo_id` as the second window shows it: the edit, or the
+    /// before when `before_requested` holds, inside `crop` while the crop tool
+    /// holds the whole canvas. No side is longer than `limit`. `None` when no
+    /// frame of the photo is parked. Blocks on the readback, on handles of its
+    /// own, so no present waits for it.
+    pub fn second_picture(
+        &self,
+        photo_id: &str,
+        view: SecondView,
+        before_requested: bool,
+        crop: Option<NativePreviewCrop>,
+        limit: u32,
+    ) -> Result<Option<SecondPicture>, String> {
+        let (main, proof) = {
+            let state = self.lock();
+            if state.photo_id.as_deref() != Some(photo_id) {
+                return Ok(None);
+            }
+            (state.viewport, state.proof.clone())
+        };
+        let front = |layers: &RegionLayers| layers.latest.as_ref().map(PresentedGpuFrame::share);
+        let before = before_requested
+            .then(|| {
+                self.baseline
+                    .map(|parked| (Arc::new(parked.base.share()), front(&parked.refinements)))
+            })
+            .flatten();
+        let showing_before = before.is_some();
+        let fits: fn(&PreviewFrameKey, &PreviewFrameKey) -> bool = if showing_before {
+            baseline_refinement_fits
+        } else {
+            refinement_fits_base
+        };
+        let edit = || {
+            self.current.map(|current| {
+                let second = self.second.map(|(frame, _)| frame.share());
+                let refinement = second
+                    .filter(|frame| refinement_fits_base(current.base.key(), frame.key()))
+                    .or_else(|| front(&current.refinements));
+                (Arc::clone(&current.base), refinement)
+            })
+        };
+        let Some((base, refinement)) = before
+            .or_else(edit)
+            .filter(|(base, _)| base.key().photo_id == photo_id)
+        else {
+            return Ok(None);
+        };
+
+        let canvas = base.key().canvas;
+        let canvas_long = canvas.0.max(canvas.1);
+        let scale = (f64::from(limit) / view.width.max(view.height)).min(1.0);
+        let mut viewport = view.scaled(scale).viewport(&main);
+        // The crop tool develops the whole canvas. A canvas already cut to the
+        // crop, still parked as the tool opens, is not cut again; after a crop
+        // commits, `main.applied_crop` frames the outgoing whole canvas until
+        // the cropped frame replaces it. The before holds its own framing.
+        let whole = base.key().base_long == canvas_long
+            && same_photograph(canvas, (main.frame_w, main.frame_h));
+        let effective_crop = if showing_before {
+            None
+        } else {
+            crop.or(main.applied_crop)
+        };
+        if whole && viewport.preview_crop.is_none() {
+            viewport.preview_crop = effective_crop;
+        }
+        let placement = viewport.draw_placement(canvas.0, canvas.1);
+        let window = viewport.preview_crop.map_or([0.0, 0.0, 1.0, 1.0], |crop| {
+            [crop.left, crop.top, crop.right, crop.bottom]
+        });
+        let edge = |origin: i32, span: u32, at: f64| {
+            (f64::from(origin) + f64::from(span) * at).round() as i32
+        };
+        let photo = [
+            edge(placement.x, placement.width, window[0]),
+            edge(placement.y, placement.height, window[1]),
+            edge(placement.x, placement.width, window[2]),
+            edge(placement.y, placement.height, window[3]),
+        ];
+        let shown = [
+            photo[0].max(0),
+            photo[1].max(0),
+            photo[2].min(viewport.surface_w as i32),
+            photo[3].min(viewport.surface_h as i32),
+        ];
+        if shown[2] <= shown[0] || shown[3] <= shown[1] {
+            return Ok(None);
+        }
+        let (width, height) = ((shown[2] - shown[0]) as u32, (shown[3] - shown[1]) as u32);
+        // The picture holds the photograph alone: its corner is the origin.
+        viewport.css_x = -f64::from(shown[0]);
+        viewport.css_y = -f64::from(shown[1]);
+        viewport.surface_w = width;
+        viewport.surface_h = height;
+
+        let ctx = context::current().ok_or("native preview GPU unavailable")?;
+        let long = placement.width.max(placement.height);
+        // The display pass samples bilinearly, which aliases a photo shown
+        // smaller than its frame.
+        let base = if canvas_long > long {
+            Arc::new(base.fitted(&ctx, long)?)
+        } else {
+            base
+        };
+        // A webview shows the picture, so it goes out in sRGB whatever the
+        // monitor.
+        let screen = ScreenTransform {
+            monitor: None,
+            proof: proof.as_deref(),
+        };
+        let layers = RegionLayers {
+            latest: refinement,
+            history: Vec::new(),
+        };
+        let overlays = frame_layers(&viewport, &base, &layers, fits, None, false, screen);
+        let sharp = base.key().tier == PreviewTier::Full
+            || canvas_long >= long
+            || (!overlays.is_empty()
+                && layers.latest.as_ref().is_some_and(|layer| {
+                    let fact = TierFact::from_key(layer.key());
+                    let visible = viewport
+                        .canvas_intersection(fact.canvas)
+                        .unwrap_or(FrameRegion::full(fact.canvas));
+                    fact.covers_region(visible, long)
+                }));
+        let draw = SurfaceDraw {
+            source_quad: base.source_quad(),
+            placement: viewport.draw_placement(canvas.0, canvas.1),
+            clip: ClipRect {
+                x: 0,
+                y: 0,
+                width,
+                height,
+            },
+            surface_width: width,
+            surface_height: height,
+            rotation_degrees: viewport.preview_rotation_degrees,
+            dither: DitherMode::InterleavedGradient,
+            cm: screen.cm(&base),
+            backdrop: Some(ViewerBackdrop::from_srgb8([10, 10, 10])),
+            clipping: ClippingWarning::default(),
+            proof: screen.proof(&base),
+            stripe: MARK_STRIPE as u32,
+        };
+        let rgba = display::render_offscreen_format_layered(
+            &ctx,
+            base.image(),
+            &overlays,
+            wgpu::TextureFormat::Rgba8Unorm,
+            &draw,
+        )?;
+        let mut rgb = Vec::with_capacity(rgba.len() / 4 * 3);
+        for pixel in rgba.as_chunks::<4>().0 {
+            rgb.extend_from_slice(&pixel[..3]);
+        }
+        let jpeg = redlnx_core::preview_jpeg::encode_rgb8(&rgb, width, height, 88)
+            .map_err(|error| format!("second window JPEG encode failed: {error}"))?;
+
+        let main_long = main.frame_w.max(main.frame_h);
+        let base_long = base.key().base_long.max(canvas_long).max(1);
+        let native = if main_long > 1 {
+            f64::from(main_long) / f64::from(base_long)
+        } else {
+            1.0
+        };
+        let span = |from: i32, to: i32| f64::from((to - from).max(1));
+        let at = |edge: i32, from: i32, to: i32| f64::from(edge - from) / span(from, to);
+        Ok(Some(SecondPicture {
+            jpeg,
+            native: (
+                f64::from(canvas.0) * native * (window[2] - window[0]),
+                f64::from(canvas.1) * native * (window[3] - window[1]),
+            ),
+            part: [
+                at(shown[0], photo[0], photo[2]),
+                at(shown[1], photo[1], photo[3]),
+                at(shown[2], photo[0], photo[2]),
+                at(shown[3], photo[1], photo[3]),
+            ],
+            sharp,
+        }))
     }
 
     /// Forget a baseline that no longer matches the before the viewer wants,
@@ -1709,6 +2061,22 @@ impl PresenterOwner {
         photo: &str,
     ) -> bool {
         let mut state = self.lock();
+        if request.second {
+            let resident = state
+                .resident_fact
+                .filter(|_| state.photo_id.as_deref() == Some(photo) && state.second.is_some());
+            state.second_pass = resident.map(|resident| SecondPass {
+                generation,
+                coherence_id: resident.coherence_id,
+                canvas: request.canvas,
+                visible: request.visible,
+            });
+            self.obsolete_region.store(
+                if resident.is_some() { 0 } else { generation },
+                Ordering::Release,
+            );
+            return resident.is_some();
+        }
         state.whole_frame_expected = None;
         let active = RegionInFlight {
             request,
@@ -1750,6 +2118,7 @@ impl PresenterOwner {
                 viewport_revision: state.viewport_revision,
                 requested_at: Instant::now(),
                 lead: (0, 0),
+                second: false,
             },
             generation,
             baseline: false,
@@ -1820,6 +2189,12 @@ impl PresenterOwner {
         terminal: &redlnx_engine::render_session::RenderTerminal,
     ) -> Option<ViewportFollowUp> {
         let mut state = self.lock();
+        // A pass that brought no frame may be asked again.
+        if terminal.outcome != redlnx_engine::render_session::RenderOutcome::Emitted {
+            state
+                .second_pass
+                .take_if(|pass| pass.generation == terminal.generation);
+        }
         let active = state
             .region_in_flight
             .take_if(|active| active.generation == terminal.generation)?;
@@ -3223,7 +3598,76 @@ fn baseline_region_ask(state: &OwnerState) -> Option<ViewportRegionRequest> {
         viewport_revision: state.viewport_revision,
         requested_at: state.viewport_changed_at.unwrap_or_else(Instant::now),
         lead: state.pan_lead,
+        second: false,
     })
+}
+
+/// The question the second window's view poses, with the density it needs of the
+/// whole photo: the part it shows, or the whole canvas when it shows it all.
+/// `None` when a frame on the device answers it, when it was asked of this edit
+/// already, and while the viewer's own question is open, which goes first.
+fn second_region_ask(state: &OwnerState) -> Option<(ViewportRegionRequest, u32)> {
+    let main = &state.viewport;
+    if !route_is_current(state)
+        || !main.compare.shows_edit()
+        || main.preview_geometry_active
+        || main.preview_crop.is_some()
+        || main.preview_rotation_degrees != 0.0
+        || baseline_region_ask(state).is_some()
+    {
+        return None;
+    }
+    let resident = state.resident_fact?;
+    let refines = |view: &NativeViewport| {
+        matches!(
+            demand_class(view, view.base_demand()),
+            DemandClass::Refine(_)
+        )
+    };
+    let lacks =
+        |fact: TierFact, demand: u32| fact.long_side() < demand && fact.tier != PreviewTier::Full;
+    let main_demand = main.canvas_demand();
+    if refines(main)
+        && lacks(
+            effective_coverage(state, resident, main_demand),
+            main_demand,
+        )
+    {
+        return None;
+    }
+    let view = state.second?.viewport(main);
+    let demand = view.canvas_demand();
+    if !refines(&view) || !lacks(resident, demand) {
+        return None;
+    }
+    let shown = |canvas: (u32, u32)| {
+        view.visible_canvas_rect(canvas)
+            .unwrap_or(FrameRegion::full(canvas))
+    };
+    let region = shown(resident.canvas);
+    let answered = state.second_fact.is_some_and(|fact| {
+        fact.coherence_id == resident.coherence_id
+            && same_photograph(fact.canvas, resident.canvas)
+            && fact.covers_region(shown(fact.canvas), demand)
+    });
+    let asked = state.second_pass.as_ref().is_some_and(|pass| {
+        pass.coherence_id == resident.coherence_id
+            && pass.canvas == resident.canvas
+            && pass.visible == region
+    });
+    if answered || asked {
+        return None;
+    }
+    let request = ViewportRegionRequest {
+        canvas: resident.canvas,
+        region,
+        visible: region,
+        viewport_revision: state.viewport_revision,
+        requested_at: Instant::now(),
+        lead: (0, 0),
+        second: true,
+    };
+    Some((request, view.base_demand().max(resident.base_demand(&view))))
 }
 
 /// Whether a baseline region `key` may be composed over the parked baseline
@@ -3279,6 +3723,7 @@ fn region_ask(
         viewport_revision: state.viewport_revision,
         requested_at: state.viewport_changed_at.unwrap_or_else(Instant::now),
         lead: state.pan_lead,
+        second: false,
     })
 }
 

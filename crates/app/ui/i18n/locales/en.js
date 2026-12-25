@@ -3320,6 +3320,7 @@ export const messages = {
       "settings": "Open Config",
       "selectFolders": "Select folders in Export",
       "print": "Print",
+      "secondWindow": "Second window",
       "dismiss": "Close active overlay",
       "selectAll": "Select all in view",
       "rating0": "Clear rating",
@@ -3382,6 +3383,21 @@ export const messages = {
       "wbEyedropper": "White balance eyedropper",
       "cropGuide": "Cycle composition guide"
     }
+  },
+  "secondWindow": {
+    "toggle": "Second window",
+    "follow": "Follow active photo",
+    "lock": "Lock current photo",
+    "locked": "Locked",
+    "zoomIn": "Zoom 100%",
+    "zoomFit": "Fit to window",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "close": "Close second window",
+    "empty": "No photo selected",
+    "removed": "Photo removed",
+    "unavailable": "Preview unavailable",
+    "before": "Before"
   },
   "home": {
     "manifesto": "Manifesto",

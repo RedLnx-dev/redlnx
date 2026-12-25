@@ -50,6 +50,7 @@
   import { isEditablePhoto } from '../lib/library/photo-menu.js';
   import { showOnMap } from '../lib/library/library-view.svelte.js';
   import { registerShortcutHandler } from '../lib/shortcut-bridge.js';
+  import { showViewerPhoto } from '../lib/second-window.svelte.js';
   import { ensureFavouritePhotos, isFavouritePhoto, toggleFavouritePhoto } from '../lib/library/favourite-photos.svelte.js';
   import { ICONS } from '../../icons.js';
 
@@ -99,6 +100,7 @@
   });
 
   const current = $derived(items[index] ?? null);
+  $effect(() => (open && current ? showViewerPhoto(current) : undefined));
   const cullState = $derived(current && cullStateFor ? cullStateFor(current) : null);
   const favourite = $derived(isFavouritePhoto(current?.asset_id));
 

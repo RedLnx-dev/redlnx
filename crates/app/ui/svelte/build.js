@@ -121,6 +121,7 @@ const ENTRYPOINTS = [
   './src/library-grid-svelte-entry.js',
   './src/launcher-motion-entry.js',
   './src/print-entry.js',
+  './src/second-window-entry.js',
 ];
 const ENTRY_NAMES = ENTRYPOINTS.map((entry) => basename(entry, extname(entry)));
 

@@ -72,6 +72,7 @@
     variantState,
   } from './lib/photo-variants.svelte.js';
   import { photoMenu } from './lib/context-menu-rows.js';
+  import { showDevelopPhoto } from './lib/second-window.svelte.js';
   import { canEditExternally, editExternally, externalEditEntries } from './lib/external-editor.svelte.js';
   import { openIptcEditor } from './lib/iptc.svelte.js';
   import { openPhotoRename } from './lib/photo-rename.svelte.js';
@@ -929,6 +930,7 @@
 
   // The single lit row, even while all variant rows share the path.
   const liveRow = $derived(assets[currentRow()] ?? null);
+  $effect(() => { if (activeStrip) showDevelopPhoto(liveRow ?? (openPhotoPath ? { path: openPhotoPath } : null)); });
 
   // A closed stack shows one row: the one being edited, else the photo.
   function shownRows(group) {

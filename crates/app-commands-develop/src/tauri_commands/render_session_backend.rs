@@ -90,8 +90,17 @@ impl DevelopBackend {
         };
         // Every quality pass is announced here, where its snapshot is known:
         // the timer-armed refine and the viewport's `refine_current` alike. A
-        // pass superseded before it reached the backend is never announced.
-        if cancel.kind() == RenderKind::Full && !state.warm_checkpoints && !state.prebuild_base {
+        // pass superseded before it reached the backend is never announced, and
+        // a pass asked only by the second window stays off the main footer.
+        #[cfg(feature = "gpu")]
+        let for_second = state.refine_region.is_some_and(|request| request.second);
+        #[cfg(not(feature = "gpu"))]
+        let for_second = false;
+        if cancel.kind() == RenderKind::Full
+            && !state.warm_checkpoints
+            && !state.prebuild_base
+            && !for_second
+        {
             let _ = self.app.emit(
                 "render-session://refine-start",
                 RefineStartPayload::of(&self.photo_id, cancel.generation(), state),
@@ -282,7 +291,59 @@ impl RenderBackend for DevelopBackend {
                 state: refine.state,
             }
         })
+        .or_else(|| {
+            second_region_refine(&app_state, state, native_long, subject_producer_in_flight).map(
+                |state| RefinePlan {
+                    kind: RefineKind::FullResolution,
+                    delay_ms: 0,
+                    state,
+                },
+            )
+        })
         .or_else(|| native_base_prebuild(&app_state, state, native_long))
+    }
+}
+
+/// The region the second window shows of the open photo, at the density it
+/// needs; `None` when the parked frames already cover it or when the main
+/// viewer still has work of its own.
+pub(super) fn second_region_refine(
+    app_state: &AppState,
+    edit: &DevelopEditState,
+    native_long: u32,
+    subject_producer_in_flight: bool,
+) -> Option<DevelopEditState> {
+    #[cfg(feature = "gpu")]
+    {
+        if edit.drag.is_some()
+            || edit.crop_tool
+            || edit.baseline_hold
+            || subject_producer_in_flight
+            || native_long <= IDLE_MAX_DIM
+        {
+            return None;
+        }
+        let (ask, demand) = app_state.native_preview.second_region_request()?;
+        let target = viewport_refine_max_dim(native_long, demand);
+        if target <= native_long.min(IDLE_MAX_DIM) {
+            return None;
+        }
+        let mut refined = edit.clone();
+        refined.drag = None;
+        refined.full_res = target >= native_long;
+        refined.full_res_immediate = false;
+        refined.refine_max_dim = Some(target);
+        refined.refine_region = Some(ask);
+        refined.warm_checkpoints = false;
+        refined.prebuild_base = false;
+        refined.prebuild_warm = false;
+        refined.baseline_revision = None;
+        Some(refined)
+    }
+    #[cfg(not(feature = "gpu"))]
+    {
+        let _ = (app_state, edit, native_long, subject_producer_in_flight);
+        None
     }
 }
 

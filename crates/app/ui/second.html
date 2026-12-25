@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- The second window's page, outside the index.shell.html/partials build. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>RedLnx</title>
+  <!-- Pre-paint boot (external: CSP script-src 'self'): the user's theme and
+       variant on <html> before the stylesheet. -->
+  <script src="a11y-boot.js"></script>
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <style>
+    @font-face {
+      font-family: "Commit Mono";
+      src: url("styles/fonts/CommitMono-Regular.woff2") format("woff2");
+      font-display: swap;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--viewer-bg-carbon);
+      user-select: none;
+    }
+  </style>
+  <link rel="stylesheet" href="./svelte/dist/shared.css" />
+  <link rel="stylesheet" href="./svelte/dist/second-window-entry.css" />
+</head>
+<body>
+  <div id="second-window"></div>
+  <script type="module" src="./svelte/dist/second-window-entry.js"></script>
+</body>
+</html>

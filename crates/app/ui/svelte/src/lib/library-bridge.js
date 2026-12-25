@@ -205,6 +205,8 @@ export const libraryPreviewFull = (assetId, path) =>
 export const libraryPreviewFullUrl = (assetId) =>
   getStoredPreviewUrl(libraryPreviewKey(assetId, 'full-zoom'));
 export const libraryAssetDetails = (assetId) => invoke('library_asset_details', { assetId });
+/// Whether `error` is that call's answer for a photo no longer in the catalog.
+export const isMissingAsset = (error) => String(error?.message ?? error).includes('asset not found');
 export const libraryAssetDetailsForPath = (path) =>
   invoke('library_asset_details_for_path', { path });
 export const libraryAssetAvailability = (assetIds) =>

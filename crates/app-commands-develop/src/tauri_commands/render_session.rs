@@ -695,6 +695,44 @@ fn submit_viewport_demand(state: &AppState, republish_pending_edit: bool, whole_
     }
 }
 
+/// Ask the settled session to refine the region the second window zoomed into,
+/// without disturbing the main viewer's parked frame.
+#[cfg(feature = "gpu")]
+pub fn refine_for_second_window(state: &AppState) {
+    let Some((native_long, subject_producer_in_flight, bayer_status)) = ({
+        let guard = state.manual_edit.0.lock().ok();
+        guard
+            .as_ref()
+            .and_then(|guard| guard.as_ref())
+            .map(|session| {
+                (
+                    session.frame.width.max(session.frame.height) as u32,
+                    session
+                        .mask_producer_status
+                        .lock()
+                        .map(|status| matches!(*status, MaskProducerStatus::InFlight))
+                        .unwrap_or(false),
+                    session
+                        .preview_base
+                        .as_ref()
+                        .map(|base| base.bayer_refine_status),
+                )
+            })
+    }) else {
+        return;
+    };
+    if let Ok(guard) = state.render_session.lock()
+        && let Some(session) = guard.as_ref()
+    {
+        session.refine_current(|current| {
+            if bayer_refine_needed(current, bayer_status) {
+                return None;
+            }
+            backend::second_region_refine(state, current, native_long, subject_producer_in_flight)
+        });
+    }
+}
+
 fn arm_viewport_demand(
     mut state: DevelopEditState,
     region: Option<crate::native_preview_presenter::ViewportRegionRequest>,
