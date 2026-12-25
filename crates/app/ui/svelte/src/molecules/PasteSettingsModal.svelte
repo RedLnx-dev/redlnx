@@ -28,6 +28,7 @@
   import Button from '../atoms/Button.svelte';
   import Checkbox from '../atoms/Checkbox.svelte';
   import CloseButton from '../atoms/CloseButton.svelte';
+  import Input from '../atoms/Input.svelte';
   import Spinner from '../atoms/Spinner.svelte';
   import MenuIcon from '../atoms/MenuIcon.svelte';
   import ModalShell from './ModalShell.svelte';
@@ -37,8 +38,10 @@
   import {
     getClipboard,
     loadPasteGroups,
+    loadPresetControls,
     pasteGroupKeys,
     savePasteGroups,
+    savePresetControls,
     expandPasteSelection,
     subscribeClipboardHistory,
   } from '../../features/settings-clipboard.js';
@@ -50,7 +53,7 @@
   } from '../lib/ai-denoise-prepare.js';
 
   // 'copy' asks what a fresh copy carries (and remembers it); 'paste' is the
-  // options dialog of a paste.
+  // options dialog of a paste; 'preset' names a preset and asks what it carries.
   let { open = false, mode = 'paste', targetCount = 1, busy = false, report = null, onconfirm, oncancel } =
     $props();
 
@@ -62,18 +65,23 @@
   const panelId = $props.id();
   let search = $state('');
   let saving = $state(false);
+  let presetName = $state('');
+  let presetGroup = $state('');
   let loaded = '';
   const locked = $derived(busy || saving);
   const copying = $derived(mode === 'copy');
+  const presetting = $derived(mode === 'preset');
+  const title = $derived(t(presetting ? 'manualEdit.stylePacks.savePreset' : copying ? 'manualEdit.pasteSettings.copyTitle' : 'manualEdit.pasteSettings.title'));
+  const ready = $derived(selected.size && (presetting ? presetName.trim() : !history.loading && history.activeId));
   const activeEntry = $derived(history.entries.find((entry) => entry.id === history.activeId));
   const sourceName = $derived(activeEntry?.name || basename(activeEntry?.sourcePath));
-  const controls = $derived(history.controls);
-  const groups = $derived(keys.map((key) => ({ key, controls: controls.filter((control) => control.group === key) })));
+  const controls = $derived(presetting ? history.controls.filter((control) => !control.photo_own) : history.controls);
+  const groups = $derived(keys.map((key) => ({ key, controls: controls.filter((control) => control.group === key) })).filter((group) => !presetting || group.controls.length));
   const query = $derived(search.trim().toLocaleLowerCase());
   const visible = $derived(groups.map((group) => ({ ...group, visible: group.controls.filter((control) => !query || controlLabel(control).toLocaleLowerCase().includes(query) || t(`manualEdit.pasteSettings.groups.${group.key}`).toLocaleLowerCase().includes(query)) })).filter((group) => !advanced || group.visible.length));
   const columnKeys = [['basic', 'toneCurve', 'geometry'], ['hsl', 'colorGrading', 'calibration'], ['detail', 'effects', 'lens', 'retouch', 'masks']];
   const columns = $derived(columnKeys.map((column) => column.map((key) => visible.find((group) => group.key === key)).filter(Boolean)).filter((column) => column.length));
-  const pastingDenoise = $derived(!copying && history.activeId && pastesAiDenoise(getClipboard()?.adjustments, [...selected]));
+  const pastingDenoise = $derived(mode === 'paste' && history.activeId && pastesAiDenoise(getClipboard()?.adjustments, [...selected]));
   let denoisePrepare = $state(aiDenoisePrepareChoice() ?? 'background');
   $effect(() => subscribeClipboardHistory((value) => (history = value)));
   // The strip and the library each keep a modal mounted; the choice is shared.
@@ -82,11 +90,14 @@
   });
 
   $effect(() => {
-    const token = open && controls.length ? history.activeId : '';
+    const token = !open || !controls.length ? '' : presetting ? 'preset' : history.activeId;
     if (token !== loaded) {
       loaded = token;
-      if (token) selected = new Set(expandPasteSelection(loadPasteGroups(), controls));
+      if (token) selected = new Set(presetting ? loadPresetControls(controls) : expandPasteSelection(loadPasteGroups(), controls));
     }
+  });
+  $effect(() => {
+    if (open) presetName = presetGroup = '';
   });
 
   function controlLabel(control) { return t(`manualEdit.pasteSettings.controls.${control.label}`); }
@@ -104,10 +115,15 @@
   }
 
   async function confirm() {
-    if (!selected.size || locked || history.loading || !history.activeId || report) return;
+    if (!ready || locked || report) return;
     saving = true;
     try {
       const selection = [...selected];
+      if (presetting) {
+        savePresetControls(selection);
+        await onconfirm?.(selection, { name: presetName.trim(), group: presetGroup.trim() });
+        return;
+      }
       await savePasteGroups(selection, history.activeId);
       if (pastingDenoise) setAiDenoisePrepareChoice(denoisePrepare);
       await onconfirm?.(selection);
@@ -142,7 +158,7 @@
   usePortal
   overlayClass="paste-overlay"
   dialogClass="paste-modal"
-  label={t(copying ? 'manualEdit.pasteSettings.copyTitle' : 'manualEdit.pasteSettings.title')}
+  label={title}
   onclose={oncancel}
   onconfirm={confirm}
   closeOnBackdrop={!locked}
@@ -150,10 +166,10 @@
 >
       <header>
         <div class="heading">
-          <h1>{t(copying ? 'manualEdit.pasteSettings.copyTitle' : 'manualEdit.pasteSettings.title')}</h1>
+          <h1>{title}</h1>
           {#if copying}
             <span class="target">{t('manualEdit.pasteSettings.copyIntro', { name: sourceName })}</span>
-          {:else}
+          {:else if !presetting}
             <span class="target">{t(targetCount === 1 ? 'manualEdit.pasteSettings.onePhoto' : 'manualEdit.pasteSettings.photos', { count: targetCount })}</span>
           {/if}
         </div>
@@ -180,7 +196,14 @@
 
       {:else}
         <div class="paste-tools">
-          <ClipboardPicker disabled={locked} placement="bottom-start" />
+          {#if presetting}
+            <div class="preset-fields">
+              <Input label={t('manualEdit.stylePacks.presetName')} bind:value={presetName} autofocus />
+              <Input label={t('manualEdit.stylePacks.presetGroup')} bind:value={presetGroup} />
+            </div>
+          {:else}
+            <ClipboardPicker disabled={locked} placement="bottom-start" />
+          {/if}
           <div class="modes">
             <button type="button" class:active={!advanced} aria-pressed={!advanced} onclick={() => (advanced = false)}>{t('manualEdit.pasteSettings.basic')}</button>
             <button type="button" class:active={advanced} aria-pressed={advanced} onclick={() => (advanced = true)}>{t('manualEdit.pasteSettings.advanced')}</button>
@@ -232,8 +255,8 @@
           <Button variant="ghost" disabled={locked} onclick={() => oncancel?.()}>
             {t('manualEdit.pasteSettings.cancel')}
           </Button>
-          <Button variant="primary" disabled={locked || history.loading || !selected.size || !history.activeId} onclick={confirm}>
-            {#if locked}<Spinner size="1rem" />{:else}{t(copying ? 'manualEdit.pasteSettings.copyConfirm' : 'manualEdit.pasteSettings.confirm')}{/if}
+          <Button variant="primary" disabled={locked || !ready} onclick={confirm}>
+            {#if locked}<Spinner size="1rem" />{:else}{presetting ? title : t(copying ? 'manualEdit.pasteSettings.copyConfirm' : 'manualEdit.pasteSettings.confirm')}{/if}
           </Button>
         </footer>
       {/if}
@@ -302,6 +325,7 @@
   .controls { display: grid; gap: var(--space-2xs); padding: var(--space-xs) 0 0 var(--space-md); }
   .paste-tools, .selection-tools { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-md); flex: none; }
   .paste-tools { justify-content: space-between; }
+  .preset-fields { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); }
   .modes { display: flex; gap: var(--space-2xs); }
   .modes button, .selection-tools button { background: transparent; color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2xs) var(--space-xs); cursor: pointer; }
   .modes button.active { color: var(--primary); border-color: var(--primary); }

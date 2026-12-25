@@ -23,13 +23,15 @@
 
 use serde::Serialize;
 
-use super::PASTE_GROUPS;
+use super::{PASTE_GROUPS, PHOTO_OWN_GROUPS};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct PasteControl {
     pub key: String,
     pub group: &'static str,
     pub label: &'static str,
+    /// Belongs to the photo rather than to its look ([`PHOTO_OWN_GROUPS`]).
+    pub photo_own: bool,
     #[serde(skip)]
     pub paths: Vec<&'static str>,
 }
@@ -125,8 +127,12 @@ pub fn paste_controls() -> Vec<PasteControl> {
                 _ => vec![(field, vec![field])],
             };
             for (label, paths) in splits {
+                let key = format!("{group}/{label}");
                 controls.push(PasteControl {
-                    key: format!("{group}/{label}"),
+                    photo_own: PHOTO_OWN_GROUPS
+                        .iter()
+                        .any(|own| *own == group || *own == key),
+                    key,
                     group,
                     label,
                     paths,

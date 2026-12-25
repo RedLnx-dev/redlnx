@@ -31,9 +31,8 @@
   import AlterEgoLook from '../AlterEgoLook.svelte';
   import Button from '../atoms/Button.svelte';
   import DropTile from '../atoms/DropTile.svelte';
-  import Input from '../atoms/Input.svelte';
-  import EditDialog from './EditDialog.svelte';
   import MoodGallery from './MoodGallery.svelte';
+  import PasteSettingsModal from './PasteSettingsModal.svelte';
   import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
   import { activationHasEffect, planEntryOutcome } from '../lib/develop-style.js';
   import {
@@ -74,9 +73,7 @@
   let category = $state(null);
   let filmRevision = $state(0);
   let importing = $state(false);
-  // The preset being named, `{ name, group }`.
-  let naming = $state(null);
-  let saving = $state(false);
+  let savingPreset = $state(false);
   let version = $state(0);
 
   $effect(() => onStylesData(() => (version += 1)));
@@ -315,22 +312,16 @@
     await importStyles(await pickStyleImportFiles([...STYLE_IMPORT_EXTENSIONS, 'cube']));
   }
 
-  async function savePreset(event) {
-    event?.preventDefault();
-    const name = naming?.name.trim();
-    if (!name || saving) return;
-    saving = true;
+  async function savePreset(selection, { name, group }) {
     try {
       const duplicate = await saveDevelopPreset(
-        name, naming.group.trim() || null, $state.snapshot(manualEdit.getState().adjustments),
+        name, group || null, $state.snapshot(manualEdit.getState().adjustments), selection,
       );
-      naming = null;
+      savingPreset = false;
       category = 'community';
       showToast(t(duplicate ? 'manualEdit.stylePacks.presetExists' : 'manualEdit.stylePacks.presetSaved', { name }), duplicate ? 'info' : 'success');
     } catch (error) {
       showToast(String(error), 'error');
-    } finally {
-      saving = false;
     }
   }
 </script>
@@ -371,7 +362,7 @@
             size="sm"
             block
             disabled={busy || !hasPhoto || Boolean($manualEditStore.activeLookPack)}
-            onclick={() => (naming = { name: '', group: '' })}
+            onclick={() => (savingPreset = true)}
           >
             <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
               <path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.6" />
@@ -384,21 +375,12 @@
   </MoodGallery>
 </div>
 
-{#if naming}
-  <EditDialog open compact title={t('manualEdit.stylePacks.savePreset')} onclose={() => (naming = null)}>
-    <form class="preset-form" onsubmit={savePreset}>
-      <Input label={t('manualEdit.stylePacks.presetName')} bind:value={naming.name} autofocus />
-      <Input label={t('manualEdit.stylePacks.presetGroup')} bind:value={naming.group} />
-      <!-- Enter in either field submits. -->
-      <button type="submit" hidden aria-hidden="true" tabindex="-1"></button>
-    </form>
-    {#snippet footer()}
-      <Button variant="primary" size="sm" disabled={saving || !naming?.name.trim()} onclick={savePreset}>
-        {t('manualEdit.stylePacks.savePreset')}
-      </Button>
-    {/snippet}
-  </EditDialog>
-{/if}
+<PasteSettingsModal
+  open={savingPreset}
+  mode="preset"
+  onconfirm={savePreset}
+  oncancel={() => (savingPreset = false)}
+/>
 
 <style>
   /* Sizes to the gallery inside the Classic accordion while the slab list caps its own height. */
@@ -414,9 +396,5 @@
   .style-detail {
     flex: none;
     min-width: 0;
-  }
-  .preset-form {
-    display: grid;
-    gap: var(--space-md);
   }
 </style>

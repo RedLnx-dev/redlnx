@@ -182,6 +182,10 @@ pub const PASTE_GROUPS: &[(&str, &[&str])] = &[
 pub const PHOTO_OWN_GROUPS: [&str; 5] =
     ["geometry", "lens", "retouch", "masks", "detail/ai_denoise"];
 
+/// The control a saved preset's film look (`look_pack`, no paste field) goes
+/// with: a preset without it leaves the photo's film alone.
+pub const FILM_CONTROL: &str = "calibration/film_simulation";
+
 /// `develop` started over from `start`: every paste field is `start`'s but the
 /// photo's own ([`PHOTO_OWN_GROUPS`]), which stay as `develop` has them, with
 /// the fields that name the capture (camera, shooting metadata, rating,

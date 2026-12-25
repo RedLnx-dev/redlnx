@@ -167,9 +167,10 @@ pub fn fixed_preset(
 /// preset imported before its fields were recorded reads them again from its
 /// `.xmp` source; one whose fields cannot be read falls back to its controls, and
 /// one with neither is refused rather than replacing the develop. The film look
-/// becomes the preset's, off for one without, and the capture's own facts stay,
-/// whichever way the preset lands. `intensity` (`0..=100`) is how much of the
-/// way from the photo's develop it goes, a film's amount included.
+/// becomes the preset's, off for one without unless it was saved leaving the film
+/// out, and the capture's own facts stay, whichever way the preset lands.
+/// `intensity` (`0..=100`) is how much of the way from the photo's develop it
+/// goes, a film's amount included.
 pub fn preset_onto(
     manifest: &StyleManifest,
     preset: DevelopSettings,
@@ -177,7 +178,7 @@ pub fn preset_onto(
     intensity: Option<f32>,
 ) -> Result<DevelopSettings, String> {
     use redlnx_engine::settings_paste::{
-        controls_for_crs_fields, merge_paths, merge_settings, preset_paths,
+        FILM_CONTROL, controls_for_crs_fields, merge_paths, merge_settings, preset_paths,
     };
     let Some(current) = current else {
         return Ok(preset);
@@ -199,6 +200,9 @@ pub fn preset_onto(
     });
     let film = preset.look_pack.clone();
     let film_amount = preset.look_pack_amount;
+    let leaves_film = manifest.provenance.get("kind").and_then(Value::as_str)
+        == Some("saved-preset")
+        && recorded("controls").is_some_and(|keys| !keys.iter().any(|key| key == FILM_CONTROL));
     let strength = strength_of(intensity);
     let merged = match (fields, recorded("controls")) {
         (Some(fields), controls) => {
@@ -225,7 +229,7 @@ pub fn preset_onto(
     let mut merged = redlnx_engine::pipeline::preset_at_strength(&current, merged, strength)?;
     // A preset's levers are a paste's on the develop's record.
     redlnx_engine::develop_record::stamp_moved(&current, &mut merged, redlnx_common::Writer::Paste);
-    if strength > 0.0 {
+    if strength > 0.0 && !leaves_film {
         merged.look_pack_amount = (film.is_some() && (film_amount.is_some() || strength < 1.0))
             .then(|| film_amount.unwrap_or(1.0) * strength);
         merged.look_pack = film;

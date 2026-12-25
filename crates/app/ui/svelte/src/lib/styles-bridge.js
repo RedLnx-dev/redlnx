@@ -160,10 +160,10 @@ export async function importStylePaths(paths) {
   return rows;
 }
 
-/// Save a develop as a preset beside the imported ones. Resolves to whether
-/// the same settings were there already.
-export async function saveDevelopPreset(name, group, adjustments) {
-  const { duplicate } = await invoke('save_develop_preset', { name, group, adjustments });
+/// Save the paste controls `selection` names of a develop as a preset beside the
+/// imported ones. Resolves to whether the same settings were there already.
+export async function saveDevelopPreset(name, group, adjustments, selection) {
+  const { duplicate } = await invoke('save_develop_preset', { name, group, adjustments, selection });
   if (!duplicate) refreshStyles();
   return duplicate;
 }

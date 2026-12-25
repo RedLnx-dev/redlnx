@@ -27,6 +27,7 @@ import { invoke } from '../core/tauri.js';
 const GROUP_KEYS = ['basic', 'toneCurve', 'hsl', 'colorGrading', 'detail', 'effects', 'lens', 'calibration', 'geometry', 'retouch', 'masks'];
 const DEFAULT_EXCLUDED = new Set(['geometry', 'retouch', 'masks']);
 const STORAGE_GROUPS = 'redlnx.pasteSettings.groups';
+const STORAGE_PRESET = 'redlnx.presetSettings.controls';
 let state = { entries: [], activeId: null, controls: [], error: '', loading: false };
 let requested = false;
 let queue = Promise.resolve();
@@ -107,6 +108,17 @@ export async function savePasteGroups(groups, id = getClipboard()?.id) {
   if (id) return updateClipboard(id, { selection: [...groups] });
   localStorage.setItem(STORAGE_GROUPS, JSON.stringify(groups));
 }
+
+/// The controls the last saved preset carried; all of them before the first.
+export function loadPresetControls(controls) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_PRESET));
+    if (Array.isArray(stored)) return expandPasteSelection(stored, controls);
+  } catch (_) { /* Unreadable: start from the whole look. */ }
+  return controls.map((control) => control.key);
+}
+
+export const savePresetControls = (keys) => localStorage.setItem(STORAGE_PRESET, JSON.stringify(keys));
 
 /// The groups a selection touches, in catalogue order: a group key selects it
 /// whole, a control key selects it in part.

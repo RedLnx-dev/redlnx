@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use chrono::Utc;
 use redlnx_catalog::{Store, StyleManifest};
 use redlnx_common::DevelopSettings;
-use redlnx_engine::settings_paste::{PHOTO_OWN_GROUPS, merge_settings, paste_controls};
+use redlnx_engine::settings_paste::{FILM_CONTROL, merge_settings, paste_controls};
 use redlnx_xmp::xmp_parser::LrPreset;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -129,15 +129,17 @@ pub async fn import_lr_preset_folder(path: String) -> Result<Vec<LrPresetRow>, S
     Ok(rows)
 }
 
-/// Save `adjustments`, the develop of the open photo, as a preset beside the
-/// imported ones. It carries the whole look, film included, and nothing that
-/// belongs to the photo ([`PHOTO_OWN_GROUPS`]); without a group it joins the
-/// presets that name none.
+/// Save the paste controls `selection` names of `adjustments`, the develop of
+/// the open photo, as a preset beside the imported ones. The film look goes with
+/// [`FILM_CONTROL`], and what belongs to the photo never does
+/// (`PasteControl::photo_own`); without a group it joins the presets that name
+/// none.
 #[tauri::command]
 pub async fn save_develop_preset(
     name: String,
     group: Option<String>,
     adjustments: DevelopSettings,
+    selection: Vec<String>,
 ) -> Result<LrPresetImportOutcome, String> {
     let name = name.trim();
     if name.is_empty() {
@@ -149,16 +151,17 @@ pub async fn save_develop_preset(
         .unwrap_or_else(|| UNGROUPED.to_string());
     let controls: Vec<String> = paste_controls()
         .into_iter()
-        .filter(|control| {
-            !PHOTO_OWN_GROUPS
-                .iter()
-                .any(|own| *own == control.group || *own == control.key)
-        })
+        .filter(|control| !control.photo_own && selection.contains(&control.key))
         .map(|control| control.key)
         .collect();
+    if controls.is_empty() {
+        return Err("a preset needs at least one setting".into());
+    }
     let mut preset = merge_settings(&DevelopSettings::default(), &adjustments, &controls)?;
-    preset.look_pack = adjustments.look_pack;
-    preset.look_pack_amount = adjustments.look_pack_amount;
+    if controls.iter().any(|key| key == FILM_CONTROL) {
+        preset.look_pack = adjustments.look_pack;
+        preset.look_pack_amount = adjustments.look_pack_amount;
+    }
     let provenance = json!({
         "kind": "saved-preset",
         "saved_at": Utc::now(),
@@ -168,7 +171,9 @@ pub async fn save_develop_preset(
     store(write_preset_style(
         name,
         "authored",
-        &preset,
+        // The controls count in the content hash: the same values under another
+        // selection are another preset.
+        &json!({"fixed_adjustments": preset, "controls": controls}),
         &provenance,
         &styles_root(),
     )?)
@@ -307,7 +312,7 @@ fn write_lr_preset_style(
     write_preset_style(
         &preset.name,
         "lr_preset",
-        &preset.adjustments,
+        &json!({"fixed_adjustments": preset.adjustments}),
         &provenance,
         styles_root,
     )
@@ -317,7 +322,7 @@ fn write_lr_preset_style(
 fn write_preset_style(
     name: &str,
     kind: &str,
-    adjustments: &DevelopSettings,
+    parametric: &Value,
     provenance: &Value,
     styles_root: &Path,
 ) -> Result<StyleManifest, String> {
@@ -328,8 +333,7 @@ fn write_preset_style(
     std::fs::create_dir_all(&style_dir)
         .map_err(|error| format!("create {}: {error}", style_dir.display()))?;
 
-    let parametric = json!({"fixed_adjustments": adjustments});
-    write_json(&style_dir.join("parametric.json"), &parametric)?;
+    write_json(&style_dir.join("parametric.json"), parametric)?;
     let layers = json!({"parametric": "parametric.json"});
     let content_hash = redlnx_catalog::hash_style_layers(&style_dir, &layers)?;
     let id = Uuid::now_v7();
