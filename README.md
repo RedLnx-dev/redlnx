@@ -23,8 +23,8 @@
 <p align="center">
   <br />
   <a href="https://github.com/RedLnx-dev/redlnx/releases/latest"><img src=".github/readme/buttons/linux.svg" width="190" height="62" alt="Linux: download" /></a>
-  <a href="https://github.com/RedLnx-dev/redlnx/releases/download/v0.42.2/RedLnx_0.42.2_x64-setup.exe"><img src=".github/readme/buttons/windows.svg" width="190" height="62" alt="Windows: download" /></a>
-  <a href="https://github.com/RedLnx-dev/redlnx/releases/download/v0.42.2/RedLnx_0.42.2_aarch64.dmg"><img src=".github/readme/buttons/macos.svg" width="190" height="62" alt="macOS: download" /></a>
+  <a href="https://github.com/RedLnx-dev/redlnx/releases/download/v0.43.0/RedLnx_0.43.0_x64-setup.exe"><img src=".github/readme/buttons/windows.svg" width="190" height="62" alt="Windows: download" /></a>
+  <a href="https://github.com/RedLnx-dev/redlnx/releases/latest"><img src=".github/readme/buttons/macos.svg" width="190" height="62" alt="macOS: download" /></a>
   <a href="#build-from-source"><img src=".github/readme/buttons/source.svg" width="190" height="62" alt="Source: build it yourself" /></a>
 </p>
 
@@ -34,7 +34,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-e63946?style=for-the-badge&labelColor=101010" alt="License: AGPL-3.0" /></a>
-  <img src="https://img.shields.io/badge/version-0.42.2%20beta-e63946?style=for-the-badge&labelColor=101010" alt="Version: 0.42.2 beta" />
+  <img src="https://img.shields.io/badge/version-0.43.0%20beta-e63946?style=for-the-badge&labelColor=101010" alt="Version: 0.43.0 beta" />
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-f0eeea?style=for-the-badge&labelColor=101010" alt="Platforms: Windows, macOS, Linux" />
   <br /><br />
 </p>
@@ -297,7 +297,7 @@ You get the same tools. Your photographs matter just as much.
 
 ## Status
 
-RedLnx is in **public beta** (`0.42.2`). Installers for Windows, macOS and Linux are on the
+RedLnx is in **public beta** (`0.43.0`). Installers for Windows, macOS and Linux are on the
 [latest release](https://github.com/RedLnx-dev/redlnx/releases/latest), or you can
 [build from source](#build-from-source). The macOS app is signed and notarized; the Windows
 installer is not signed yet (choose **More info** and **Run anyway** if Windows prompts).
@@ -318,13 +318,13 @@ Something breaks, or your camera is missing? [Open an issue](https://github.com/
     <th align="left">System</th>
     <td>Windows 10 or 11, 64-bit</td>
     <td>macOS 15 or later</td>
-    <td>x86-64. The <code>.deb</code> and <code>.rpm</code> need glibc 2.39 or later (Ubuntu 24.04, Debian 13, Fedora 40); the Flatpak brings its own runtime</td>
+    <td>x86-64 and ARM64. The <code>.deb</code> and <code>.rpm</code> need glibc 2.39 or later (Ubuntu 24.04, Debian 13, Fedora 40); the Flatpak brings its own runtime</td>
   </tr>
   <tr>
     <th align="left">CPU</th>
     <td>AVX2 and FMA: Intel Haswell (2013) or later, AMD Excavator (2015) or later. Tested on a ten-year-old Core i7: it runs well</td>
-    <td>Apple Silicon, M1 or later: it runs great. Intel Macs are not supported</td>
-    <td>AVX2 and FMA: Intel Haswell (2013) or later, AMD Excavator (2015) or later. Tested on a ten-year-old Core i7: it runs well</td>
+    <td>Apple Silicon (M1 or later) and Intel Macs (x86-64)</td>
+    <td>x86-64 with AVX2 and FMA (Intel Haswell 2013+ / AMD Excavator 2015+), or 64-bit ARM (ARM64)</td>
   </tr>
   <tr>
     <th align="left">GPU</th>

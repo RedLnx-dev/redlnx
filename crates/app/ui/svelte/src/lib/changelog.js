@@ -47,7 +47,22 @@ function inline(text) {
 export function parseChangelog(text) {
   const blocks = [];
   let open = null;
+  let pre = null;
   for (const raw of text.split(/\r?\n/)) {
+    if (raw.trimStart().startsWith('```')) {
+      open = null;
+      if (pre) {
+        if (pre.lines.length) blocks.push({ kind: 'pre', text: pre.lines.join('\n') });
+        pre = null;
+      } else if (blocks.length) {
+        pre = { lines: [] };
+      }
+      continue;
+    }
+    if (pre) {
+      pre.lines.push(raw.replace(/\s+$/, ''));
+      continue;
+    }
     const line = raw.trim();
     if (!line || /^\[[^\]]+\]:\s/.test(line) || line.startsWith('|')) {
       open = null;
@@ -83,7 +98,13 @@ export function countLatestRelease(text) {
   const counts = { improvements: 0, fixes: 0 };
   let releases = 0;
   let kind = null;
+  let inFence = false;
   for (const line of text.split(/\r?\n/)) {
+    if (line.trimStart().startsWith('```')) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
     if (/^##\s/.test(line) && (releases += 1) > 1) break;
     const section = line.match(/^###\s+(.+)$/);
     if (section) {

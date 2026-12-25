@@ -5483,7 +5483,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-app"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "flate2",
  "fs4",
@@ -5521,7 +5521,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-app-commands-catalog"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -5555,7 +5555,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-app-commands-develop"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -5588,7 +5588,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-app-commands-workflow"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "chrono",
  "dirs",
@@ -5618,7 +5618,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-app-support"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -5653,7 +5653,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-catalog"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "blake3",
  "chrono",
@@ -5683,7 +5683,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-common"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -5700,7 +5700,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-core"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -5728,7 +5728,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-engine"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "akaze",
  "blake3",
@@ -5753,7 +5753,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-interop"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "chrono",
  "flate2",
@@ -5767,7 +5767,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-ml"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "dirs",
  "fs4",
@@ -5792,7 +5792,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-ncnn-sys"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "cc",
  "cmake",
@@ -5802,7 +5802,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-render"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "ab_glyph",
  "anyhow",
@@ -5843,7 +5843,7 @@ dependencies = [
 
 [[package]]
 name = "redlnx-xmp"
-version = "0.42.2"
+version = "0.43.0"
 dependencies = [
  "chrono",
  "quick-xml 0.41.0",

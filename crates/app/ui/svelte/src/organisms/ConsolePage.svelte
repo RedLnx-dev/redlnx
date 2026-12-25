@@ -601,6 +601,8 @@
         <h3>{block.text}</h3>
       {:else if block.kind === 'section'}
         <h4>{block.text}</h4>
+      {:else if block.kind === 'pre'}
+        <pre class="release-ascii">{block.text}</pre>
       {:else}
         <p class:item={block.kind === 'item'}>
           {#each block.parts as part, partIndex (partIndex)}
@@ -960,6 +962,19 @@
   .release-notes code {
     color: var(--text);
     font-family: var(--mono);
+  }
+  .release-notes pre.release-ascii {
+    margin: var(--space-2xs) 0;
+    color: var(--text);
+    font: 400 var(--fs-2xs) / 1.1 var(--mono);
+    white-space: pre;
+    overflow-x: auto;
+  }
+  .release-notes.preview pre.release-ascii {
+    --release-ascii-preview-size: calc(var(--fs-2xs) * 0.55);
+    font-size: var(--release-ascii-preview-size);
+    line-height: 1.05;
+    overflow: hidden;
   }
 
   .support-lead {

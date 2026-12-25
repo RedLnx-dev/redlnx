@@ -2,6 +2,71 @@
 
 What changed in RedLnx, release by release.
 
+## [0.43.0] — XMAS PATCH!
+
+```text
+                   ▄▄▄▄▄▄▄
+                 ▄█████████▄
+                █████████████▄      ░░
+               ███████████████▄▄▄▄▄░░░░
+              ████████████████████▀ ░░
+             ░░░░░░░░░░░░░░░░░░░░░
+             ░  ▄▄▄         ▄▄▄  ░
+    ▄     ▄  │ █████       █████ │  ▄     ▄
+    █     █  │ ▀███▀  ▄█▄  ▀███▀ │  █     █
+    █ ▄▄▄ █  │        ▀ ▀        │  █ ▄▄▄ █
+    █▄███▄█  │  ▀▄ █ █ █ █ █ ▄▀  │  █▄███▄█
+    ███████  │   ▀▀▀ ▀ ▀ ▀ ▀▀▀   │  ███████
+     ▀███▀   ░░░░░░░░░░░░░░░░░░░░░   ▀███▀
+       █    ░░░░░░░░░░░░░░░░░░░░░░░    █
+       ▀▄▄ ░░░░░░░░░░░░░░░░░░░░░░░░░ ▄▄▀
+           ░░░░░░░░░░░░░░░░░░░░░░░░░
+             ░░░░░░░░░░░░░░░░░░░░░
+               ░░░░░░░░░░░░░░░░░
+                  ░░░░░░░░░░░
+                     ░░░░░
+```
+
+Happy holidays! The **XMAS PATCH!** brings a major fix for Bayer RAW demosaicing (eliminating color aliasing and fringing), official macOS Intel and Linux ARM64 builds, a reworked Workspaces sidebar, full preset saving & strength, Skin Guard improvements, and a huge sweep of library, sidecar and preview fixes.
+
+### Added
+
+- Official **macOS Intel (x86-64)** and **Linux ARM64 (aarch64)** installers and AI runtime bundles.
+- Reorderable **Workspaces** section in the Library sidebar, with live search, drag-and-drop folder and collection assignment, and quick creation or import of `.redlnxworkspace` and Lightroom `.lrcat` catalogs.
+- Full preset workflow in Develop: save custom presets (`+ Save preset`), adjust **Preset Strength**, apply XMP presets to multiple photos at once with undo, rename/delete presets, and drag-and-drop multiple LUT/preset files together.
+- **Boring Grey** theme with a classic neutral dark grey palette.
+- `≥`, `=`, and `≤` comparison operators on all star rating filters across Library, Smart Collections, and Search.
+- **Skip existing** policy in Export (both the Export dialog and Export page) so interrupted large batches can resume by exporting only the missing files without re-rendering existing ones.
+- Days offset field and timezone offset validation in the Capture Time Shift dialog.
+- GitHub star link (`★ GIMME A STAR`) in Console.
+
+### Changed
+
+- Redesigned the Library **Catalog** drawer as a compact single-open accordion and restored the **People** and **Map** labels in the Library header.
+- Lightroom catalog (`.lrcat`) import dialog now opens immediately with a loading indicator instead of waiting silently while scanning large catalogs.
+- Improved **Skin Guard** calibration and UI in both Classic and Smart panels, and extended Skin Guard to protect skin tones during Color Grading as well.
+- Faster Library filter queries, collection counts, and NAS/large-folder import inspection.
+- Reworked keyboard shortcut handling for macOS and non-US keyboard layouts, including shortcut rebinding focus.
+
+### Fixed
+
+- **Bayer sensor demosaicing:** fixed color aliasing and fringing on Bayer RAW files by white-balancing the CFA inside RCD demosaicing (`RENDER_VERSION` 5), plus IEEE-compliant Metal shader math on macOS.
+- Startup GPU crashes and blank windows on broken Vulkan drivers (isolated GPU probe with automatic DirectX 12 fallback on Windows, software fallback on Linux, and NVIDIA Wayland `< 555` DMA-BUF gating).
+- Virtual copies sharing the master preview in the filmstrip, library grid, viewer, and compare view, and edited photos keeping stale previews after navigating away, renaming, or zooming in the Viewer.
+- Develop Navigator showing the unedited camera thumbnail instead of the edited preview in Native GPU mode.
+- Develop History missing the first save's changes after a restart, recording unrelated grading or JPEG re-reads as develop changes, or losing masks, range mask settings, brush density, Upright modes, and film simulation removals in XMP sidecars.
+- Sidecars containing only ratings, flags, or keywords opening as neutral develops, damaged sidecars being overwritten without warning, and stale sidecar errors persisting across subsequent photos.
+- Capture time shift failing on request parsing, leaving sidecars rewritten after a refusal, or showing stale paths after renames.
+- Collection counts disagreeing with the grid on stacked photos, parent keyword filters missing sub-keywords, and search misclassifying repeated dates, apertures, focal lengths, ISO values, or `.png`/`.heic` filenames.
+- File moves overwriting same-named photos from different folders, leaving empty `redlnx-edits` folders on undo, keeping training flags on old paths, or reporting unplugged disks as online.
+- Catalog backups made before October 22 failing to restore, catalog folders inside imported directories being scanned as photos, and missing translations in the Copy/Paste Settings panel across all languages.
+
+### Notes
+
+Special thanks to **Marco P.** for his huge contribution of library, sidecar, history and preview fixes and test coverage in this release.
+
+First public beta overview: [0.42.0 Battaglia](https://github.com/RedLnx-dev/redlnx/releases/tag/v0.42.0). The macOS apps (Apple Silicon and Intel) are signed and notarized; the Windows installer is not signed yet (choose **More info** and **Run anyway** if SmartScreen prompts).
+
 ## [0.42.2]
 
 ### Added
