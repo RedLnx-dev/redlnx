@@ -941,9 +941,7 @@ fn real_raw_regions_are_the_crop_of_the_full_frame_at_native() {
     };
     use std::time::Instant;
 
-    let Some([xtrans_raw]) = harness::fixtures([("40 MP X-Trans", crate::XTRANS_RAW)]) else {
-        return;
-    };
+    let [xtrans_raw] = harness::fixtures([("40 MP X-Trans", crate::XTRANS_RAW)]);
     let _ = harness::require_gpu();
     let frame = redlnx_core::RawProcessor::new()
         .extract_raw_linear_frame(&xtrans_raw)

@@ -26,8 +26,8 @@
 //! catalog needs no network. A catalog's first open runs `initdb` in
 //! `<catalog>/library/data` with a locale every platform has, so the folder
 //! opens on Windows, macOS and Linux alike; later opens start that cluster.
-//! Persistent clusters require durable writes and exclusive ownership before
-//! offline recovery; temporary test clusters do not.
+//! A cluster requires durable writes and exclusive ownership before offline
+//! recovery; the server the tests share (`test_cluster.rs`) does not.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -39,6 +39,8 @@ use std::time::Duration;
 mod cluster_recovery;
 #[path = "migration_repair.rs"]
 mod migration_repair;
+#[path = "test_cluster.rs"]
+mod test_cluster;
 
 #[cfg(test)]
 #[path = "lifecycle_tests.rs"]
@@ -48,7 +50,7 @@ mod tests;
 use std::os::windows::process::CommandExt;
 
 use postgresql_embedded::{
-    BOOTSTRAP_DATABASE, BOOTSTRAP_SUPERUSER, PostgreSQL, Settings, SettingsBuilder, VersionReq,
+    BOOTSTRAP_DATABASE, BOOTSTRAP_SUPERUSER, PostgreSQL, Settings, VersionReq,
 };
 use serde::Serialize;
 use sqlx::{Connection, PgPool};
@@ -123,8 +125,9 @@ pub struct Catalog {
     pool: PgPool,
     url: String,
     // Fields drop in declaration order: close connections, stop PostgreSQL, release ownership.
-    _postgres: PostgreSQL,
+    _postgres: Option<PostgreSQL>,
     _ownership: Option<std::fs::File>,
+    _test_database: Option<test_cluster::TestDatabase>,
 }
 
 impl Catalog {
@@ -132,9 +135,9 @@ impl Catalog {
     ///
     /// `data_dir = Some(root)` gives a persistent cluster (`root/data`, with
     /// the superuser password pinned in `root/pgpass` so a reopen can log in);
-    /// `None` gives an ephemeral cluster in a tempdir wiped on drop (tests).
+    /// `None` gives a database of the server the tests share, wiped on drop.
     ///
-    /// Order matters:
+    /// For a persistent cluster the order matters:
     /// 1. `initdb` makes a new cluster with the PostgreSQL shipped with the app.
     /// 2. `start` brings the server up.
     /// 3. the `redlnx` database is created if missing (idempotent reopen).
@@ -143,29 +146,21 @@ impl Catalog {
     /// 5. migration `0001` runs — and it opens with `CREATE EXTENSION vector`,
     ///    served by the pgvector files shipped in the same tree.
     pub async fn open(data_dir: Option<PathBuf>) -> Result<Self> {
-        let ownership = data_dir
-            .as_deref()
-            .map(cluster_recovery::claim)
-            .transpose()?;
-        if let Some(root) = data_dir.as_deref() {
-            refuse_foreign_cluster(root)?;
-        }
-        let installation_dir = postgres_path(&bundled_postgresql_dir()?)?;
-        let mut settings = match data_dir {
-            Some(root) => persistent_settings(&postgres_path(&root)?, installation_dir)?,
-            None => {
-                let mut settings = SettingsBuilder::new()
-                    .installation_dir(installation_dir)
-                    .trust_installation_dir(true)
-                    .build();
-                std::fs::write(&settings.password_file, &settings.password)?;
-                settings.data_dir = postgres_path(&settings.data_dir)?;
-                settings.password_file = postgres_path(&settings.password_file)?;
-                settings
-            }
+        let Some(root) = data_dir else {
+            let (database, pool) = test_cluster::TestDatabase::take().await?;
+            return Ok(Self {
+                pool,
+                url: database.url(),
+                _postgres: None,
+                _ownership: None,
+                _test_database: Some(database),
+            });
         };
+        let ownership = cluster_recovery::claim(&root)?;
+        refuse_foreign_cluster(&root)?;
+        let installation_dir = postgres_path(&bundled_postgresql_dir()?)?;
+        let mut settings = persistent_settings(&postgres_path(&root)?, installation_dir)?;
         settings.port = reserve_loopback_port()?;
-        settings.timeout = Some(COMMAND_TIMEOUT);
         if !settings.data_dir.join("postgresql.conf").exists() {
             initialize_cluster(&settings).await?;
         }
@@ -173,9 +168,7 @@ impl Catalog {
 
         let started = async {
             reclaim_orphaned_cluster(&postgres)?;
-            if ownership.is_some() {
-                cluster_recovery::prepare(&postgres)?;
-            }
+            cluster_recovery::prepare(&postgres)?;
             start_postgres(&mut postgres).await
         }
         .await;
@@ -194,24 +187,23 @@ impl Catalog {
         }
 
         let url = postgres.settings().url(APP_DATABASE);
-        if existed && ownership.is_some() {
+        if existed {
             prepare_schema_upgrade(&postgres, &url).await?;
         }
         let pool = PgPool::connect(url.as_str()).await?;
-        if ownership.is_some() {
-            let fsync: String = sqlx::query_scalar("SHOW fsync").fetch_one(&pool).await?;
-            if fsync != "on" {
-                pool.close().await;
-                return Err(std::io::Error::other("persistent catalog requires fsync=on").into());
-            }
+        let fsync: String = sqlx::query_scalar("SHOW fsync").fetch_one(&pool).await?;
+        if fsync != "on" {
+            pool.close().await;
+            return Err(std::io::Error::other("persistent catalog requires fsync=on").into());
         }
         MIGRATOR.run(&pool).await?;
 
         Ok(Self {
             pool,
             url,
-            _postgres: postgres,
-            _ownership: ownership,
+            _postgres: Some(postgres),
+            _ownership: Some(ownership),
+            _test_database: None,
         })
     }
 
@@ -433,16 +425,12 @@ async fn start_postgres(postgres: &mut PostgreSQL) -> Result<()> {
     #[cfg(windows)]
     {
         let settings = postgres.settings();
-        // Outside a persistent data dir: after a crash PostgreSQL fsyncs every
-        // file in it, and the log pg_ctl holds open fails that open with a
-        // sharing violation retried for 30 s (src/port/open.c). A temporary
-        // cluster runs with fsync off, so its log stays inside.
+        // Outside the data dir: after a crash PostgreSQL fsyncs every file in
+        // it, and the log pg_ctl holds open fails that open with a sharing
+        // violation retried for 30 s (src/port/open.c).
         let inside = settings.data_dir.join("start.log");
-        let log = match settings.data_dir.parent() {
-            Some(root) if !settings.temporary => root.join("start.log"),
-            _ => inside.clone(),
-        };
-        if log != inside && !log.exists() {
+        let log = settings.data_dir.with_file_name("start.log");
+        if !log.exists() {
             // The history logged inside by earlier versions follows the log.
             let _ = std::fs::rename(&inside, &log);
         }

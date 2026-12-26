@@ -27,10 +27,7 @@ use super::*;
 #[ignore = "workstation RAW qualification; run deliberately on the Windows box"]
 fn sony_and_fuji_real_header_cost_and_presence() {
     // The RAWs live outside the repository, under this folder.
-    let Some(dir) = std::env::var_os("REDLNX_FIXTURES_DIR") else {
-        eprintln!("[embedded-lens] SKIP: REDLNX_FIXTURES_DIR unset");
-        return;
-    };
+    let dir = std::env::var_os("REDLNX_FIXTURES_DIR").expect("REDLNX_FIXTURES_DIR is set");
     for raw in [
         "pairing_lightroom_redlnx_smoke/RAW_IMAGES/DSC02019.ARW",
         "CAMERE VARIE/DSC04369.ARW",

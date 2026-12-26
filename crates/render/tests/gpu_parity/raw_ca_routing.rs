@@ -129,13 +129,11 @@ fn xtrans_nr_keeps_export_and_editor_raw_corrections_on_gpu() {
         AdapterVendor, HostPlatform, NrAdapterIdentity, NrExecutionPlan, NrModelPaths, NrPlanInput,
         NrProvider, NrRuntimeIdentity, ShaderBackend,
     };
-    let Some([xtrans_raw, clipped_raw, bayer_raw]) = harness::fixtures([
+    let [xtrans_raw, clipped_raw, bayer_raw] = harness::fixtures([
         ("X-Trans", crate::XTRANS_RAW),
         ("clipped X-Trans", crate::XTRANS_CLIPPED_RAW),
         ("Bayer", crate::BAYER_RAW),
-    ]) else {
-        return;
-    };
+    ]);
     let gpu = harness::require_gpu();
     let model = std::env::var_os("REDLNX_AI_DENOISE_MODEL").expect("local linear NR model");
     let runtime = std::env::var_os("ORT_DYLIB_PATH").expect("local CUDA runtime");

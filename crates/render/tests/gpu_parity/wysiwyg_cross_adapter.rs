@@ -26,7 +26,8 @@
 // WYSIWYG distribution gates for preview/export parity on the engaged GPU path.
 // Spatial, tone-log, and USM recipes exercise distinct resident-run seams.
 // One whole-frame contract detects diffuse drift, widening tails, and corruption.
-// Included at the test-target root so established test names remain unchanged.
+
+use super::*;
 
 const WYSIWYG_OUTLIER_THRESHOLD: f32 = 1e-4;
 const WYSIWYG_CONTRACT: DistributionBound = DistributionBound {
@@ -79,9 +80,7 @@ fn wysiwyg_adjustments() -> DevelopSettings {
 
 #[test]
 fn wysiwyg_preview_matches_export_with_gpu_engaged() {
-    let Some([bayer_raw]) = harness::fixtures([("wysiwyg bayer(ARW)", BAYER_RAW)]) else {
-        return;
-    };
+    let [bayer_raw] = harness::fixtures([("wysiwyg bayer(ARW)", BAYER_RAW)]);
     require_wysiwyg_gpu();
 
     let processor = redlnx_core::RawProcessor::new();

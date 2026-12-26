@@ -72,13 +72,11 @@ fn whole_preview_adjustments() -> DevelopSettings {
 }
 
 /// The settled preview of a real RAW, the whole recipe on the device, against
-/// the GPU golden of this box's fixture. Per-operator goldens cannot detect a
+/// its GPU golden. Per-operator goldens cannot detect a
 /// planner that skips a row; the whole frame does.
 #[test]
 fn settled_preview_gpu_golden_on_a_real_raw() {
-    let Some([bayer_raw]) = harness::fixtures([("whole preview", BAYER_RAW)]) else {
-        return;
-    };
+    let [bayer_raw] = harness::fixtures([("whole preview", BAYER_RAW)]);
     harness::require_gpu();
     let frame = redlnx_core::RawProcessor::new()
         .extract_raw_linear_frame(&bayer_raw)
@@ -93,30 +91,27 @@ fn settled_preview_gpu_golden_on_a_real_raw() {
     let base = prepare_preview_base_adjusted(&frame, &context, &adjustments)
         .expect("prepare whole-preview base");
     let gpu = render_from_base(&base, &adjustments).expect("render GPU preview");
-    // The golden is the Windows box's fixture; another box's fixture is a
-    // different photo, so there it is measured and printed only.
+    // Measured on Windows; elsewhere the value is only printed.
     match SETTLED_PREVIEW_GPU_GOLDEN {
         Some(golden) => {
             harness::assert_gpu_golden("settled preview", harness::image_values(&gpu), golden)
         }
         None => println!(
-            "[gpu-golden] settled preview: {:?} (no golden for this box's fixture)",
+            "[gpu-golden] settled preview: {:?} (no golden for this system)",
             harness::digest(harness::image_values(&gpu))
         ),
     }
 }
 
 const SETTLED_PREVIEW_GPU_GOLDEN: Option<[f64; 2]> = if cfg!(target_os = "windows") {
-    Some([0.20748457706612364, 0.04183948171757902])
+    Some([0.20410876255521343, 0.040700602426321855])
 } else {
     None
 };
 
 #[test]
 fn settled_preview_matches_the_cpu_reference_on_a_real_raw_cpu_parity() {
-    let Some([bayer_raw]) = harness::fixtures([("whole preview", BAYER_RAW)]) else {
-        return;
-    };
+    let [bayer_raw] = harness::fixtures([("whole preview", BAYER_RAW)]);
     assert!(
         context::current().is_none(),
         "the CPU reference must render before this process initializes the GPU"

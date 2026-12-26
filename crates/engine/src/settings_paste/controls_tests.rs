@@ -68,3 +68,16 @@ fn white_balance_copy_clears_absent_source_offsets_only() {
     .unwrap();
     assert_eq!(merged.incremental_temperature, None);
 }
+
+#[test]
+fn a_straighten_a_sidecar_carries_in_the_crop_is_pasted_without_the_crop() {
+    let mut source = DevelopSettings::default();
+    source.transform.crop.angle = 2.5;
+    source.transform.crop.left = 0.3;
+
+    let straighten = ["geometry/rotation".to_string()];
+    let merged = merge_settings(&DevelopSettings::default(), &source, &straighten).unwrap();
+
+    assert_eq!(merged.transform.crop.angle, 2.5);
+    assert_eq!(merged.transform.crop.left, 0.0);
+}

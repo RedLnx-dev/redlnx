@@ -21,10 +21,8 @@
 //    A. Gramsci
 //
 
-//! The EXIF/keyword resync, end to end on a real PostgreSQL: what both doors
-//! can carry, what only one can, and what the backfill is allowed to overwrite.
-//!
-//! One `fn` on purpose — the embedded cluster boots once.
+//! The EXIF/keyword and IPTC resync, end to end on a real PostgreSQL: what both
+//! doors can carry, what only one can, and what a sync is allowed to overwrite.
 
 use redlnx_catalog::store::MetadataInput;
 use redlnx_catalog::{
@@ -68,6 +66,7 @@ fn build_lrcat(path: &Path, root: &str) {
             hasGPS INTEGER, gpsLatitude REAL, gpsLongitude REAL, gpsAltitude REAL,
             flashFired REAL, lensRef INTEGER
         );
+        CREATE TABLE AgLibraryIPTC (image INTEGER PRIMARY KEY, caption TEXT);
         CREATE TABLE AgInternedExifLens (id_local INTEGER PRIMARY KEY, value TEXT);
         CREATE TABLE AgLibraryCollection (
             id_local INTEGER PRIMARY KEY, name TEXT NOT NULL, parent INTEGER
@@ -353,4 +352,56 @@ async fn heavy_catalog_lrcat_resync_backfills_without_overwriting_native_work() 
         keyword_names(&pool, lr_asset).await.is_empty(),
         "undo restores the tag set it changed"
     );
+}
+
+fn caption_in_lightroom(lrcat: &Path, caption: &str) {
+    Connection::open(lrcat)
+        .expect("lrcat")
+        .execute(
+            "INSERT OR REPLACE INTO AgLibraryIPTC (image, caption) VALUES (1, ?1)",
+            [caption],
+        )
+        .expect("caption");
+}
+
+#[tokio::test]
+#[ignore = "heavy-catalog"]
+async fn heavy_catalog_a_sync_never_writes_over_a_caption_edited_after_its_review() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let lrcat = tmp.path().join("iptc.lrcat");
+    build_lrcat(&lrcat, tmp.path().to_string_lossy().as_ref());
+    caption_in_lightroom(&lrcat, "Lake");
+    let catalog = Catalog::open(None).await.expect("catalog");
+    let store = Store::new(catalog.pool().clone());
+    let source_id = import_lrcat(catalog.pool(), &lrcat, &CollateralPlacement::BesidePhotos)
+        .await
+        .expect("import lrcat")
+        .source_id
+        .expect("source registered");
+    let photo = asset_by_base_name(catalog.pool(), "lr_one").await;
+    let caption = async || {
+        let stored = store.stored_iptc(&[photo]).await.expect("iptc");
+        stored[&photo].fields["caption"].clone()
+    };
+    let apply = async |run_id| {
+        let selection = LrcatSyncSelection {
+            metadata: true,
+            ..Default::default()
+        };
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        store.apply_lrcat_sync(run_id, &selection, &cancel).await
+    };
+
+    caption_in_lightroom(&lrcat, "Lake at dusk");
+    let plan = store.prepare_lrcat_sync(source_id).await.expect("review");
+    apply(plan.run_id).await.expect("apply");
+    assert_eq!(caption().await, "Lake at dusk");
+
+    caption_in_lightroom(&lrcat, "Lake at dawn");
+    let plan = store.prepare_lrcat_sync(source_id).await.expect("review");
+    let edited = std::collections::BTreeMap::from([("caption".to_string(), "Mine".to_string())]);
+    store.index_iptc(photo, &edited).await.expect("edit");
+
+    assert!(apply(plan.run_id).await.is_err());
+    assert_eq!(caption().await, "Mine");
 }

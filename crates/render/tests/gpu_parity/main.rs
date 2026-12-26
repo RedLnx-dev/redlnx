@@ -79,6 +79,7 @@ mod skin_tone;
 mod starved_chroma;
 mod tail_perpixel;
 mod tonescale_checkpoint;
+mod wysiwyg_cross_adapter;
 
 use std::path::{Path, PathBuf};
 
@@ -107,24 +108,10 @@ use redlnx_render::operators::geometry::lens as lens_cpu;
 use redlnx_render::operators::lens as lens_vignette_cpu;
 use redlnx_render::pipeline::{LinearImage, RenderContext};
 
-// Reuse each box's existing real-RAW parity assets. A relative path names a
-// fixture under the folder `REDLNX_FIXTURES_DIR` points at, outside the repo.
-const FIXTURES_DIR_VAR: &str = "REDLNX_FIXTURES_DIR";
-#[cfg(target_os = "windows")]
-const BAYER_RAW: &str = "pairing_lightroom_redlnx_smoke/RAW_IMAGES/DSC02019.ARW";
-#[cfg(not(target_os = "windows"))]
-const BAYER_RAW: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../target/lane-out/ml-inference-performance/bayer-ab/raws/DSC05487.ARW"
-);
-#[cfg(target_os = "windows")]
-const XTRANS_RAW: &str = "CAMERE VARIE/FOTOXH2PELLICOLE/DAN24026.RAF";
-#[cfg(not(target_os = "windows"))]
-const XTRANS_RAW: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../target/lane-out/linux-macos-adaptive-resources/fixtures/fuji-xh2-cc0.RAF"
-);
-const XTRANS_CLIPPED_RAW: &str = "pairing_lightroom_redlnx_smoke/RAW_IMAGES/DSCF3611.RAF";
+// Real RAWs, by the name `harness::fixtures` looks for.
+const BAYER_RAW: &str = "DSC02019.ARW";
+const XTRANS_RAW: &str = "DAN24026.RAF";
+const XTRANS_CLIPPED_RAW: &str = "DSCF3611.RAF";
 
 mod harness {
     use super::*;
@@ -161,37 +148,20 @@ mod harness {
         }
     }
 
-    /// Resolves per-box RAWs: an absolute path as is, a relative one under
-    /// `REDLNX_FIXTURES_DIR`. An unset variable or a missing RAW is an explicit
-    /// skip (`None`). Check this before the GPU gate, so a box with the fixture
-    /// but no adapter still fails.
-    pub fn fixtures<const N: usize>(fixtures: [(&str, &str); N]) -> Option<[PathBuf; N]> {
-        let dir = std::env::var_os(FIXTURES_DIR_VAR);
-        let mut present = true;
-        let paths = fixtures.map(|(label, path)| {
-            let path = Path::new(path);
-            let resolved = match &dir {
-                _ if path.is_absolute() => path.to_path_buf(),
-                Some(dir) => Path::new(dir).join(path),
-                None => {
-                    eprintln!(
-                        "[gpu-parity] SKIP: {FIXTURES_DIR_VAR} unset, {label} needs {}",
-                        path.display()
-                    );
-                    present = false;
-                    return PathBuf::new();
-                }
-            };
-            if !resolved.exists() {
-                eprintln!(
-                    "[gpu-parity] SKIP: real-RAW fixture missing for {label}: {}",
-                    resolved.display()
-                );
-                present = false;
-            }
-            resolved
-        });
-        present.then_some(paths)
+    /// The real RAWs a test reads, from `misc/test-raws`, or from
+    /// `target/fixtures` for one the repository does not hold. A missing one fails
+    /// the test: skipped, it would look like a pass.
+    pub fn fixtures<const N: usize>(fixtures: [(&str, &str); N]) -> [PathBuf; N] {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        fixtures.map(|(label, name)| {
+            ["misc/test-raws", "target/fixtures"]
+                .map(|dir| root.join(dir).join(name))
+                .into_iter()
+                .find(|path| path.is_file())
+                .unwrap_or_else(|| {
+                    panic!("{label} needs the RAW {name} in misc/test-raws or target/fixtures")
+                })
+        })
     }
 
     /// p99 + max of the per-channel absolute difference between two buffers.
@@ -1274,7 +1244,6 @@ fn cam_odt_gpu_absolute_golden() {
 }
 
 include!("parity_distribution.rs");
-include!("wysiwyg_cross_adapter.rs");
 // The two CFA-stage families, included rather than a `mod` to keep their test
 // names; the file reads `harness`, `LinearImage` and `spatial` from this scope.
 include!("demosaic_cross_adapter.rs");

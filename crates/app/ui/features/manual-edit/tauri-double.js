@@ -84,6 +84,7 @@ testWindow.__TAURI__ = {
           tauriDouble.heldNativeViewportCalls.push({ viewport: args.viewport, release: resolve });
         });
       }
+      if (command === 'list_photo_variants') return Promise.resolve([]);
       if (command === 'ack_render_frame') {
         tauriDouble.ackArgs.push({
           subscriptionId: args?.subscriptionId ?? null,

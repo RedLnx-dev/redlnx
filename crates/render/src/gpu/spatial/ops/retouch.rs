@@ -1062,3 +1062,7 @@ fn apply_spot(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "retouch_tests.rs"]
+mod tests;

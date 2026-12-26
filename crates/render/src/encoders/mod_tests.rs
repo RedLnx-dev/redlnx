@@ -173,3 +173,51 @@ fn every_srgb_codec_writes_a_decodable_file() {
         }
     }
 }
+
+#[test]
+fn the_lossless_formats_give_back_the_pixels_they_were_given() {
+    let image = fixture();
+    let expected = crate::pipeline::to_srgb_u16(&image).into_raw();
+    for format in [
+        OutputFormat::Png,
+        OutputFormat::Png16,
+        OutputFormat::Tiff16,
+        OutputFormat::WebpLossless,
+    ] {
+        let options = RenderOptions {
+            format,
+            ..RenderOptions::default()
+        };
+        let (bytes, _) = encode_to_memory(&image, &options).unwrap();
+        let read = image::load_from_memory(&bytes).unwrap().to_rgb16();
+        // One step of the bits the format keeps.
+        let step = match format {
+            OutputFormat::Png16 | OutputFormat::Tiff16 => 1,
+            _ => 257,
+        };
+        for (read, expected) in read.into_raw().into_iter().zip(&expected) {
+            assert!(
+                read.abs_diff(*expected) <= step,
+                "{format:?}: {read} for {expected}"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_format_with_a_quality_encodes_at_100() {
+    for format in [
+        OutputFormat::Jpeg,
+        OutputFormat::Webp,
+        OutputFormat::Avif,
+        OutputFormat::Jxl,
+    ] {
+        let options = RenderOptions {
+            format,
+            quality: 100,
+            ..RenderOptions::default()
+        };
+        let (bytes, _) = encode_to_memory(&fixture(), &options).unwrap();
+        assert!(!bytes.is_empty(), "{format:?}");
+    }
+}

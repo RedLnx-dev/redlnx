@@ -183,12 +183,10 @@ const P0_GPU_GOLDEN_HEADROOM: f32 = 1.6315299;
 #[ignore = "requires the local X-Trans RAW; compares the native CFA plane"]
 fn highlights_p0_xtrans_real_raw_matches_cpu_with_existing_bounds_cpu_parity() {
     use redlnx_render::operators::{highlights, hotpixels};
-    let Some([xtrans_raw, clipped_raw]) = harness::fixtures([
+    let [xtrans_raw, clipped_raw] = harness::fixtures([
         ("X-Trans", crate::XTRANS_RAW),
         ("clipped X-Trans", crate::XTRANS_CLIPPED_RAW),
-    ]) else {
-        return;
-    };
+    ]);
     let ctx = harness::require_gpu();
     let raw = redlnx_core::RawProcessor::new()
         .extract_raw_linear_frame(&xtrans_raw)
