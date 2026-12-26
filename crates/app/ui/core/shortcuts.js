@@ -26,6 +26,7 @@ const IS_MAC = /Mac/.test(globalThis.navigator?.userAgent ?? '');
 
 const ACTIONS = [
   { id: 'global.palette', labelKey: 'shortcuts.actions.palette', context: 'global', defaultShortcut: 'Ctrl+KeyK' },
+  { id: 'global.search', labelKey: 'catalog.searchAction', context: 'global', defaultShortcut: 'Ctrl+KeyF' },
   { id: 'global.overlay', labelKey: 'shortcuts.actions.overlay', context: 'global', defaultShortcut: 'Shift+Slash' },
   { id: 'global.home', labelKey: 'shortcuts.actions.home', context: 'global', defaultShortcut: 'Ctrl+Digit1' },
   { id: 'global.train', labelKey: 'shortcuts.actions.train', context: 'global', defaultShortcut: 'Ctrl+Digit2' },

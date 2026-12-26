@@ -495,7 +495,8 @@
 </div>
 
 <style>
-  .overlay { position: absolute; inset: 0; pointer-events: none; touch-action: none; outline: none; }
+  /* No focus lift: it covers the photo, and a key press (V, held) would veil it. */
+  .overlay { position: absolute; inset: 0; pointer-events: none; touch-action: none; outline: none; box-shadow: none; }
   .overlay.active { pointer-events: auto; cursor: crosshair; }
   .canvas { width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
   .spots { transition: opacity var(--dur-base) var(--ease-out); }

@@ -30,6 +30,16 @@ function openLibraryAt(detail) {
   window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail }));
 }
 
+// The library's one search field, from any page.
+export function openLibrarySearch() {
+  navigateTo('catalog');
+  requestAnimationFrame(() => {
+    const field = document.querySelector('#section-catalog .suite-header-input');
+    field?.focus();
+    field?.select();
+  });
+}
+
 // The catalog spells paths with `/` on Windows too (`catalog::path_text`);
 // a dialog or scan path arrives with `\` and would match no folder node.
 export const catalogPath = (path) =>

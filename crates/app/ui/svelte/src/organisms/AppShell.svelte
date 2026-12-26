@@ -44,6 +44,7 @@
   import DenoiseProgressModal from '../molecules/DenoiseProgressModal.svelte';
   import EngineCompileModal from '../molecules/EngineCompileModal.svelte';
   import { watchEngineCompile } from '../lib/engine-compile.js';
+  import { openLibrarySearch } from '../lib/library/library-navigate.js';
   import { secondWindow, toggleSecondWindow, watchSecondWindow } from '../lib/second-window.svelte.js';
   import ImportModal from './ImportModal.svelte';
   import ContextMenu from '../molecules/ContextMenu.svelte';
@@ -170,6 +171,7 @@
       run: () => window.dispatchEvent(new CustomEvent('redlnx:batch-pick-folders')),
     }));
     cleanups.push(registerShortcutHandler('global.import', { run: () => openImport() }));
+    cleanups.push(registerShortcutHandler('global.search', { run: openLibrarySearch }));
     // It opens from the editor, and closes from anywhere.
     cleanups.push(registerShortcutHandler('global.secondWindow', {
       enabled: () => editing || secondWindow.open,

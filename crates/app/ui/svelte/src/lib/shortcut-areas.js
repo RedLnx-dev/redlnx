@@ -37,7 +37,7 @@ const rating = (context) => ({
 
 const AREAS = {
   global: [
-    { id: 'goTo', icon: 'arrowRight', rows: ['global.home', 'global.train', 'global.styles', 'global.batch', 'global.settings'] },
+    { id: 'goTo', icon: 'arrowRight', rows: ['global.search', 'global.home', 'global.train', 'global.styles', 'global.batch', 'global.settings'] },
     { id: 'app', icon: 'monitor', rows: ['global.palette', 'global.overlay', 'global.secondWindow', 'global.print', 'global.import', 'global.selectFolders'] },
     { id: 'home', icon: 'workspace', rows: ['home.resumeDevelop'] },
     { id: 'train', icon: 'learn', rows: ['train.undo'] },

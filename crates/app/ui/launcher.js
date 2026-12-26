@@ -26,6 +26,9 @@
 // 'self') forbids inline scripts. Rust owns the handover: this page never
 // shows or closes windows.
 import { messages } from './i18n/locales/en.js';
+import { blockWebviewKeys } from './core/webview-keys.js';
+
+blockWebviewKeys();
 
 (function () {
   'use strict';

@@ -266,6 +266,8 @@
     background: transparent;
     border: 0;
     border-radius: 0;
+    /* No focus lift: it covers the photo. */
+    box-shadow: none;
     cursor: crosshair;
     touch-action: none;
   }

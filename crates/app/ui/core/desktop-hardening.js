@@ -25,6 +25,7 @@
 //! Per-component defaults live in Input.svelte; this covers the vanilla inputs.
 
 import { tauriApi } from './tauri.js';
+import { blockWebviewKeys } from './webview-keys.js';
 
 // Browser context menu only on editable fields; the app's own menu
 // (lib/context-menu.svelte.js) prevents default itself.
@@ -40,20 +41,6 @@ function blockBrowserContextMenu() {
 function blockWebviewFileNavigation() {
   document.addEventListener('dragover', (event) => event.preventDefault());
   document.addEventListener('drop', (event) => event.preventDefault());
-}
-
-// The webview's own print would put the whole interface on paper: sheets are
-// printed from the print workspace (`global.print`).
-function blockWebviewPrint() {
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      if ((event.ctrlKey || event.metaKey) && (event.code === 'KeyP' || event.key?.toLowerCase() === 'p')) {
-        event.preventDefault();
-      }
-    },
-    true,
-  );
 }
 
 // External http(s) links open in the browser via the opener plugin; inside the
@@ -85,7 +72,7 @@ function tameVanillaInputs() {
 export function initDesktopHardening() {
   blockBrowserContextMenu();
   blockWebviewFileNavigation();
-  blockWebviewPrint();
+  blockWebviewKeys();
   routeExternalLinksOut();
   tameVanillaInputs();
 }
