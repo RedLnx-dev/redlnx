@@ -40,6 +40,9 @@ export const ICONS = {
   option(size = 20) {
     return svg(size, '<path d="M3 4h4l6 12h4M12 4h5"/>');
   },
+  message(size = 20) {
+    return svg(size, '<path d="M4.5 3.5h11a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H9.5L5.5 17v-3h-1a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2ZM6.5 7.5h7M6.5 10.5h4.5"/>');
+  },
   star(size = 20) {
     return svg(size, '<path d="M10 2.6l2.3 4.7 5.2.7-3.8 3.6.9 5.2L10 14.4l-4.6 2.4.9-5.2L2.5 8l5.2-.7Z"/>');
   },

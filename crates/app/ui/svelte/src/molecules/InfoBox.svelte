@@ -28,18 +28,23 @@
   //   • a — release-note card: kicker, title, time, body (fills the spare
   //     height), footer meta + links.
   //     `onlink` turns the link into an in-app button; `action`/`onaction` add a
-  //     quieter secondary command beside it.
+  //     quieter secondary command beside it. `kickerNote` follows the kicker in
+  //     parentheses; `aside`/`onaside` put a command in the title's place.
   //   • b — inline notice: glyph badge, title/note, trailing link; `onlink`
   //     turns the link into an in-app button.
   //   • c — animated disclosure with a +/− affordance and slotted body.
   // Presentation only: the host owns the link target and the body (default
   // slot).
   import NoiseTexture from '../atoms/NoiseTexture.svelte';
+  import { ICONS } from '../../icons.js';
 
   let {
     variant = 'a',
     kicker,
+    kickerNote,
     title,
+    aside,
+    onaside,
     time,
     meta,
     glyph = 'i',
@@ -64,7 +69,15 @@
     <NoiseTexture frequency={0.28} octaves={3} opacity={0.2} />
     <header>
       {#if kicker}<span class="kicker">{kicker}</span>{/if}
-      <strong>{title}</strong>
+      {#if kickerNote}<span class="kicker-note">({kickerNote})</span>{/if}
+      {#if aside}
+        <button type="button" class="link aside" onclick={onaside}>
+          {@html ICONS.message(16)}
+          <span>{aside}</span>
+        </button>
+      {:else}
+        <strong>{title}</strong>
+      {/if}
       {#if time}<time>{time}</time>{/if}
     </header>
     <div class="body">{@render children?.()}</div>
@@ -148,6 +161,32 @@
     font-weight: 700;
     letter-spacing: var(--track-caps);
     text-transform: uppercase;
+  }
+  .kicker-note {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--fs-2xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .a .aside {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-2xs);
+    margin-left: auto;
+    color: var(--text-bright);
+    font-size: var(--fs-xs);
+  }
+  .a .aside :global(svg) {
+    color: var(--primary);
+  }
+  .a .aside span {
+    border-bottom: 1px solid var(--border-light);
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+  .a .aside:is(:hover, :focus-visible) span {
+    border-color: var(--primary);
   }
   .a header strong {
     margin-left: auto;

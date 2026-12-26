@@ -31,6 +31,7 @@
   import FolderIcon from '../atoms/FolderIcon.svelte';
   import Skeleton from '../atoms/Skeleton.svelte';
   import EditDialog from '../molecules/EditDialog.svelte';
+  import FeedbackDialog from '../molecules/FeedbackDialog.svelte';
   import InfoBox from '../molecules/InfoBox.svelte';
   import PillSwitch from '../molecules/PillSwitch.svelte';
   import SupportTile from '../molecules/SupportTile.svelte';
@@ -100,6 +101,7 @@
   let collectionCards = $state([]);
   let collectionHistory = $state(readCollectionHistory());
   let notesOpen = $state(false);
+  let feedbackOpen = $state(false);
   // A newer release's notes come first. Its body holds the sections of one
   // release without the heading the parser starts a release at.
   const releaseNotes = $derived(
@@ -624,7 +626,9 @@
 
     <InfoBox
       kicker={t('home.releaseNotes')}
-      title={version || t('home.versionKicker')}
+      kickerNote={version}
+      aside={t('home.anyFeedback')}
+      onaside={() => (feedbackOpen = true)}
       meta={LATEST_RELEASE_COUNTS.improvements + LATEST_RELEASE_COUNTS.fixes ? t('home.releaseNotesCounts', LATEST_RELEASE_COUNTS) : ''}
       link={t('home.readMore')}
       onlink={() => (notesOpen = true)}
@@ -645,6 +649,8 @@
     <EditDialog open={notesOpen} title={t('home.releaseNotes')} onclose={() => (notesOpen = false)}>
       <div class="release-notes full">{@render notes()}</div>
     </EditDialog>
+
+    <FeedbackDialog open={feedbackOpen} issuesUrl={`${REPO_URL}/issues/new`} onclose={() => (feedbackOpen = false)} />
 
     <SupportTile
       title={t('home.fundTitle')}
