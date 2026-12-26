@@ -1101,6 +1101,7 @@
     if (!revision) return;
     untrack(() => {
       if (!active) return;
+      dropReveal();
       if (mode === 'search') {
         searchScrollEl?.scrollTo({ top: libraryTimeline.jumpTop });
         onSearchScroll();
@@ -1239,6 +1240,16 @@
     if (!position) return null;
     const top = position.top + (searchHeaderEl?.offsetHeight || 0);
     return { top, height: position.height, scrollTop: top - (searchScrollEl.clientHeight - position.height) / 2, final: true };
+  }
+
+  // The user moving the grid ends a reveal still aiming at its photo.
+  function dropReveal() {
+    revealToken += 1;
+  }
+
+  function onGridWheel(event) {
+    dropReveal();
+    onZoomWheel(event);
   }
 
   // Sections above the photo change height as they load, so the scroll is
@@ -1876,6 +1887,7 @@
   }
 
   function scrollGridAssetIntoView(asset, origin, index) {
+    dropReveal();
     const pad = 16;
     if (origin === 'search' && searchScrollEl) {
       const position = searchManager.positions[index];
@@ -2111,7 +2123,7 @@
         <LibraryMissingBanner onreview={openMissing} />
       {/if}
       <div class="lib-grid-scroll-frame">
-        <div class="lib-grid-scroll" class:scrubbed={libraryTimeline.visible} bind:this={searchScrollEl} onscroll={onSearchScroll} onwheel={onZoomWheel}>
+        <div class="lib-grid-scroll" role="presentation" class:scrubbed={libraryTimeline.visible} bind:this={searchScrollEl} onscroll={onSearchScroll} onwheel={onGridWheel} onpointerdown={dropReveal}>
           <div bind:this={searchHeaderEl} use:observeHeader>
             {@render header?.()}
             {@render photoActions?.()}
@@ -2144,10 +2156,12 @@
       <div class="lib-grid-scroll-frame">
         <div
           class="lib-grid-scroll"
+          role="presentation"
           class:scrubbed={libraryTimeline.visible}
           bind:this={scrollEl}
           onscroll={onTimelineScroll}
-          onwheel={onZoomWheel}
+          onwheel={onGridWheel}
+          onpointerdown={dropReveal}
         >
           {#if kind === 'grid'}
             <LibrarySearchBar sort={{ options: PHOTO_SORT_OPTIONS, value: searchSortValue, onchange: selectSearchSort }} />

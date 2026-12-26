@@ -343,8 +343,10 @@
 <svelte:window
   onmousemove={(event) => {
     if (!dragging) return;
+    // A press that has not moved stays on what it hit: the months landing under
+    // it change the rail, and the same height would mean another one.
     dragMoved ||= Math.abs(event.clientY - pressY) > DRAG_SLOP;
-    scrub(event.clientY);
+    if (dragMoved) scrub(event.clientY);
   }}
   onmouseup={() => (dragging = false)}
 />

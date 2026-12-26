@@ -31,13 +31,14 @@
 
   const { viewerAssets, width, height, manager, thumbnail } = $props();
 
-  const suspended = $derived(manager.suspendTransitions);
+  // A month can unload with its tiles still drawn: they leave without a manager, and at once.
+  const suspended = () => manager?.suspendTransitions ?? true;
   const reflow = (node, positions) =>
-    flip(node, positions, { duration: suspended ? 0 : motionMs('--dur-base'), easing: motionEasing('--ease-in-out') });
+    flip(node, positions, { duration: suspended() ? 0 : motionMs('--dur-base'), easing: motionEasing('--ease-in-out') });
   const leave = (node) =>
     scale(node, {
       start: Number.parseFloat(getComputedStyle(node).getPropertyValue('--motion-scale-in')) || 1,
-      duration: suspended ? 0 : motionMs('--dur-out'),
+      duration: suspended() ? 0 : motionMs('--dur-out'),
       easing: motionEasing('--ease-out'),
     });
 </script>
