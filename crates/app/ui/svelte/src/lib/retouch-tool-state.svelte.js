@@ -44,7 +44,9 @@ function load() {
 }
 
 // `frame`: the overlay's canvas-display maps (`toDisplay`), null while it has none.
-export const retouchTool = $state({ ...load(), activeId: '', creating: true, pending: false, sourceError: false, sourceAnchor: null, width: 1, height: 1, frame: null, detecting: false, redEyeStatus: '' });
+// `activeId`: the correction chosen to be edited; `lastId`: the removal just
+// painted, which only Delete and a straight extension still reach.
+export const retouchTool = $state({ ...load(), activeId: '', lastId: '', creating: true, pending: false, sourceError: false, sourceAnchor: null, width: 1, height: 1, frame: null, detecting: false, redEyeStatus: '' });
 
 export function setRetouchSetting(field, value) {
   retouchTool[field] = value;
@@ -89,6 +91,7 @@ export function retouchSpecs(current, brush) {
 
 export function selectRetouch(id) {
   retouchTool.activeId = id ?? '';
+  retouchTool.lastId = '';
   retouchTool.creating = !id;
   retouchTool.sourceError = false;
 }

@@ -29,7 +29,7 @@
   import { previewContentRect, previewGeometryChanged } from './lib/preview-geometry.js';
   import { createBrushDragSession, createBrushSizing, pointerPressure, steppedSize } from './lib/brush-paint.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
-  import { retouchTool, selectRetouch, setRetouchSetting } from './lib/retouch-tool-state.svelte.js';
+  import { retouchTool, selectRetouch, setRetouchSetting, updateRetouchSetting } from './lib/retouch-tool-state.svelte.js';
   import { keyboardCaptured, registerShortcutHandler } from './lib/shortcut-bridge.js';
   import { alignedSource, clampPoint, hitRetouch, inPlace, moveRetouch, toCanvas, toDisplay, withMode, withSourceMode } from './lib/retouch-source.js';
   import { claimBrushPicker } from './lib/photo-picker.svelte.js';
@@ -37,6 +37,9 @@
   import { retouchFrame, suggestRetouchSource } from '../../features/manual-edit/api.js';
   import { t } from './lib/i18n.js';
 
+  // How much of its softness a removal's edge keeps (`SOFT_EDGE_GAIN` in
+  // `ops/retouch.rs`): where the smoothstep of a dab reaches a half.
+  const REMOVE_EDGE = 0.5;
   let { image, modeActive = false } = $props();
   let root = $state(null);
   let rect = $state(null);
@@ -117,7 +120,7 @@
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
       if (event.target instanceof Element
         && event.target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')) return;
-      const id = retouchTool.activeId;
+      const id = retouchTool.activeId || retouchTool.lastId;
       if (!id || drag || keyboardCaptured(root)) return;
       event.preventDefault();
       const current = manualEdit.getState().adjustments?.spots ?? [];
@@ -207,6 +210,8 @@
 
   function down(event) {
     if (event.button !== 0 || !modeActive || !rect || !frame || drag || retouchTool.pending) return;
+    // A press only takes a handle that was in sight when it came.
+    const inSight = !resting;
     wake();
     const p = point(event, true);
     const state = manualEdit.getState();
@@ -223,12 +228,14 @@
     root.focus({ preventScroll: true });
     root.setPointerCapture?.(event.pointerId);
     if (sizeHeld && retouchTool.shape === 'brush') {
-      sizing.start(event, retouchTool.radius * Math.min(rect.width, rect.height));
+      const { radius } = spots.find((spot) => spot.id === retouchTool.activeId) ?? retouchTool;
+      sizing.start(event, radius * Math.min(rect.width, rect.height));
+      if (retouchTool.activeId) manualEdit.beginAdjustmentHistoryGesture('spots');
       return;
     }
     const pressed = { ...p, pressure: pointerPressure(event), timestamp: Math.max(0, Math.round(event.timeStamp)) };
     const extended = straightHeld && retouchTool.shape === 'brush'
-      ? spots.find((spot) => spot.id === retouchTool.activeId && spot.stroke?.points?.length) : null;
+      ? spots.find((spot) => spot.id === (retouchTool.activeId || retouchTool.lastId) && spot.stroke?.points?.length) : null;
     if (extended) {
       // The same correction, its stroke running on in a straight line.
       drag = { base: extended, start: p, handle: 'center', creating: false, suggest: false, extending: true, brushing: true,
@@ -241,7 +248,9 @@
         pressed, rect, extended.stroke.points);
       return;
     }
-    const hit = retouchTool.creating ? null : hitRetouch(spots, retouchTool.activeId, p, rect);
+    const near = inSight ? hitRetouch(spots, retouchTool.activeId || retouchTool.lastId, p, rect) : null;
+    const sourcing = !!near && !!retouchTool.lastId && near.spot.id === retouchTool.lastId && near.handle !== 'center';
+    const hit = sourcing || !retouchTool.creating ? near : null;
     const sourceMode = retouchTool.mode === 'clone' ? retouchTool.source_mode : 'independent';
     const source = inPlace(retouchTool.mode) ? p
       : retouchTool.sourceAnchor ?? (sourceMode === 'aligned' ? alignedSource(spots, p) : null);
@@ -253,7 +262,7 @@
     }, sourceMode, rect.width, rect.height), retouchTool.mode);
     selectRetouch(base.id);
     retouchTool.sourceAnchor = null;
-    drag = { base, start: p, handle: hit?.handle ?? 'center', creating: !hit, suggest: !hit && !source,
+    drag = { base, start: p, handle: hit?.handle ?? 'center', sourcing, creating: !hit, suggest: !hit && !source,
       photoPath: state.photoPath, variantId: state.activeVariantId, baseline: state.baselineAdjustments,
       expectedSpots: state.adjustments.spots, pointerId: event.pointerId };
     draft = base;
@@ -313,7 +322,7 @@
   function move(event) {
     if (sizing.active) {
       const radius = rect && sizing.radius(event);
-      if (radius) setRetouchSetting('radius', Math.max(0.001, Math.min(0.5, radius / Math.min(rect.width, rect.height))));
+      if (radius) updateRetouchSetting('radius', Math.max(0.001, Math.min(0.5, radius / Math.min(rect.width, rect.height))));
       return;
     }
     cursor = point(event, true);
@@ -337,7 +346,7 @@
 
   async function up(event) {
     if (sizing.radius(event) !== null) {
-      sizing.stop();
+      stopSizing();
       return;
     }
     if (!drag || !draft || event.pointerId !== drag.pointerId || retouchTool.pending) return;
@@ -368,10 +377,22 @@
     if (!sameRevision(session)) { finish(); return; }
     commit(spot, session.creating && !session.inserted);
     finish();
+    // The tool goes on to the next stroke: this one is edited once it is chosen,
+    // but for its source, still within reach.
+    if ((session.creating && session.brushing) || session.sourcing) {
+      selectRetouch(null);
+      retouchTool.lastId = spot.id;
+    }
+  }
+
+  function stopSizing() {
+    if (!sizing.active) return;
+    sizing.stop();
+    if (retouchTool.activeId) manualEdit.endAdjustmentHistoryGesture('spots');
   }
 
   function finish() {
-    sizing.stop();
+    stopSizing();
     cancelAnimationFrame(commitFrame);
     commitFrame = 0;
     brush.cancel();
@@ -416,9 +437,10 @@
       <svg x={rect.x} y={rect.y} width={rect.width} height={rect.height} overflow="visible">
         <g class="spots" class:resting>
         {#each shown.filter((spot) => spot.enabled) as spot (spot.id)}
-          {@const active = spot.id === retouchTool.activeId}
+          {@const chosen = spot.id === (retouchTool.activeId || draft?.id)}
+          {@const active = chosen || (retouchTool.creating && spot.id === retouchTool.lastId)}
           {@const radius = spot.radius * Math.min(rect.width, rect.height)}
-          <g class:selected={active}>
+          <g class:selected={chosen}>
             {#if active}
               {@const sourced = !inPlace(spot.mode)}
               {#if sourced}
@@ -467,7 +489,7 @@
           {@const radius = retouchTool.radius * Math.min(rect.width, rect.height)}
           <circle class="outline" cx={cursor.x * rect.width} cy={cursor.y * rect.height} r={radius} />
           <circle cx={cursor.x * rect.width} cy={cursor.y * rect.height} r={radius} />
-          <circle class="source" cx={cursor.x * rect.width} cy={cursor.y * rect.height} r={radius * (1 - retouchTool.feather)} />
+          <circle class="source" cx={cursor.x * rect.width} cy={cursor.y * rect.height} r={radius * (1 - retouchTool.feather * (retouchTool.mode === 'remove' ? REMOVE_EDGE : 1))} />
         {/if}
       </svg>
     </svg>
