@@ -34,7 +34,11 @@ pub mod xmp_writer;
 
 pub use embedded::embedded_packet;
 pub use identity::strip_location_properties;
-pub use sidecar_path::{default_sidecar_path, existing_sidecar_path, resolve_sidecar_path};
+pub use sidecar_path::{
+    claim_locked, claim_sidecar, default_sidecar_path, existing_sidecar_path, landing_sidecar,
+    photo_of_sidecar, reads_shared_sidecar, resolve_sidecar_path, states_photo,
+    writable_sidecar_path,
+};
 pub use xmp_load::{
     XmpLoadError, XmpLoadState, foreign_sidecar_yields, load_embedded_training_develop, load_xmp,
     load_xmp_over_catalog, metadata_date_unix,

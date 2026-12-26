@@ -3586,8 +3586,10 @@ pub(super) fn write_xmp_sidecar(
     baseline: &DevelopSettings,
     render_version: Option<u32>,
 ) -> redlnx_common::Result<PathBuf> {
-    let xmp_path = redlnx_core::files::get_xmp_path(photo_path);
-    let written = keep_original_sidecar(photo_path, &xmp_path)
+    let claimed = redlnx_core::files::claim_sidecar(photo_path);
+    let xmp_path = redlnx_core::files::writable_sidecar_path(photo_path);
+    let written = claimed
+        .and_then(|_| keep_original_sidecar(photo_path, &xmp_path))
         .map_err(redlnx_common::PhotoStyleError::from)
         .and_then(|()| {
             XmpWriter::new()

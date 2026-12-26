@@ -152,8 +152,8 @@ fn folder_files(folder: &Path) -> Option<Arc<FolderFiles>> {
 }
 
 /// The `<stem>.xmp` that `photo_path` shares with another photo of its rank
-/// (`IMG.JPG` and `IMG.HEIC`): neither owns it, so [`collaterals_of`] leaves it
-/// out.
+/// (`IMG.JPG` and `IMG.HEIC`) and that names neither: no one owns it, so
+/// [`collaterals_of`] leaves it out.
 pub fn shared_xmp(photo_path: &Path) -> Option<PathBuf> {
     resolve_xmp_collaterals(photo_path).ambiguous_plain_xmp
 }
@@ -164,7 +164,8 @@ pub fn shared_xmp(photo_path: &Path) -> Option<PathBuf> {
 pub(crate) struct XmpResolution {
     pub entries: Vec<Collateral>,
     /// Set when `<stem>.xmp` exists on disk alongside another photo of the
-    /// exact same [`SidecarRank`] sharing `<stem>` in the same folder.
+    /// exact same [`SidecarRank`] sharing `<stem>` in the same folder, and does
+    /// not say which of them it is of.
     pub ambiguous_plain_xmp: Option<PathBuf>,
 }
 
@@ -229,7 +230,11 @@ pub(crate) fn resolve_xmp_collaterals(photo_path: &Path) -> XmpResolution {
         .file_stem()
         .is_some_and(|stem| stem.to_string_lossy().to_lowercase() == photo_stem_lower);
     if std::fs::symlink_metadata(&primary).is_ok() {
-        if primary_is_plain && !has_higher_rank && has_same_rank {
+        if primary_is_plain
+            && !has_higher_rank
+            && has_same_rank
+            && !redlnx_xmp::states_photo(&primary, photo_path)
+        {
             ambiguous_plain_xmp = Some(primary.clone());
         } else {
             push_unique(&mut owned, primary.clone());
@@ -243,7 +248,11 @@ pub(crate) fn resolve_xmp_collaterals(photo_path: &Path) -> XmpResolution {
     if !has_higher_rank {
         for xmp in plain_xmps {
             if has_same_rank {
-                ambiguous_plain_xmp.get_or_insert(xmp);
+                // Of a photo with a sidecar of its own, or that this one names,
+                // it is no more in doubt.
+                if primary_is_plain && !redlnx_xmp::states_photo(&xmp, photo_path) {
+                    ambiguous_plain_xmp.get_or_insert(xmp);
+                }
             } else {
                 push_unique(&mut owned, xmp);
             }
@@ -316,8 +325,20 @@ pub(crate) fn destination_orphan_xmp(
         return Some(orphan);
     }
     if !has_higher_rank {
+        // One that names a photo of the same name already there is that photo's.
+        let of_another = |xmp: &Path| {
+            files
+                .get(&target_stem_lower)
+                .into_iter()
+                .flatten()
+                .filter(|path| photo_sidecar_rank(path) == Some(my_rank))
+                .any(|photo| redlnx_xmp::states_photo(xmp, photo))
+        };
         plain_xmps.sort();
-        if let Some(orphan) = plain_xmps.into_iter().find(|path| !is_known(path)) {
+        if let Some(orphan) = plain_xmps
+            .into_iter()
+            .find(|path| !is_known(path) && !of_another(path))
+        {
             return Some(orphan);
         }
     }

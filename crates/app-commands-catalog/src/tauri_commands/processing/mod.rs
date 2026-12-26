@@ -585,7 +585,7 @@ fn write_ratings(
     let targets: Vec<(CullRatingUpdate, PathBuf)> = reachable
         .into_iter()
         .map(|item| {
-            let xmp_path = redlnx_xmp::resolve_sidecar_path(Path::new(&item.raw_path));
+            let xmp_path = redlnx_xmp::writable_sidecar_path(Path::new(&item.raw_path));
             (item, xmp_path)
         })
         .collect();
@@ -603,12 +603,16 @@ fn write_ratings(
     let mut failed = Vec::new();
     let mut landed: Vec<PathBuf> = Vec::new();
     for (item, xmp_path) in targets {
-        let result = writer.write_grading(
-            &xmp_path,
-            (!item.preserve_rating).then_some(item.rating.clamp(0, 5)),
-            (!item.preserve_label).then_some(item.label.as_deref()),
-            item.pick_status,
-        );
+        let result = redlnx_xmp::claim_sidecar(Path::new(&item.raw_path))
+            .map_err(redlnx_common::PhotoStyleError::from)
+            .and_then(|_| {
+                writer.write_grading(
+                    &xmp_path,
+                    (!item.preserve_rating).then_some(item.rating.clamp(0, 5)),
+                    (!item.preserve_label).then_some(item.label.as_deref()),
+                    item.pick_status,
+                )
+            });
         match result {
             Err(error) if !matches!(&error, redlnx_common::PhotoStyleError::Io(io) if redlnx_common::canonical_io::was_published(io)) =>
             {

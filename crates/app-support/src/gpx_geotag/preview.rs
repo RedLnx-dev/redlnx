@@ -173,7 +173,7 @@ pub(super) async fn plan(
                 let reason = if owners.owns_sidecar_of(photo) {
                     Some("a RAW beside it owns its XMP sidecar")
                 } else if !sidecars.insert(
-                    redlnx_xmp::default_sidecar_path(photo)
+                    redlnx_xmp::writable_sidecar_path(photo)
                         .to_string_lossy()
                         .to_lowercase(),
                 ) {

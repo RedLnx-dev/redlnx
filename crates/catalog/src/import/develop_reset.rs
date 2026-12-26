@@ -149,6 +149,7 @@ struct LinkReset {
 }
 
 struct SidecarRewrite {
+    photo: PathBuf,
     path: PathBuf,
     image_id: i64,
     orientation: Option<u16>,
@@ -165,7 +166,7 @@ enum SidecarCheck {
 enum ImageReset {
     Unlinked,
     ParseFailed,
-    Reset(LinkReset, SidecarCheck),
+    Reset(Box<LinkReset>, SidecarCheck),
 }
 
 type Develops = HashMap<i64, std::result::Result<DevelopSettings, String>>;
@@ -673,7 +674,7 @@ fn plan_reset(
                 SidecarCheck::Keep
             };
             ImageReset::Reset(
-                LinkReset {
+                Box::new(LinkReset {
                     external_image_id: link.external_image_id,
                     external_global_id: image.external_id.clone(),
                     variant_id,
@@ -683,7 +684,7 @@ fn plan_reset(
                     touch_count: image.touch_count,
                     metadata: master.then(|| LrcatMetadataState::from_image(image)),
                     fills_metadata: master && link.metadata_baseline_missing,
-                },
+                }),
                 sidecar,
             )
         })
@@ -697,7 +698,7 @@ fn plan_reset(
             ImageReset::Unlinked => {}
             ImageReset::ParseFailed => parse_failures += 1,
             ImageReset::Reset(reset, sidecar) => {
-                resets.push(reset);
+                resets.push(*reset);
                 sidecars.push(sidecar);
             }
         }
@@ -733,7 +734,8 @@ fn check_sidecar(
             Some(develop) if *shown == *develop => SidecarCheck::Keep,
             Some(_) if !written_by_redlnx(&path, redlnx_since) => SidecarCheck::Foreign,
             Some(_) => SidecarCheck::Rewrite(SidecarRewrite {
-                path,
+                photo: photo.to_path_buf(),
+                path: redlnx_xmp::writable_sidecar_path(photo),
                 image_id: image.image_id,
                 orientation: image
                     .orientation
@@ -762,6 +764,7 @@ fn rewrite_sidecar(
     let Some(Ok(adjustments)) = develops.get(&rewrite.image_id) else {
         return Err("no Lightroom develop".to_string());
     };
+    redlnx_xmp::claim_sidecar(&rewrite.photo).map_err(|error| error.to_string())?;
     std::fs::copy(&rewrite.path, backup_dir.join(&entry.backup))
         .map_err(|error| format!("backup failed, sidecar left as it was: {error}"))?;
     redlnx_xmp::XmpWriter::new()

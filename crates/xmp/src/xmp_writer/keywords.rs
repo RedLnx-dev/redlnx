@@ -582,8 +582,7 @@ pub(super) fn edit_locked(
     if read_sidecar(guard.path())? != original {
         return Err(PhotoStyleError::Validation("stale XMP sidecar".into()));
     }
-    redlnx_common::canonical_io::atomic_write_canonical(guard.path(), updated.as_bytes())
-        .map_err(PhotoStyleError::Io)
+    super::publish(guard.path(), &updated).map_err(PhotoStyleError::Io)
 }
 
 impl XmpWriter {

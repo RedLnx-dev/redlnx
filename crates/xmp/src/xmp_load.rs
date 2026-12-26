@@ -130,6 +130,13 @@ fn is_empty_crs_develop(content: &str) -> bool {
     })
 }
 
+/// The value of the `crs:` property `key`.
+pub(crate) fn crs_property<'a>(content: &'a str, key: &str) -> Option<&'a str> {
+    crs_properties(content)
+        .find(|(name, _)| *name == key)
+        .map(|(_, value)| value)
+}
+
 /// `crs:` properties as attributes or simple elements.
 fn crs_properties(content: &str) -> impl Iterator<Item = (&str, &str)> {
     content.match_indices("crs:").filter_map(move |(at, _)| {

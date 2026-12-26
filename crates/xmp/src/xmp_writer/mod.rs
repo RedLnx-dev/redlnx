@@ -53,6 +53,8 @@ use tone_curve::*;
 use redlnx_common::{DevelopSettings, Result};
 use std::path::Path;
 
+const CRS_NS: &str = "http://ns.adobe.com/camera-raw-settings/1.0/";
+
 /// RedLnx XMP namespace for the lens-profile override, prefix `redlnxLens`.
 /// Declared on the `rdf:Description` only when an override is present.
 const REDLNX_LENS_NS: &str = "http://ns.redlnx.dev/lens/1.0/";
@@ -181,8 +183,7 @@ impl XmpWriter {
 
         // Canonical sidecar: atomic + durable (contract D2); a torn write on
         // power loss would lose the develop state.
-        redlnx_common::canonical_io::atomic_write_canonical(path, xmp_content.as_bytes())
-            .map_err(redlnx_common::PhotoStyleError::Io)?;
+        publish(path, &xmp_content).map_err(redlnx_common::PhotoStyleError::Io)?;
 
         Ok(())
     }
@@ -241,8 +242,7 @@ impl XmpWriter {
             return Ok(());
         }
 
-        redlnx_common::canonical_io::atomic_write_canonical(path, xmp_content.as_bytes())
-            .map_err(redlnx_common::PhotoStyleError::Io)?;
+        publish(path, &xmp_content).map_err(redlnx_common::PhotoStyleError::Io)?;
         Ok(())
     }
 
@@ -268,8 +268,7 @@ impl XmpWriter {
             "redlnx:CaptureTimeShiftSeconds",
             &cumulative_shift_seconds.to_string(),
         );
-        redlnx_common::canonical_io::atomic_write_canonical(path, xmp_content.as_bytes())
-            .map_err(redlnx_common::PhotoStyleError::Io)?;
+        publish(path, &xmp_content).map_err(redlnx_common::PhotoStyleError::Io)?;
         Ok(())
     }
 
@@ -650,6 +649,41 @@ fn editable_sidecar(content: String) -> String {
     } else {
         set_description_attr(&content, "xmlns:xmp", "http://ns.adobe.com/xap/1.0/")
     }
+}
+
+/// Writes the sidecar at `path`, which states the photo it is of.
+pub(crate) fn publish(path: &Path, content: &str) -> std::io::Result<()> {
+    let content = stating_photo(path, content);
+    redlnx_common::canonical_io::atomic_write_canonical(path, content.as_bytes())
+}
+
+/// `content`, of the sidecar at `path`, naming its photo (`crs:RawFileName`)
+/// where it named none or one of another format: the name on the disk alone does
+/// not tell whose a sidecar is once a namesake lies beside it
+/// (`redlnx_core::files`).
+pub fn stating_photo<'a>(path: &Path, content: &'a str) -> std::borrow::Cow<'a, str> {
+    const NAME: &str = "crs:RawFileName";
+    let extension = |name: &str| {
+        Path::new(name)
+            .extension()
+            .map(|extension| extension.to_string_lossy().to_lowercase())
+    };
+    let Some(photo) = redlnx_core::files::photo_of_sidecar(path) else {
+        return content.into();
+    };
+    let stated = crate::xmp_load::crs_property(content, "RawFileName");
+    if stated.is_some_and(|stated| extension(stated) == extension(&photo)) {
+        return content.into();
+    }
+    let Some((_, end)) = document::description_open_tag_bounds(content) else {
+        return content.into();
+    };
+    let declared = if content[..end].contains("xmlns:crs=") {
+        content.into()
+    } else {
+        std::borrow::Cow::Owned(set_description_attr(content, "xmlns:crs", CRS_NS))
+    };
+    set_simple_property(&declared, NAME, &photo).into()
 }
 
 /// The document a first sidecar at `path` starts from: the packet embedded in

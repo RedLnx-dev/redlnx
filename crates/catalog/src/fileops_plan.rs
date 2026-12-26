@@ -497,10 +497,14 @@ fn plan_one(
 
     let source_dir = collateral_dir_of(folder, placement);
     let target_dir = collateral_dir_of(destination, placement);
-    let mut files = Vec::new();
+    let target_photo = destination.join(file_name(source)?);
+    let mut files: Vec<MovedFile> = Vec::new();
     let mut bytes = 0u64;
     for collateral in collaterals.iter().filter(|entry| entry.exists) {
-        let target = target_of(collateral, destination, &source_dir, &target_dir)?;
+        let mut target = target_of(collateral, destination, &source_dir, &target_dir)?;
+        if collateral.kind == CollateralKind::Xmp {
+            target = landing_xmp(&target_photo, target, &collateral.path, &files);
+        }
         // A raster's name is its content address: a taken name holds the same bytes.
         if collateral.kind != CollateralKind::MaskRaster && path_occupied(&target) {
             return refuse(RefusalReason::TargetOccupied {
@@ -516,7 +520,6 @@ fn plan_one(
         });
     }
 
-    let target_photo = destination.join(file_name(source)?);
     let moved_xmps: Vec<PathBuf> = files
         .iter()
         .filter(|file| file.kind == CollateralKind::Xmp)
@@ -768,10 +771,13 @@ fn rename_one(
             target: xmp,
         });
     }
-    let mut files = Vec::new();
+    let mut files: Vec<MovedFile> = Vec::new();
     let mut bytes = 0u64;
     for collateral in collaterals.iter().filter(|entry| entry.exists) {
-        let target = renamed_collateral(collateral, source, &renamed, placement)?;
+        let mut target = renamed_collateral(collateral, source, &renamed, placement)?;
+        if collateral.kind == CollateralKind::Xmp {
+            target = landing_xmp(&renamed, target, &collateral.path, &files);
+        }
         // Rasters live in a folder-wide store keyed by content: nothing to rename.
         if target == collateral.path {
             continue;
@@ -824,6 +830,22 @@ fn rename_one(
         bytes,
         constraints,
     }))
+}
+
+/// Where the XMP at `held`, named `named`, goes with the photo that lands at `photo`: under the
+/// name that photo reads there and no other does. Of two sidecars of one photo
+/// (`carried` holds what is placed already) the second keeps the name it had.
+pub(crate) fn landing_xmp(
+    photo: &Path,
+    named: PathBuf,
+    held: &Path,
+    carried: &[MovedFile],
+) -> PathBuf {
+    let landing = redlnx_xmp::landing_sidecar(photo, named.clone(), held);
+    let taken = carried
+        .iter()
+        .any(|file| file.target == landing || file.source == landing);
+    if taken { named } else { landing }
 }
 
 /// Where a collateral goes when its photo takes a new name: re-derived from

@@ -62,11 +62,16 @@ pub(super) fn copy_collaterals(
             CollateralKind::Photo => unreachable!(),
             // The naming the source sidecar was found in (`IMG.xmp` or
             // `IMG.JPG.xmp`): a copy's photos are not at their targets yet, so
-            // the rule cannot be read beside them.
-            CollateralKind::Xmp => target.with_file_name(
-                redlnx_catalog::renamed_xmp(&collateral.path, source, target)
-                    .file_name()
-                    .ok_or("collateral has no filename")?,
+            // the rule cannot be read beside them, but for a namesake that is
+            // there already.
+            CollateralKind::Xmp => redlnx_xmp::landing_sidecar(
+                target,
+                target.with_file_name(
+                    redlnx_catalog::renamed_xmp(&collateral.path, source, target)
+                        .file_name()
+                        .ok_or("collateral has no filename")?,
+                ),
+                &collateral.path,
             ),
             CollateralKind::Sidecar => {
                 photo_sidecar_path(target, placement).map_err(|error| error.to_string())?

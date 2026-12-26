@@ -55,7 +55,7 @@ use serde::{Deserialize, Serialize};
 use crate::batch_plan::{BatchPlan, PlanEntry, PlanPhotoId, PlanSource};
 use crate::predict_style::StyleDecision;
 use redlnx_core::photo_files::RawSidecarOwners;
-use redlnx_xmp::resolve_sidecar_path;
+use redlnx_xmp::{claim_locked, existing_sidecar_path, writable_sidecar_path};
 
 /// Journal-side status of one photo's apply (mirrors
 /// `redlnx-catalog::batch_journal::JournalStatus`, migration `0008`).
@@ -253,7 +253,7 @@ fn commit_photos(
         if owners.owns_sidecar_of(Path::new(&entry.raw_path)) {
             return None;
         }
-        let path = resolve_sidecar_path(Path::new(&entry.raw_path));
+        let path = writable_sidecar_path(Path::new(&entry.raw_path));
         match redlnx_common::canonical_io::canonical_path_key(&path) {
             Ok(key) => (!destinations.insert(key))
                 .then(|| format!("duplicate sidecar destination: {}", path.display())),
@@ -270,12 +270,12 @@ fn commit_photos(
         let mut overlapped_batch = None;
         let (xmp_path, outcome) = if let Some(error) = &collision {
             (
-                resolve_sidecar_path(Path::new(&entry.raw_path)),
+                writable_sidecar_path(Path::new(&entry.raw_path)),
                 CommitOutcome::failed(error),
             )
         } else if owners.owns_sidecar_of(Path::new(&entry.raw_path)) {
             (
-                resolve_sidecar_path(Path::new(&entry.raw_path)),
+                writable_sidecar_path(Path::new(&entry.raw_path)),
                 CommitOutcome::failed("a RAW beside this photo owns its XMP sidecar"),
             )
         } else {
@@ -328,7 +328,7 @@ fn commit_photo(
     overlapped_batch: &mut Option<String>,
 ) -> (PathBuf, CommitOutcome) {
     let raw_path = Path::new(&entry.raw_path);
-    let xmp_path = resolve_sidecar_path(raw_path);
+    let xmp_path = writable_sidecar_path(raw_path);
 
     if let StyleDecision::Abstain { reason } = &entry.verdict.decision {
         return (
@@ -343,7 +343,9 @@ fn commit_photo(
         Ok(guard) => guard,
         Err(error) => return (xmp_path, CommitOutcome::failed(error)),
     };
-    let prior_xmp = match read_prior(&xmp_path) {
+    // The one it reads now: shared with a namesake until the write.
+    let read_path = existing_sidecar_path(raw_path).unwrap_or_else(|| xmp_path.clone());
+    let prior_xmp = match read_prior(&read_path) {
         Ok(prior) => prior,
         Err(error) => return (xmp_path, CommitOutcome::failed(error)),
     };
@@ -359,7 +361,7 @@ fn commit_photo(
     // and its state feeds the journal's inspection column.
     let prior_parsed = prior_xmp
         .as_ref()
-        .and_then(|_| redlnx_xmp::parse_xmp(&xmp_path).ok());
+        .and_then(|_| redlnx_xmp::parse_xmp(&read_path).ok());
     *overlapped_batch = prior_parsed
         .as_ref()
         .and_then(|parsed| parsed.record.as_ref()?.batch_id())
@@ -400,8 +402,11 @@ fn commit_photo(
     // Step 2: the canonical, atomic and durable. External writers ignore our
     // lock: recheck after the journal call that the file still holds the
     // snapshot's bytes (not a filesystem CAS).
-    if read_prior(&xmp_path).ok().as_ref() != Some(&journal_entry.prior_xmp) {
+    if read_prior(&read_path).ok().as_ref() != Some(&journal_entry.prior_xmp) {
         return (xmp_path, CommitOutcome::SkippedStale);
+    }
+    if let Err(error) = claim_locked(raw_path, &guard) {
+        return (xmp_path, CommitOutcome::failed(error));
     }
     if let Err(error) = redlnx_xmp::XmpWriter::new().write_locked(&guard, &adjustments) {
         // Keep pending: resume inspects the canonical marker, including when

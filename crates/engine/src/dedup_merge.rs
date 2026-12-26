@@ -43,7 +43,9 @@ use std::path::{Path, PathBuf};
 use redlnx_common::{AppliedByProvenance, DevelopSettings};
 
 use crate::batch_commit::{BatchJournal, CommitStamp, JournalEntry, JournalStatus};
-use redlnx_xmp::{existing_sidecar_path, resolve_sidecar_path};
+use redlnx_xmp::{
+    claim_sidecar, existing_sidecar_path, reads_shared_sidecar, writable_sidecar_path,
+};
 
 /// Journal `pack_id` of every dedup-merge sidecar write.
 pub const DEDUP_PACK_ID: &str = "dedup-exact-l1";
@@ -57,7 +59,8 @@ pub struct SidecarMergeOutcome {
     /// The keeper's sidecar path (existing or the canonical `.xmp` sibling).
     pub keeper_xmp: PathBuf,
     /// Donor sidecars that existed and fed the merge — the caller trashes
-    /// them together with their raw files.
+    /// them together with their raw files. One another photo reads too is not
+    /// here.
     pub donor_sidecars: Vec<PathBuf>,
     /// Whether the keeper sidecar was (re)written. `false` = the donors had
     /// nothing the keeper lacked, no journal row, no write.
@@ -103,19 +106,26 @@ pub fn merge_group_sidecars(
     journal: &mut dyn BatchJournal,
     stamp: &CommitStamp,
 ) -> Result<SidecarMergeOutcome, String> {
-    let keeper_xmp = resolve_sidecar_path(keeper_raw);
-    let donor_sidecars: Vec<PathBuf> = donor_raws
+    let keeper_xmp = writable_sidecar_path(keeper_raw);
+    // Shared with a namesake until the write.
+    let keeper_read = existing_sidecar_path(keeper_raw);
+    let read_sidecars: Vec<PathBuf> = donor_raws
         .iter()
         .filter_map(|raw| existing_sidecar_path(raw))
         .collect();
+    let donor_sidecars: Vec<PathBuf> = donor_raws
+        .iter()
+        .filter(|raw| !reads_shared_sidecar(raw))
+        .filter_map(|raw| existing_sidecar_path(raw))
+        .collect();
 
-    let keeper_state = if keeper_xmp.exists() {
-        redlnx_xmp::parse_xmp(&keeper_xmp)
+    let keeper_state = if let Some(keeper_read) = &keeper_read {
+        redlnx_xmp::parse_xmp(keeper_read)
             .map_err(|error| format!("parse keeper sidecar: {error}"))?
     } else {
         DevelopSettings::default()
     };
-    let donor_states: Vec<DevelopSettings> = donor_sidecars
+    let donor_states: Vec<DevelopSettings> = read_sidecars
         .iter()
         .map(|path| {
             redlnx_xmp::parse_xmp(path)
@@ -132,9 +142,9 @@ pub fn merge_group_sidecars(
         });
     }
 
-    let prior_xmp = if keeper_xmp.exists() {
+    let prior_xmp = if let Some(keeper_read) = &keeper_read {
         Some(
-            std::fs::read(&keeper_xmp)
+            std::fs::read(keeper_read)
                 .map_err(|error| format!("snapshot keeper sidecar: {error}"))?,
         )
     } else {
@@ -162,6 +172,7 @@ pub fn merge_group_sidecars(
     journal
         .record_pending(&entry)
         .map_err(|error| error.to_string())?;
+    claim_sidecar(keeper_raw).map_err(|error| format!("claim keeper sidecar: {error}"))?;
     redlnx_xmp::XmpWriter::new()
         .write(&keeper_xmp, &merged)
         .map_err(|error| format!("write merged sidecar: {error}"))?;

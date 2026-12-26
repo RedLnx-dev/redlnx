@@ -190,8 +190,9 @@ fn write_gradings(graded: &[(PathBuf, i32)]) -> Vec<String> {
     const LABELS: [&str; 6] = ["", "Red", "Yellow", "Green", "Blue", "Purple"];
     let mut failures = Vec::new();
     for (photo, value) in graded {
-        let sidecar = redlnx_xmp::resolve_sidecar_path(photo);
-        let stated = match std::fs::read_to_string(&sidecar) {
+        let sidecar = redlnx_xmp::writable_sidecar_path(photo);
+        let read = redlnx_xmp::existing_sidecar_path(photo);
+        let stated = match std::fs::read_to_string(read.as_ref().unwrap_or(&sidecar)) {
             Ok(content) => match redlnx_xmp::xmp_parser::parse_import_grading(&content) {
                 Ok(grading) => Some(grading),
                 Err(error) => {
@@ -222,7 +223,12 @@ fn write_gradings(graded: &[(PathBuf, i32)]) -> Vec<String> {
         if rating.is_none() && label.is_none() && pick.is_none() {
             continue;
         }
-        match redlnx_xmp::XmpWriter::new().write_grading(&sidecar, rating, label, pick) {
+        let written = redlnx_xmp::claim_sidecar(photo)
+            .map_err(redlnx_common::PhotoStyleError::from)
+            .and_then(|_| {
+                redlnx_xmp::XmpWriter::new().write_grading(&sidecar, rating, label, pick)
+            });
+        match written {
             Ok(()) => redlnx_app::command_support::security_block::resolve(
                 redlnx_app::command_support::security_block::Feature::Metadata,
                 &sidecar,

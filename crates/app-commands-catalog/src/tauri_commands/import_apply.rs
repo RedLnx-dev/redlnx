@@ -893,7 +893,7 @@ pub(crate) async fn record_predictions(
         let row = BatchJournalRow {
             batch_id: provenance.batch_id,
             asset_id: entry.raw_path.clone(),
-            xmp_path: redlnx_xmp::resolve_sidecar_path(std::path::Path::new(&entry.raw_path))
+            xmp_path: redlnx_xmp::writable_sidecar_path(std::path::Path::new(&entry.raw_path))
                 .to_string_lossy()
                 .into_owned(),
             prior_xmp: None,

@@ -25,4 +25,8 @@
 //! [`redlnx_core::files`] with the other photo-file rules, so a sidecar path
 //! taken from either crate names the same file.
 
-pub use redlnx_core::files::{default_sidecar_path, existing_sidecar_path, resolve_sidecar_path};
+pub use redlnx_core::files::{
+    claim_locked, claim_sidecar, default_sidecar_path, existing_sidecar_path, landing_sidecar,
+    photo_of_sidecar, reads_shared_sidecar, resolve_sidecar_path, states_photo,
+    writable_sidecar_path,
+};

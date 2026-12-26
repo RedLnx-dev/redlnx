@@ -79,8 +79,7 @@ impl XmpWriter {
         }
         // A packet the import adds nothing to stays in the photo alone.
         if original.as_deref().or(embedded.as_deref()) != Some(updated.as_str()) {
-            redlnx_common::canonical_io::atomic_write_canonical(guard.path(), updated.as_bytes())
-                .map_err(PhotoStyleError::Io)?;
+            super::publish(guard.path(), &updated).map_err(PhotoStyleError::Io)?;
         }
         Ok(Some(grading))
     }

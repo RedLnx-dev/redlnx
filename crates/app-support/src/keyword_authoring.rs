@@ -27,7 +27,7 @@ use crate::command_support::security_block::{self, Feature};
 use redlnx_catalog::{PgPool, Store};
 use redlnx_common::canonical_io::{CanonicalWriteGuard, lock_canonical_path, was_published};
 use redlnx_xmp::{XmpKeywords, XmpWriter};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -81,10 +81,13 @@ fn snapshot(path: &Path) -> Result<KeywordSnapshot, String> {
     })
 }
 
+/// The keywords as they stand, under the lock of the sidecar an edit goes in,
+/// which `sidecar_path` names: it can be another than the one read, shared with a
+/// namesake until the first edit.
 async fn locked_snapshot(
     store: &Store,
     asset_id: Uuid,
-) -> Result<(CanonicalWriteGuard, KeywordSnapshot), String> {
+) -> Result<(PathBuf, CanonicalWriteGuard, KeywordSnapshot), String> {
     let photo = store
         .asset_details(asset_id)
         .await
@@ -92,10 +95,13 @@ async fn locked_snapshot(
         .ok_or("asset not found")?
         .path;
     tokio::task::spawn_blocking(move || {
-        let path = redlnx_xmp::resolve_sidecar_path(Path::new(&photo));
-        let guard = lock_canonical_path(&path).map_err(|e| e.to_string())?;
-        let current = snapshot(guard.path())?;
-        Ok((guard, current))
+        let photo = PathBuf::from(photo);
+        let guard = lock_canonical_path(&redlnx_xmp::writable_sidecar_path(&photo))
+            .map_err(|e| e.to_string())?;
+        let read = redlnx_xmp::existing_sidecar_path(&photo);
+        let mut current = snapshot(read.as_deref().unwrap_or(guard.path()))?;
+        current.sidecar_path = guard.path().to_string_lossy().into_owned();
+        Ok((photo, guard, current))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -104,7 +110,7 @@ async fn locked_snapshot(
 /// Opening/reloading repairs an index left behind by a prior partial write.
 pub async fn load_keywords(pool: PgPool, asset_id: Uuid) -> Result<KeywordSnapshot, String> {
     let store = Store::new(pool);
-    let (_guard, mut current) = locked_snapshot(&store, asset_id).await?;
+    let (_, _guard, mut current) = locked_snapshot(&store, asset_id).await?;
     if current.content.is_none() {
         // Imported metadata can predate the first sidecar. Absence is not an
         // explicit keyword clear; keep those paths until an edit publishes XMP.
@@ -161,7 +167,7 @@ pub async fn update_keywords(
         .parse::<Uuid>()
         .map_err(|e| e.to_string())?;
     let store = Store::new(pool);
-    let (guard, current) = locked_snapshot(&store, asset_id).await?;
+    let (photo, guard, current) = locked_snapshot(&store, asset_id).await?;
     if current.revision != request.revision
         || Path::new(&current.sidecar_path) != Path::new(&request.sidecar_path)
     {
@@ -176,7 +182,9 @@ pub async fn update_keywords(
     }
     .normalized();
     let (guard, write) = tokio::task::spawn_blocking(move || {
-        let write = write_if_unchanged(&guard, &keywords, &current.revision);
+        let write = redlnx_xmp::claim_locked(&photo, &guard)
+            .map_err(redlnx_common::PhotoStyleError::from)
+            .and_then(|()| write_if_unchanged(&guard, &keywords, &current.revision));
         (guard, write)
     })
     .await

@@ -718,7 +718,7 @@ async fn register_batch(
     while !pending.is_empty() {
         let mut held = HashSet::new();
         let (round, later): (Vec<usize>, Vec<usize>) = pending.into_iter().partition(|&index| {
-            let sidecar = redlnx_xmp::resolve_sidecar_path(Path::new(&entries[index].0.target));
+            let sidecar = redlnx_xmp::writable_sidecar_path(Path::new(&entries[index].0.target));
             held.insert(
                 redlnx_common::canonical_io::canonical_path_key(&sidecar).unwrap_or(sidecar),
             )

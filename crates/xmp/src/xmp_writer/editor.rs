@@ -134,8 +134,7 @@ impl XmpWriter {
         if let Some(raw_filename) = super::find_raw_filename_for_xmp(path) {
             content = set_description_attr(&content, "crs:RawFileName", &raw_filename);
         }
-        redlnx_common::canonical_io::atomic_write_canonical(path, content.as_bytes())
-            .map_err(redlnx_common::PhotoStyleError::Io)?;
+        super::publish(path, &content).map_err(redlnx_common::PhotoStyleError::Io)?;
         Ok(())
     }
 }

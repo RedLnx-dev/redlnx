@@ -194,7 +194,7 @@ fn write(
     photo: &Path,
     change: &IptcFields,
 ) -> Result<CanonicalWriteGuard, String> {
-    let sidecar = redlnx_xmp::resolve_sidecar_path(photo);
+    let sidecar = redlnx_xmp::claim_sidecar(photo).map_err(|error| error.to_string())?;
     let guard = lock_canonical_path(&sidecar).map_err(|error| error.to_string())?;
     std::fs::File::open(photo).map_err(|error| error.to_string())?;
     if cfg!(target_os = "linux")

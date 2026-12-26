@@ -169,8 +169,8 @@ fn write_step(row: &GeotagSidecar, revision: Option<&str>) -> Result<Step, Strin
     let point = gps(row.applied_state.get("gps"))?
         .and_then(|gps| gps.location())
         .ok_or("the journal holds no point")?;
-    let guard =
-        lock_canonical_path(&redlnx_xmp::resolve_sidecar_path(photo)).map_err(|e| e.to_string())?;
+    let sidecar = redlnx_xmp::claim_sidecar(photo).map_err(|e| e.to_string())?;
+    let guard = lock_canonical_path(&sidecar).map_err(|e| e.to_string())?;
     let current = read_sidecar(guard.path())?;
     if revision.is_some_and(|revision| hash(&current) == revision) {
         return Ok(Step::Level);
@@ -182,6 +182,7 @@ fn write_step(row: &GeotagSidecar, revision: Option<&str>) -> Result<Step, Strin
         .then(|| redlnx_xmp::xmp_writer::embedded_seed(guard.path()))
         .flatten();
     let updated = replace_gps(content(&current)?.or(seed.as_deref()), point)?;
+    let updated = redlnx_xmp::xmp_writer::stating_photo(guard.path(), &updated).into_owned();
     Ok(Step::Write {
         revision: blake3::hash(updated.as_bytes()).to_hex().to_string(),
         guard,

@@ -1485,8 +1485,9 @@ struct PlannedShift {
     before: chrono::DateTime<chrono::Utc>,
     after: chrono::DateTime<chrono::Utc>,
     cumulative: i64,
+    photo: PathBuf,
     xmp_path: PathBuf,
-    /// The sidecar as it is now, to put back if the shift does not land.
+    /// That sidecar as it is now, to put back if the shift does not land.
     prior: Option<Vec<u8>>,
 }
 
@@ -1503,7 +1504,8 @@ fn planned_shift(
         .total_shift_seconds
         .checked_add(shift_seconds)
         .ok_or_else(|| "cumulative capture-time shift overflow".to_string())?;
-    let xmp_path = redlnx_core::files::get_xmp_path(std::path::Path::new(&target.path));
+    let photo = PathBuf::from(&target.path);
+    let xmp_path = redlnx_core::files::writable_sidecar_path(&photo);
     let prior = if xmp_path.exists() {
         Some(std::fs::read(&xmp_path).map_err(|error| error.to_string())?)
     } else {
@@ -1514,6 +1516,7 @@ fn planned_shift(
         before,
         after,
         cumulative,
+        photo,
         xmp_path,
         prior,
     })
@@ -1548,17 +1551,23 @@ async fn apply_capture_time(
         before,
         after,
         cumulative,
+        photo,
         xmp_path,
         prior,
     } in planned
     {
         backups.push((xmp_path.clone(), prior));
         let local = after.with_timezone(&offset);
-        if let Err(error) = redlnx_xmp::XmpWriter::new().write_capture_time(
-            &xmp_path,
-            &local.to_rfc3339_opts(SecondsFormat::Secs, false),
-            cumulative,
-        ) {
+        let written = redlnx_core::files::claim_sidecar(&photo)
+            .map_err(redlnx_common::PhotoStyleError::from)
+            .and_then(|_| {
+                redlnx_xmp::XmpWriter::new().write_capture_time(
+                    &xmp_path,
+                    &local.to_rfc3339_opts(SecondsFormat::Secs, false),
+                    cumulative,
+                )
+            });
+        if let Err(error) = written {
             if matches!(&error, redlnx_common::PhotoStyleError::Io(io) if redlnx_common::canonical_io::was_published(io))
             {
                 return Err(format!(

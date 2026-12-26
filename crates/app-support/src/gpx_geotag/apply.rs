@@ -44,7 +44,7 @@ pub async fn apply(pool: PgPool, expected: GeotagPreview) -> Result<GeotagReport
             let point = photo.coordinates.filter(|_| photo.applicable)?;
             Some(GeotagWrite {
                 asset_id: target.asset_id,
-                xmp_path: redlnx_xmp::default_sidecar_path(Path::new(&target.path))
+                xmp_path: redlnx_xmp::writable_sidecar_path(Path::new(&target.path))
                     .to_string_lossy()
                     .into_owned(),
                 prior: target.projection(),

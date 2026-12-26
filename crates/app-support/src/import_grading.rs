@@ -58,7 +58,7 @@ pub async fn prepare_import_grading(
 ) -> Result<ImportSidecar, String> {
     assignment.validate()?;
     tokio::task::spawn_blocking(move || {
-        let path = redlnx_xmp::resolve_sidecar_path(&target);
+        let path = redlnx_xmp::claim_sidecar(&target).map_err(|e| e.to_string())?;
         let guard = lock_canonical_path(&path).map_err(|e| e.to_string())?;
         let source_sidecar = source
             .as_deref()
