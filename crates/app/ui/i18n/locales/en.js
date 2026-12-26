@@ -3351,6 +3351,7 @@ export const messages = {
       "brushSmaller": "Decrease brush size",
       "brushSofter": "Increase brush feather",
       "brushHarder": "Decrease brush feather",
+      "brushResize": "Hold: drag sideways to size the brush",
       "brushStraight": "Hold: brush in straight lines",
       "holdExposure": "Hold and drag: Exposure",
       "holdContrast": "Hold and drag: Contrast",

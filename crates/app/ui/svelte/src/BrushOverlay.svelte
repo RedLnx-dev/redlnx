@@ -30,6 +30,7 @@
     brushDabs,
     brushFlowAlpha,
     createBrushDragSession,
+    createBrushSizing,
     createDabWalker,
     steppedSize,
     pointerPressure,
@@ -89,6 +90,9 @@
   // Held, the brush draws straight (`develop.brushStraight`): a press joins
   // the last stroke's end, a drag keeps to an axis.
   let straightHeld = false;
+  // Held, a drag sizes the brush (`develop.brushResize`) instead of painting.
+  let sizeHeld = false;
+  const sizing = createBrushSizing();
   const drag = createBrushDragSession({
     onPoint: (stroke, _previous, point) => {
       if (!sourceContext) return;
@@ -112,6 +116,12 @@
     release: () => { straightHeld = false; },
   }));
 
+  $effect(() => registerShortcutHandler('develop.brushResize', {
+    when: () => interactive && !keyboardCaptured(root),
+    press: () => { sizeHeld = true; },
+    release: () => { sizeHeld = false; },
+  }));
+
   $effect(() => {
     photoPath;
     maskUiState.activeId;
@@ -119,6 +129,7 @@
     untrack(() => {
       if (walkDabs) renderStrokes(activeData?.strokes ?? []);
       drag.cancel();
+      sizing.stop();
       strokeOwner = null;
       walkDabs = null;
       cursor = null;
@@ -299,6 +310,11 @@
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture?.(event.pointerId);
+    if (sizeHeld) {
+      const content = previewContentRect(image, root);
+      sizing.start(event, (maskUiState.brushSize / 100) * Math.min(content.width, content.height));
+      return;
+    }
     setBrushUploadError(false);
     syncErase(event);
     strokeOwner = { photoPath, id: maskUiState.activeId };
@@ -309,6 +325,16 @@
   }
 
   function pointerMove(event) {
+    if (sizing.active) {
+      const content = previewContentRect(image, root);
+      const radius = content && sizing.radius(event);
+      if (radius) {
+        const size = (radius / Math.min(content.width, content.height)) * 100;
+        setBrushSetting('size', Math.round(Math.max(1, Math.min(50, size)) * 10) / 10);
+        dirty = true;
+      }
+      return;
+    }
     updateCursor(event);
     if (!drag.active) return;
     event.preventDefault();
@@ -320,6 +346,7 @@
   }
 
   function pointerUp(event) {
+    if (sizing.radius(event) !== null) sizing.stop();
     if (!drag.active) return;
     event.preventDefault();
     event.stopPropagation();
@@ -328,6 +355,7 @@
   }
 
   function pointerCancel() {
+    sizing.stop();
     if (!drag.active) return;
     walkDabs = null;
     renderStrokes(activeData.strokes ?? []);

@@ -70,11 +70,14 @@ const ACTIONS = [
   { id: 'develop.clipping', labelKey: 'shortcuts.actions.clipping', context: 'develop', defaultShortcut: 'KeyJ' },
   { id: 'develop.softProof', labelKey: 'shortcuts.actions.softProof', context: 'develop', defaultShortcut: '' },
   { id: 'develop.temporaryZoom', labelKey: 'shortcuts.actions.temporaryZoom', context: 'develop', defaultShortcut: 'Space', kind: 'hold' },
-  { id: 'develop.brushLarger', labelKey: 'shortcuts.actions.brushLarger', context: 'develop', defaultShortcut: 'Ctrl+WheelUp' },
-  { id: 'develop.brushSmaller', labelKey: 'shortcuts.actions.brushSmaller', context: 'develop', defaultShortcut: 'Ctrl+WheelDown' },
-  { id: 'develop.brushSofter', labelKey: 'shortcuts.actions.brushSofter', context: 'develop', defaultShortcut: 'Ctrl+Shift+WheelUp' },
-  { id: 'develop.brushHarder', labelKey: 'shortcuts.actions.brushHarder', context: 'develop', defaultShortcut: 'Ctrl+Shift+WheelDown' },
-  { id: 'develop.brushStraight', labelKey: 'shortcuts.actions.brushStraight', context: 'develop', defaultShortcut: 'Shift', kind: 'hold' },
+  { id: 'develop.brushLarger', labelKey: 'shortcuts.actions.brushLarger', context: 'develop', defaultShortcut: 'BracketRight' },
+  { id: 'develop.brushSmaller', labelKey: 'shortcuts.actions.brushSmaller', context: 'develop', defaultShortcut: 'BracketLeft' },
+  { id: 'develop.brushSofter', labelKey: 'shortcuts.actions.brushSofter', context: 'develop', defaultShortcut: 'Shift+BracketRight' },
+  { id: 'develop.brushHarder', labelKey: 'shortcuts.actions.brushHarder', context: 'develop', defaultShortcut: 'Shift+BracketLeft' },
+  // `inHand`: it answers only while a brush is in hand, and then before the
+  // action that has the same key the rest of the time.
+  { id: 'develop.brushResize', labelKey: 'shortcuts.actions.brushResize', context: 'develop', defaultShortcut: 'Shift', kind: 'hold', inHand: true },
+  { id: 'develop.brushStraight', labelKey: 'shortcuts.actions.brushStraight', context: 'develop', defaultShortcut: 'KeyV', kind: 'hold', inHand: true },
   // The mask picker at the pointer, its join already chosen by the modifier
   // held with the right click.
   { id: 'develop.maskAdd', labelKey: 'shortcuts.actions.maskAdd', context: 'develop', defaultShortcut: 'Shift+RightClick' },
@@ -378,12 +381,13 @@ function onShortcutPress(event) {
   withOwnerSnapshot(() => {
     const context = actionContext();
     const inDialog = ownerIsDialog();
-    // The context before global, then a key the user assigned before a default
+    // The context before global, then the brush in hand, then a key the user assigned before a default
     // one (an action added since can default to it), then the physical key before
     // the character.
     const assigned = (action) => Number(Object.hasOwn(overrides, action.id));
     const candidates = ACTIONS.filter((candidate) => answers(candidate, context, inDialog) && equivalentShortcut(shortcutFor(candidate), event))
       .sort((left, right) => Number(right.context === context) - Number(left.context === context)
+        || Number(!!right.inHand) - Number(!!left.inHand)
         || assigned(right) - assigned(left)
         || Number(shortcutFor(right) === shortcut) - Number(shortcutFor(left) === shortcut));
     if (!candidates.some((action) => runAction(action, 'press', event))) return;
@@ -513,7 +517,8 @@ function contextsCollide(one, other) {
 export function shortcutConflicts(id, shortcut) {
   const action = actionById.get(id);
   if (!action || !shortcut) return [];
-  return ACTIONS.filter((candidate) => candidate.id !== id && contextsCollide(candidate.context, action.context) && shortcutFor(candidate) === shortcut)
+  return ACTIONS.filter((candidate) => candidate.id !== id && !candidate.inHand === !action.inHand
+    && contextsCollide(candidate.context, action.context) && shortcutFor(candidate) === shortcut)
     .map((candidate) => candidate.id);
 }
 
@@ -573,10 +578,8 @@ const SHORTCUT_PRESETS = [
       'develop.photoInfo': 'KeyI',
       'develop.holdTint': '',
       'develop.saveXmp': 'Ctrl+KeyS',
-      'develop.brushLarger': 'BracketRight',
-      'develop.brushSmaller': 'BracketLeft',
-      'develop.brushSofter': 'Shift+BracketRight',
-      'develop.brushHarder': 'Shift+BracketLeft',
+      'develop.brushStraight': 'Shift',
+      'develop.brushResize': '',
     },
   },
   {
@@ -598,10 +601,8 @@ const SHORTCUT_PRESETS = [
       'develop.autoDevelop': 'Ctrl+KeyL',
       'develop.resetPhoto': 'Ctrl+KeyR',
       'develop.newVariant': 'F2',
-      'develop.brushLarger': 'BracketRight',
-      'develop.brushSmaller': 'BracketLeft',
-      'develop.brushSofter': 'Shift+BracketRight',
-      'develop.brushHarder': 'Shift+BracketLeft',
+      'develop.brushStraight': 'Shift',
+      'develop.brushResize': '',
     },
   },
 ];

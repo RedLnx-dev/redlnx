@@ -27,7 +27,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { manualEdit, manualEditStore } from './lib/store-bridge.js';
   import { previewContentRect, previewGeometryChanged } from './lib/preview-geometry.js';
-  import { createBrushDragSession, pointerPressure, steppedSize } from './lib/brush-paint.js';
+  import { createBrushDragSession, createBrushSizing, pointerPressure, steppedSize } from './lib/brush-paint.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
   import { retouchTool, selectRetouch, setRetouchSetting } from './lib/retouch-tool-state.svelte.js';
   import { keyboardCaptured, registerShortcutHandler } from './lib/shortcut-bridge.js';
@@ -48,6 +48,9 @@
   // Held, the brush draws straight (`develop.brushStraight`): a press extends
   // the selected stroke to it, a drag keeps to an axis.
   let straightHeld = false;
+  // Held, a drag sizes the brush (`develop.brushResize`) instead of painting.
+  let sizeHeld = false;
+  const sizing = createBrushSizing();
   const brush = createBrushDragSession({
     onPoint: (stroke) => {
       if (draft) {
@@ -148,6 +151,12 @@
     release: () => { straightHeld = false; },
   }));
 
+  $effect(() => registerShortcutHandler('develop.brushResize', {
+    when: () => modeActive && retouchTool.shape === 'brush' && !keyboardCaptured(root),
+    press: () => { sizeHeld = true; },
+    release: () => { sizeHeld = false; },
+  }));
+
   $effect(() => {
     const bindings = [
       ['develop.brushLarger', 'radius', 0.01, 0.001, 0.5],
@@ -213,6 +222,10 @@
     }
     root.focus({ preventScroll: true });
     root.setPointerCapture?.(event.pointerId);
+    if (sizeHeld && retouchTool.shape === 'brush') {
+      sizing.start(event, retouchTool.radius * Math.min(rect.width, rect.height));
+      return;
+    }
     const pressed = { ...p, pressure: pointerPressure(event), timestamp: Math.max(0, Math.round(event.timeStamp)) };
     const extended = straightHeld && retouchTool.shape === 'brush'
       ? spots.find((spot) => spot.id === retouchTool.activeId && spot.stroke?.points?.length) : null;
@@ -298,6 +311,11 @@
   }
 
   function move(event) {
+    if (sizing.active) {
+      const radius = rect && sizing.radius(event);
+      if (radius) setRetouchSetting('radius', Math.max(0.001, Math.min(0.5, radius / Math.min(rect.width, rect.height))));
+      return;
+    }
     cursor = point(event, true);
     wake();
     if (!drag || retouchTool.pending || event.pointerId !== drag.pointerId) return;
@@ -318,6 +336,10 @@
   }
 
   async function up(event) {
+    if (sizing.radius(event) !== null) {
+      sizing.stop();
+      return;
+    }
     if (!drag || !draft || event.pointerId !== drag.pointerId || retouchTool.pending) return;
     event.preventDefault();
     event.stopPropagation();
@@ -349,6 +371,7 @@
   }
 
   function finish() {
+    sizing.stop();
     cancelAnimationFrame(commitFrame);
     commitFrame = 0;
     brush.cancel();
@@ -440,7 +463,7 @@
         {#if retouchTool.sourceAnchor}
           <circle class="handle" cx={retouchTool.sourceAnchor.x * rect.width} cy={retouchTool.sourceAnchor.y * rect.height} r="5" />
         {/if}
-        {#if cursor && (retouchTool.creating || draft?.stroke)}
+        {#if cursor && (retouchTool.creating || draft?.stroke || retouchTool.shape === 'brush')}
           {@const radius = retouchTool.radius * Math.min(rect.width, rect.height)}
           <circle class="outline" cx={cursor.x * rect.width} cy={cursor.y * rect.height} r={radius} />
           <circle cx={cursor.x * rect.width} cy={cursor.y * rect.height} r={radius} />

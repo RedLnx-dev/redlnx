@@ -41,6 +41,27 @@ export function steppedSize(value, direction, event, min, max) {
   return Math.max(min, Math.min(max, value * SIZE_STEP ** (direction * turns)));
 }
 
+// Sizing the brush by dragging sideways: its circle stays where it was pressed
+// and the edge follows the pointer. Radii are in screen pixels.
+export function createBrushSizing() {
+  let from = null;
+  return {
+    start(event, radius) {
+      from = { pointerId: event.pointerId, x: event.clientX, radius };
+    },
+    // The radius under `event`, null when it is not the pointer that sizes.
+    radius(event) {
+      return from?.pointerId === event.pointerId ? Math.max(1, from.radius + event.clientX - from.x) : null;
+    },
+    stop() {
+      from = null;
+    },
+    get active() {
+      return from !== null;
+    },
+  };
+}
+
 export function pointerPressure(event) {
   return event.pointerType === 'pen' && event.pressure > 0
     ? Math.max(0, Math.min(1, event.pressure))
