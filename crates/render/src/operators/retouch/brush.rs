@@ -257,6 +257,77 @@ fn invert3(matrix: [[f32; 3]; 3]) -> Option<[[f32; 3]; 3]> {
     ])
 }
 
+/// Half the thickness of what `dabs` cover together, in pixels: the farthest a
+/// covered point of `x0..x1` x `y0..y1` lies from an uncovered one. A stroke that
+/// goes back and forth covers an area far thicker than its brush.
+pub(crate) fn half_thickness(dabs: &[Dab], [x0, y0, x1, y1]: [u32; 4]) -> f32 {
+    /// Cells on the long side of the grid it is measured on.
+    const CELLS: u32 = 64;
+    let step = (x1 - x0).max(y1 - y0).div_ceil(CELLS).max(1) as f32;
+    let columns = ((x1 - x0) as f32 / step).ceil() as usize + 2;
+    let rows = ((y1 - y0) as f32 / step).ceil() as usize + 2;
+    // Distances in cells to an uncovered one, the grid's border always uncovered.
+    let mut far = vec![0.0_f32; columns * rows];
+    for dab in dabs {
+        let (min_x, min_y, max_x, max_y) = dab.bounds();
+        let cells = |min: f32, max: f32, start: u32, count: usize| {
+            let first = ((min - start as f32) / step).floor().max(0.0) as usize + 1;
+            let last = ((max - start as f32) / step).ceil().max(0.0) as usize + 1;
+            first..last.min(count - 1)
+        };
+        for row in cells(min_y, max_y, y0, rows) {
+            for column in cells(min_x, max_x, x0, columns) {
+                let cell = &mut far[row * columns + column];
+                let centre = |index: usize, start: u32| (index as f32 - 0.5) * step + start as f32;
+                if *cell == 0.0
+                    && dab.normalized_distance(centre(column, x0), centre(row, y0)) < 1.0
+                {
+                    *cell = f32::INFINITY;
+                }
+            }
+        }
+    }
+    let near = |far: &mut [f32], at: usize, around: [(usize, f32); 4]| {
+        for (other, away) in around {
+            far[at] = far[at].min(far[other] + away);
+        }
+    };
+    const DIAGONAL: f32 = std::f32::consts::SQRT_2;
+    for row in 1..rows - 1 {
+        for column in 1..columns - 1 {
+            let at = row * columns + column;
+            let above = at - columns;
+            near(
+                &mut far,
+                at,
+                [
+                    (at - 1, 1.0),
+                    (above, 1.0),
+                    (above - 1, DIAGONAL),
+                    (above + 1, DIAGONAL),
+                ],
+            );
+        }
+    }
+    for row in (1..rows - 1).rev() {
+        for column in (1..columns - 1).rev() {
+            let at = row * columns + column;
+            let below = at + columns;
+            near(
+                &mut far,
+                at,
+                [
+                    (at + 1, 1.0),
+                    (below, 1.0),
+                    (below - 1, DIAGONAL),
+                    (below + 1, DIAGONAL),
+                ],
+            );
+        }
+    }
+    (far.into_iter().fold(0.0, f32::max) * step).max(1.0)
+}
+
 /// A dab's alpha for flow (0-100) at `pressure`, for the retouch and the mask
 /// brush alike: the dabs over one radius of travel compound to the flow, and
 /// full flow paints full coverage at once.

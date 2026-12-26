@@ -38,7 +38,7 @@ use crate::operators::geometry::transform::{
 use crate::operators::retouch::source_transform::SourceTransform;
 use crate::operators::retouch::{brush, membrane};
 use crate::pipeline::LinearImage;
-use crate::retouch_fills::{self, FillMap, NO_COPY, RetouchFills, Start};
+use crate::retouch_fills::{self, FillMap, NO_COPY, RetouchFills};
 
 use super::super::plumbing::{self, CanvasWindow, GpuImage};
 
@@ -66,9 +66,8 @@ struct ResolvedSpot {
     y1: u32,
     matrix: [[f32; 3]; 3],
     translation: [f32; 2],
-    /// A Remove spot's fill: the window it samples and half the hole's
-    /// thickness, in canvas pixels.
-    fill: Option<(FrameRegion, f32)>,
+    /// The window a Remove spot's fill samples.
+    fill: Option<FrameRegion>,
 }
 
 impl ResolvedSpot {
@@ -82,7 +81,7 @@ impl ResolvedSpot {
     /// `None` = the map has no bounded source over the patch.
     fn source_region(&self, canvas: (u32, u32)) -> Option<FrameRegion> {
         const MARGIN: f64 = 2.0;
-        if let Some((window, ..)) = self.fill {
+        if let Some(window) = self.fill {
             return Some(window);
         }
         let h = self.matrix.map(|row| row.map(f64::from));
@@ -115,6 +114,30 @@ impl ResolvedSpot {
         let (y0, y1) = span(low[1], high[1], canvas.1)?;
         Some(FrameRegion::new(x0, y0, x1 - x0 + 1, y1 - y0 + 1))
     }
+}
+
+/// The long side of the canvas on which it is told what a removal's window reads,
+/// the same whatever canvas is rendered, and the pixels by which it must read it:
+/// more than any canvas's rounding moves a window or a patch.
+const REFERENCE_SIDE: u32 = 2048;
+const REFERENCE_MARGIN: u32 = 4;
+
+fn reference_canvas((width, height): (u32, u32)) -> (u32, u32) {
+    let long = u64::from(width.max(height).max(1));
+    let scaled =
+        |side: u32| ((u64::from(side) * u64::from(REFERENCE_SIDE) + long / 2) / long).max(2) as u32;
+    (scaled(width), scaled(height))
+}
+
+/// `window` without its outer [`REFERENCE_MARGIN`].
+fn read_surely(window: FrameRegion) -> FrameRegion {
+    let margin = REFERENCE_MARGIN.min((window.width.min(window.height) - 1) / 2);
+    FrameRegion::new(
+        window.x0 + margin,
+        window.y0 + margin,
+        window.width - 2 * margin,
+        window.height - 2 * margin,
+    )
 }
 
 fn bounding(a: FrameRegion, b: FrameRegion) -> FrameRegion {
@@ -221,8 +244,8 @@ impl Payload {
                 )
             },
         );
-        // A removal's patch holds its hole grown by the seam's two pixels and
-        // the membrane's border beyond them.
+        // A removal's patch holds its hole, the coverage grown by two pixels, and
+        // the photo's border beyond it.
         let grow = if spot.mode == RetouchMode::Remove {
             3.0
         } else {
@@ -236,14 +259,7 @@ impl Payload {
             return Ok(None);
         }
         let fill = (spot.mode == RetouchMode::Remove).then(|| {
-            let window = super::retouch_fill::window(
-                FrameRegion::new(x0, y0, x1 - x0, y1 - y0),
-                (width, height),
-            );
-            // Every dab has the brush's radius: half a stroke's thickness too.
-            let bounds = dabs[0].bounds();
-            let radius = ((bounds.2 - bounds.0).max(bounds.3 - bounds.1) / 2.0).max(1.0);
-            (window, radius)
+            super::retouch_fill::window(FrameRegion::new(x0, y0, x1 - x0, y1 - y0), (width, height))
         });
         let source_transform =
             SourceTransform::resolve(spot, width, height, transform, scale, exif_orientation)
@@ -319,14 +335,13 @@ impl Payload {
                         columns.saturating_mul(rows)
                     })
                     .sum::<u64>();
-                // A removal's fill over its window, beside its seam mask.
+                // A removal's fill over its window.
                 let fill_bytes = (spot.mode == RetouchMode::Remove)
                     .then(|| self.resolve_spot(spot, (width, height)).ok().flatten())
                     .flatten()
-                    .and_then(|resolved| Some((resolved.fill?.0, resolved.patch())))
+                    .and_then(|resolved| Some((resolved.fill?, resolved.patch())))
                     .map_or(0, |(window, patch)| {
                         super::retouch_fill::bytes(window, patch)
-                            .saturating_add(u64::from(width) * u64::from(height) * 4)
                     });
                 // Source RGBA + field RGBA + mask f32 are live beside the
                 // resident frame, with the heal's coarser levels (a third more
@@ -464,6 +479,14 @@ fn bind(
         entries: &entries,
     })
 }
+
+/// The gains on the edge of a removal's dabs, on each dab before its flow: narrow
+/// where the fill differs from the photo, and as soft as it may be where it does
+/// not. A wider edge would show threads of what is removed.
+const NARROW_EDGE_GAIN: f32 = 4.0;
+const SOFT_EDGE_GAIN: f32 = 2.0;
+/// Dispatches a submission holds at most: a driver ends one that runs too long.
+const STEPS_PER_SUBMISSION: usize = 64;
 
 /// A spot's fill seed: its id hashed (FNV-1a), so each removal keeps its
 /// own fill across renders; kept as the bits of a float in [1, 2), which the
@@ -680,25 +703,62 @@ pub(crate) fn apply_resident(
     if buffer.extent() != (frame.width, frame.height) {
         return Err("retouch region changed after planning".to_owned());
     }
+    // The corrections applied so far, as a later removal depends on them: where
+    // each wrote on the reference canvas, and what it did there.
+    let removal = |spot: &RetouchSpot| spot.mode == RetouchMode::Remove;
+    let fills = payload
+        .fills
+        .as_ref()
+        .filter(|_| payload.spots.iter().any(removal));
+    let mut done: Vec<(FrameRegion, [u8; 32])> = Vec::new();
     for spot in &payload.spots {
         let Some(resolved) = payload.resolve_spot(spot, canvas)? else {
             continue;
         };
-        // A regional run writes only patches its buffer holds whole: any
-        // other spot writes nothing the region needs (`source_region`).
-        if !buffer.contains(&resolved.patch()) {
-            continue;
+        let reference = match fills {
+            Some(_) => payload.resolve_spot(spot, reference_canvas(canvas))?,
+            None => None,
+        };
+        // What it depends on: the corrections that wrote where it reads, through
+        // which it depends on theirs.
+        let read = reference.as_ref().and_then(|spot| {
+            let source = spot.source_region(reference_canvas(canvas))?;
+            Some([source, spot.patch()].map(read_surely))
+        });
+        let upstream = done
+            .iter()
+            .filter(|(patch, _)| {
+                read.is_none_or(|read| read.into_iter().any(|read| intersects(read, *patch)))
+            })
+            .map(|(_, mark)| *mark)
+            .collect::<Vec<_>>();
+        let kept = fills.filter(|_| removal(spot)).map(|fills| {
+            let key = retouch_fills::fill_key(
+                spot,
+                &payload.transform,
+                payload.exif_orientation,
+                &upstream,
+            );
+            (fills, key)
+        });
+        // A regional run writes only patches its buffer holds whole, with what
+        // they read: any other spot writes nothing the region needs
+        // (`source_region`).
+        let held = buffer.contains(&resolved.patch())
+            && resolved.fill.is_none_or(|window| buffer.contains(&window));
+        let followed = if held {
+            apply_spot(ctx, frame, spot, &resolved, canvas, buffer.origin(), kept)?
+        } else {
+            kept.and_then(|(fills, key)| fills.kept(&spot.id, &key, canvas))
+                .map(|map| map.mark)
+        };
+        if let Some(reference) = reference {
+            let mut mark = blake3::Hasher::new();
+            mark.update(format!("{spot:?}").as_bytes());
+            mark.update(bytemuck::cast_slice(&upstream));
+            mark.update(followed.as_ref().map_or(&[], |map| map.as_slice()));
+            done.push((reference.patch(), *mark.finalize().as_bytes()));
         }
-        let kept = payload
-            .fills
-            .as_ref()
-            .filter(|_| spot.mode == RetouchMode::Remove)
-            .map(|fills| {
-                let key =
-                    retouch_fills::fill_key(spot, &payload.transform, payload.exif_orientation);
-                (fills, key)
-            });
-        apply_spot(ctx, frame, spot, &resolved, canvas, buffer.origin(), kept)?;
     }
     Ok(())
 }
@@ -727,6 +787,7 @@ pub fn apply_linear(
     Ok(())
 }
 
+/// Applies one spot; the mark of the map a removal followed.
 fn apply_spot(
     ctx: &GpuContext,
     frame: &GpuImage,
@@ -735,7 +796,7 @@ fn apply_spot(
     canvas: (u32, u32),
     origin: (u32, u32),
     kept: Option<(&RetouchFills, [u8; 32])>,
-) -> Result<(), String> {
+) -> Result<Option<[u8; 32]>, String> {
     let ResolvedSpot {
         target: (tx, ty),
         ref dabs,
@@ -763,7 +824,7 @@ fn apply_spot(
         controls: [
             spot.opacity,
             matches!(spot.mode, RetouchMode::Heal | RetouchMode::Remove) as u8 as f32,
-            0.0,
+            1.0,
             0.0,
         ],
         h0: [h[0][0], h[0][1], h[0][2], 0.0],
@@ -775,14 +836,17 @@ fn apply_spot(
     };
     let device = &ctx.device;
     let pl = pipelines(ctx)?;
-    let uniform = plumbing::create_buffer_init_checked(
-        device,
-        &wgpu::util::BufferInitDescriptor {
-            label: Some("retouch-params"),
-            contents: bytemuck::bytes_of(&params),
-            usage: wgpu::BufferUsages::UNIFORM,
-        },
-    )?;
+    let uniform_of = |params: &Params| {
+        plumbing::create_buffer_init_checked(
+            device,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("retouch-params"),
+                contents: bytemuck::bytes_of(params),
+                usage: wgpu::BufferUsages::UNIFORM,
+            },
+        )
+    };
+    let uniform = uniform_of(&params)?;
     let patch_bytes = u64::from(pw) * u64::from(ph) * 16;
     let source = storage_buffer(
         device,
@@ -851,65 +915,74 @@ fn apply_spot(
         },
     )?;
     let groups = [pw.div_ceil(16), ph.div_ceil(16), 1_u32, 0, 0, 0];
-    let gather = bind(
-        device,
-        &pl.gather,
-        &[
-            (0, &uniform),
-            (1, &frame.buf),
-            (2, &source),
-            (3, &field_a),
-            (4, &mask),
-            (5, &dab_buffer),
-            (6, &range_buffer),
-            (7, &index_buffer),
-        ],
-        "retouch-gather-bind",
-    );
-    // A removal fills its hole into the source and the field, then heals the
-    // seam over the coverage grown by a pixel; a heal solves on the coverage.
-    let seam = fill
+    let gather_into = |uniform: &wgpu::Buffer, mask: &wgpu::Buffer| {
+        bind(
+            device,
+            &pl.gather,
+            &[
+                (0, uniform),
+                (1, &frame.buf),
+                (2, &source),
+                (3, &field_a),
+                (4, mask),
+                (5, &dab_buffer),
+                (6, &range_buffer),
+                (7, &index_buffer),
+            ],
+            "retouch-gather-bind",
+        )
+    };
+    // A removal gathers its coverage twice: as soft as asked, then with its edge
+    // kept narrow.
+    let soft = fill
         .map(|_| {
             storage_buffer(
                 device,
-                "retouch-seam",
+                "retouch-soft-mask",
                 patch_bytes / 4,
                 wgpu::BufferUsages::empty(),
             )
         })
         .transpose()?;
-    let start = match kept {
-        Some((fills, key)) => fills.start(&spot.id, &key, canvas, [x0, y0, pw, ph]),
-        None => Start::Search,
-    };
-    let filled = match (fill, &seam) {
-        (Some((window, thickness)), Some(seam)) => Some(super::retouch_fill::record(
-            ctx,
-            &super::retouch_fill::Spot {
-                frame: &frame.buf,
-                frame_size: (frame.width, frame.height),
-                frame_origin: origin,
-                canvas,
-                patch: FrameRegion::new(x0, y0, pw, ph),
-                window,
-                mask: &mask,
-                source: &source,
-                field: &field_a,
-                seam,
-                thickness,
-                seed: seed_of(&spot.id),
-                start: &start,
-            },
-        )?),
-        _ => None,
-    };
-    let membrane = match (spot.mode, &seam) {
-        (RetouchMode::Remove, Some(seam)) => {
-            Some(membrane_steps(ctx, pl, &field_a, seam, (pw, ph))?)
+    let mut gathers = Vec::with_capacity(2);
+    if let Some(soft) = &soft {
+        for (gain, mask) in [(SOFT_EDGE_GAIN, soft), (NARROW_EDGE_GAIN, &mask)] {
+            let mut params = params;
+            params.controls[2] = gain;
+            gathers.push(gather_into(&uniform_of(&params)?, mask));
         }
-        (RetouchMode::Heal, _) => Some(membrane_steps(ctx, pl, &field_a, &mask, (pw, ph))?),
-        _ => None,
-    };
+    } else {
+        gathers.push(gather_into(&uniform, &mask));
+    }
+    // A removal fills its hole into the source; a heal solves its field on the
+    // coverage.
+    let map = kept.and_then(|(fills, key)| fills.kept(&spot.id, &key, canvas));
+    let filled = fill
+        .zip(soft.as_ref())
+        .map(|(window, soft)| {
+            super::retouch_fill::record(
+                ctx,
+                &super::retouch_fill::Spot {
+                    frame: &frame.buf,
+                    frame_size: (frame.width, frame.height),
+                    frame_origin: origin,
+                    canvas,
+                    patch: FrameRegion::new(x0, y0, pw, ph),
+                    window,
+                    mask: &mask,
+                    soft,
+                    source: &source,
+                    field: &field_a,
+                    thickness: brush::half_thickness(dabs, [x0, y0, x1, y1]),
+                    seed: seed_of(&spot.id),
+                    kept: map.as_deref(),
+                },
+            )
+        })
+        .transpose()?;
+    let membrane = (spot.mode == RetouchMode::Heal)
+        .then(|| membrane_steps(ctx, pl, &field_a, &mask, (pw, ph)))
+        .transpose()?;
     let blend = bind(
         device,
         &pl.blend,
@@ -925,38 +998,38 @@ fn apply_spot(
 
     let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let oom = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("retouch-encoder"),
-    });
-    {
-        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-            label: Some("retouch-pass"),
-            timestamp_writes: None,
-        });
-        pass.set_pipeline(&pl.gather);
-        pass.set_bind_group(0, &gather, &[]);
-        pass.dispatch_workgroups(groups[0], groups[1], 1);
-        if let Some(filled) = &filled {
-            for step in &filled.steps {
-                pass.set_pipeline(step.pipeline);
-                pass.set_bind_group(0, &filled.binds[step.bind], &[]);
-                pass.dispatch_workgroups(step.groups.0, step.groups.1, 1);
-            }
-        }
-        if let Some(membrane) = &membrane {
-            for step in &membrane.steps {
-                pass.set_pipeline(step.pipeline);
-                pass.set_bind_group(0, &membrane.binds[step.bind], &[]);
-                pass.dispatch_workgroups(step.groups.0, step.groups.1, 1);
-            }
-        }
-        pass.set_pipeline(&pl.blend);
-        pass.set_bind_group(0, &blend, &[]);
-        pass.dispatch_workgroups(groups[0], groups[1], 1);
+    let mut steps = gathers
+        .iter()
+        .map(|gather| (&pl.gather, gather, (groups[0], groups[1])))
+        .collect::<Vec<_>>();
+    if let Some(filled) = &filled {
+        let fill = filled.steps.iter();
+        steps.extend(fill.map(|step| (step.pipeline, &filled.binds[step.bind], step.groups)));
     }
+    if let Some(membrane) = &membrane {
+        let heal = membrane.steps.iter();
+        steps.extend(heal.map(|step| (step.pipeline, &membrane.binds[step.bind], step.groups)));
+    }
+    steps.push((&pl.blend, &blend, (groups[0], groups[1])));
     // Spots stay sequential through queue order: the next spot is recorded
     // while this one runs.
-    ctx.queue.submit(std::iter::once(encoder.finish()));
+    for steps in steps.chunks(STEPS_PER_SUBMISSION) {
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("retouch-encoder"),
+        });
+        {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                label: Some("retouch-pass"),
+                timestamp_writes: None,
+            });
+            for (pipeline, bind, groups) in steps {
+                pass.set_pipeline(pipeline);
+                pass.set_bind_group(0, *bind, &[]);
+                pass.dispatch_workgroups(groups.0, groups.1, 1);
+            }
+        }
+        ctx.queue.submit(std::iter::once(encoder.finish()));
+    }
     let oom = pollster::block_on(oom.pop());
     let validation = pollster::block_on(validation.pop());
     if let Some(error) = oom {
@@ -965,25 +1038,27 @@ fn apply_spot(
     if let Some(error) = validation {
         return Err(format!("retouch GPU validation error: {error}"));
     }
-    // A search's copy map is kept: the next render copies the fill again.
-    let copy_map = filled.as_ref().and_then(|fill| fill.copy_map.as_ref());
-    if let (Some(copy_map), Some((fills, key))) = (copy_map, kept) {
-        match plumbing::download_u32(ctx, copy_map, pw as usize * ph as usize * 2) {
-            Ok(values) => fills.record(
-                &spot.id,
-                key,
-                FillMap {
-                    canvas,
-                    patch: [x0, y0, pw, ph],
-                    offsets: values.as_chunks::<2>().0.iter().map(narrow).collect(),
-                },
-            ),
-            Err(error) => redlnx_common::trace_event!(
+    // A search's map is kept: every later render follows it.
+    let found = filled.as_ref().and_then(|fill| fill.found.as_ref());
+    let (Some(found), Some((fills, key))) = (found, kept) else {
+        return Ok(map.map(|map| map.mark));
+    };
+    let cells = found.patch[2] as usize * found.patch[3] as usize;
+    match plumbing::download_u32(ctx, &found.offsets, cells * 2) {
+        Ok(values) => {
+            let offsets = values.as_chunks::<2>().0.iter().map(narrow).collect();
+            let map = FillMap::new(canvas, found.step, found.patch, offsets);
+            let mark = map.mark;
+            fills.record(&spot.id, key, map);
+            Ok(Some(mark))
+        }
+        Err(error) => {
+            redlnx_common::trace_event!(
                 "retouch_fill_not_kept",
                 "error={}",
                 redlnx_common::trace::quoted(&error.to_string())
-            ),
+            );
+            Ok(None)
         }
     }
-    Ok(())
 }

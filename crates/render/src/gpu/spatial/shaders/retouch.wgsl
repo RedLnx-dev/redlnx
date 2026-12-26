@@ -33,7 +33,7 @@ struct Params {
     dims: vec4<u32>,
     roi: vec4<u32>,
     geometry: vec4<f32>, // target x/y, red eye (1) or source gather (0), feather
-    controls: vec4<f32>, // opacity, heal, unused, unused
+    controls: vec4<f32>, // opacity, heal, the gain on a dab's edge, unused
     h0: vec4<f32>,
     h1: vec4<f32>,
     h2: vec4<f32>,
@@ -162,7 +162,7 @@ fn gather(@builtin(global_invocation_id) gid: vec3<u32>) {
     var coverage = 0.0;
     for (var cursor = range.x; cursor < range.x + range.y; cursor += 1u) {
         let dab = gather_dabs[gather_indices[cursor]];
-        let profile = mask_at(vec2<f32>(f32(dst.x), f32(dst.y)), dab);
+        let profile = min(mask_at(vec2<f32>(f32(dst.x), f32(dst.y)), dab) * P.controls.z, 1.0);
         let alpha = profile * dab.geometry.z;
         coverage = coverage + alpha * (1.0 - coverage);
     }

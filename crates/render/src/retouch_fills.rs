@@ -25,34 +25,40 @@
 //! The content-aware fills of a photo's Remove spots, kept so a render copies
 //! a fill again instead of searching it again (`gpu::spatial::ops::retouch_fill`).
 //!
-//! What is kept is where each hole pixel copies from, not its colour: the
-//! search copies every hole pixel from one known pixel of its window, so the
-//! offsets are the whole fill and a re-copy reads the current frame. Upstream
-//! edits reach the fill without a new search and the texture stays put. A fill
-//! is keyed on its spot's geometry alone ([`fill_key`]): a stale one still
-//! copies known pixels from outside the hole; moving or redrawing the spot
-//! searches again.
+//! What is kept is where each cell of the hole copies from, not its colour: the
+//! offsets are the whole fill, and a copy reads the current frame, so edits
+//! before the fill reach it without a new search and the texture stays put. A
+//! fill is keyed on its spot's geometry alone ([`fill_key`]): moving or redrawing
+//! the spot searches again.
 //!
-//! A spot keeps one canonical fill, from the largest canvas a render reached.
-//! Other canvases seed their search from it, so preview, 1:1 and export show
-//! the same fill, and keep their own result in memory. Canonical fills are
-//! written beside the photo by a background thread, never inside a frame.
+//! A spot has one fill for every canvas: preview, 1:1 and export scale the same
+//! map. The one found on a canvas smaller than [`SETTLED_SIDE`] (a frame of a
+//! drag) gives way once to a finer search. The fills of a spot's last few
+//! geometries stay, so undoing a change brings its fill back. Fills are written
+//! beside the photo by a background thread, never inside a frame, and every
+//! holder of a photo's file shares them.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use redlnx_common::{RetouchSpot, TransformSettings};
 
 const MAGIC: &[u8; 8] = b"RLXFILL\0";
-const VERSION: u16 = 1;
-/// The offset of a patch pixel that copies nothing.
+const VERSION: u16 = 2;
+/// The offset of a cell that copies nothing.
 pub(crate) const NO_COPY: i16 = i16::MIN;
-/// Spots one photo keeps; past it the least recently used go.
-const MAX_SPOTS: usize = 256;
-/// Fills a spot keeps for canvases other than its canonical one.
-const DERIVED_PER_SPOT: usize = 2;
+/// Fills one photo keeps; past them the least recently used go.
+const MAX_FILLS: usize = 512;
+/// Settled fills one spot keeps, one for each geometry the photo rested at, and
+/// provisional ones: a drag makes one a frame, and never costs a settled one.
+const SETTLED_PER_SPOT: usize = 16;
+const PROVISIONAL_PER_SPOT: usize = 2;
+/// The long side of the preview at rest: a search on it or on a larger canvas is
+/// final. One on a smaller canvas serves until then, or until a canvas twice its
+/// size for a photo that has no larger one.
+const SETTLED_SIDE: u32 = 2048;
 /// Bounds a file is held to before anything is allocated for it: a canvas
 /// side, one patch and the whole file, in pixels.
 const MAX_SIDE: u32 = 1 << 16;
@@ -61,78 +67,116 @@ const MAX_FILE_PIXELS: usize = 64 << 20;
 /// How long a write waits for the fills a stroke is still changing.
 const PERSIST_DELAY: Duration = Duration::from_millis(500);
 
-/// Where one spot's hole pixels copy from: `offsets[y * w + x]` for the patch
-/// pixel `(x0 + x, y0 + y)` of `canvas`, in that canvas's pixels.
+/// Where one spot's hole copies from: `offsets[y * w + x]` for the cell
+/// `(x0 + x, y0 + y)` of `canvas` cut in squares of `step` pixels, in cells.
 #[derive(Debug, PartialEq)]
 pub(crate) struct FillMap {
     pub(crate) canvas: (u32, u32),
+    pub(crate) step: u32,
     pub(crate) patch: [u32; 4],
     pub(crate) offsets: Vec<[i16; 2]>,
+    /// The hash of all the above: what a later spot reading this fill depends on.
+    pub(crate) mark: [u8; 32],
 }
 
 impl FillMap {
+    pub(crate) fn new(
+        canvas: (u32, u32),
+        step: u32,
+        patch: [u32; 4],
+        offsets: Vec<[i16; 2]>,
+    ) -> Self {
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(bytemuck::cast_slice(&[canvas.0, canvas.1, step]));
+        hasher.update(bytemuck::cast_slice(&patch));
+        hasher.update(bytemuck::cast_slice(&offsets));
+        Self {
+            canvas,
+            step,
+            patch,
+            offsets,
+            mark: *hasher.finalize().as_bytes(),
+        }
+    }
+
     fn bytes(&self) -> usize {
         std::mem::size_of_val(self.offsets.as_slice())
     }
 
-    /// The offsets for `patch` of `canvas`: this map's nearest pixel, its
-    /// offset scaled to `canvas`, or `NO_COPY` where it has none.
-    pub(crate) fn resampled(&self, canvas: (u32, u32), patch: [u32; 4]) -> Vec<[i32; 2]> {
-        let sx = self.canvas.0 as f32 / canvas.0.max(1) as f32;
-        let sy = self.canvas.1 as f32 / canvas.1.max(1) as f32;
-        let [x0, y0, width, height] = self.patch;
-        let nearest = |at: u32, scale: f32, origin: u32| {
-            ((at as f32 + 0.5) * scale - 0.5).round() as i64 - i64::from(origin)
-        };
-        let mut offsets = Vec::with_capacity(patch[2] as usize * patch[3] as usize);
-        for y in 0..patch[3] {
-            let qy = nearest(patch[1] + y, sy, y0);
-            for x in 0..patch[2] {
-                let qx = nearest(patch[0] + x, sx, x0);
-                let inside = qx >= 0 && qy >= 0 && qx < i64::from(width) && qy < i64::from(height);
-                let offset = inside
-                    .then(|| self.offsets[qy as usize * width as usize + qx as usize])
-                    .filter(|offset| offset[0] != NO_COPY)
-                    .map_or([i32::from(NO_COPY); 2], |[dx, dy]| {
-                        [
-                            (f32::from(dx) / sx).round() as i32,
-                            (f32::from(dy) / sy).round() as i32,
-                        ]
-                    });
-                offsets.push(offset);
-            }
-        }
-        offsets
+    fn settled(&self) -> bool {
+        self.canvas.0.max(self.canvas.1) >= SETTLED_SIDE
     }
-}
 
-/// How a Remove spot's fill starts on a render.
-pub(crate) enum Start {
-    /// Nothing kept for this geometry: search.
-    Search,
-    /// This canvas's own fill, copied again.
-    Copy(Arc<FillMap>),
-    /// The canonical fill of another canvas, the search's start.
-    Seed(Arc<FillMap>),
+    /// Whether a render of `canvas` follows this map rather than search again.
+    fn serves(&self, canvas: (u32, u32)) -> bool {
+        let (own, asked) = (self.canvas.0.max(self.canvas.1), canvas.0.max(canvas.1));
+        self.settled() || asked < SETTLED_SIDE.min(own * 2)
+    }
 }
 
 struct SpotFill {
     key: [u8; 32],
-    canonical: Arc<FillMap>,
-    derived: Vec<Arc<FillMap>>,
+    map: Arc<FillMap>,
     used: u64,
 }
 
 #[derive(Default)]
 struct State {
-    /// The file was read into `spots`; false again after a canonical fill
-    /// was evicted, so the next use reads back what memory let go.
+    /// The file was read into `spots`; false again after a fill was evicted, so
+    /// the next use reads back what memory let go.
     loaded: bool,
-    spots: HashMap<String, SpotFill>,
-    /// A canonical fill changed since the last write.
+    /// Each spot's fills, one per key.
+    spots: HashMap<String, Vec<SpotFill>>,
+    /// A fill changed since the last write.
     dirty: bool,
     writing: bool,
     clock: u64,
+}
+
+impl State {
+    /// Let the least recently used fills past the bounds go.
+    fn trim(&mut self) {
+        for fills in self.spots.values_mut() {
+            fills.sort_by_key(|fill| std::cmp::Reverse(fill.used));
+            let (mut settled, mut provisional) = (0, 0);
+            fills.retain(|fill| {
+                let (kept, most) = if fill.map.settled() {
+                    (&mut settled, SETTLED_PER_SPOT)
+                } else {
+                    (&mut provisional, PROVISIONAL_PER_SPOT)
+                };
+                *kept += 1;
+                *kept <= most
+            });
+        }
+        while self.spots.values().map(Vec::len).sum::<usize>() > MAX_FILLS {
+            let oldest = self
+                .spots
+                .iter()
+                .filter_map(|(id, fills)| Some((fills.last()?.used, id)))
+                .min()
+                .map(|(_, id)| id.clone());
+            let Some(id) = oldest else {
+                break;
+            };
+            self.drop_fill(&id, None);
+        }
+    }
+
+    /// Drop the fill of `id` at `key`, its least recently used one without a key.
+    fn drop_fill(&mut self, id: &str, key: Option<[u8; 32]>) {
+        if let Some(fills) = self.spots.get_mut(id) {
+            match key {
+                Some(key) => fills.retain(|fill| fill.key != key),
+                None => {
+                    fills.pop();
+                }
+            }
+            if fills.is_empty() {
+                self.spots.remove(id);
+            }
+        }
+    }
 }
 
 struct Inner {
@@ -151,12 +195,22 @@ impl std::fmt::Debug for RetouchFills {
 }
 
 impl RetouchFills {
-    /// The fills kept in `path`, read when a render first needs one.
+    /// The fills kept in `path`, read when a render first needs one. An export
+    /// that opens them while the editor holds them, or while they are being
+    /// written, gets the same ones.
     pub fn at(path: PathBuf) -> Self {
-        Self(Arc::new(Inner {
-            path,
+        static OPEN: LazyLock<Mutex<HashMap<PathBuf, Weak<Inner>>>> = LazyLock::new(Mutex::default);
+        let mut open = OPEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(inner) = open.get(&path).and_then(Weak::upgrade) {
+            return Self(inner);
+        }
+        open.retain(|_, inner| inner.strong_count() > 0);
+        let inner = Arc::new(Inner {
+            path: path.clone(),
             state: Mutex::new(State::default()),
-        }))
+        });
+        open.insert(path, Arc::downgrade(&inner));
+        Self(inner)
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -168,135 +222,73 @@ impl RetouchFills {
 
     /// Bytes held in memory.
     pub fn bytes(&self) -> usize {
-        self.state()
-            .spots
-            .values()
-            .map(|spot| {
-                spot.canonical.bytes() + spot.derived.iter().map(|map| map.bytes()).sum::<usize>()
-            })
-            .sum()
+        let state = self.state();
+        let fills = state.spots.values().flatten();
+        fills.map(|fill| fill.map.bytes()).sum()
     }
 
-    /// Drop the largest fill that can be had again: another canvas's first,
-    /// then a canonical one already written. False when none can go.
+    /// Drop the largest fill already written. False when none can go.
     pub fn evict_largest(&self) -> bool {
         let mut state = self.state();
-        let derived = state
-            .spots
-            .iter()
-            .flat_map(|(id, spot)| {
-                spot.derived
-                    .iter()
-                    .enumerate()
-                    .map(move |(index, map)| (map.bytes(), id, index))
-            })
-            .max()
-            .map(|(_, id, index)| (id.clone(), index));
-        if let Some((id, index)) = derived {
-            if let Some(spot) = state.spots.get_mut(&id) {
-                spot.derived.remove(index);
-            }
-            return true;
-        }
         if state.dirty {
             return false;
         }
         let largest = state
             .spots
             .iter()
-            .max_by_key(|(_, spot)| spot.canonical.bytes())
-            .map(|(id, _)| id.clone());
-        let Some(id) = largest else {
+            .flat_map(|(id, fills)| {
+                fills
+                    .iter()
+                    .map(move |fill| (fill.map.bytes(), id, fill.key))
+            })
+            .max()
+            .map(|(_, id, key)| (id.clone(), key));
+        let Some((id, key)) = largest else {
             return false;
         };
-        state.spots.remove(&id);
+        state.drop_fill(&id, Some(key));
         state.loaded = false;
         true
     }
 
-    /// How the fill of `spot_id`, at `key`, starts on `patch` of `canvas`.
-    pub(crate) fn start(
+    /// The map of `spot_id` at `key` for a render of `canvas`; `None` = search.
+    pub(crate) fn kept(
         &self,
         spot_id: &str,
         key: &[u8; 32],
         canvas: (u32, u32),
-        patch: [u32; 4],
-    ) -> Start {
+    ) -> Option<Arc<FillMap>> {
         let mut state = self.state();
         self.load(&mut state);
         state.clock += 1;
         let clock = state.clock;
-        let Some(spot) = state
-            .spots
-            .get_mut(spot_id)
-            .filter(|spot| &spot.key == key && same_aspect(spot.canonical.canvas, canvas))
-        else {
-            return Start::Search;
-        };
-        spot.used = clock;
-        let own = std::iter::once(&spot.canonical)
-            .chain(&spot.derived)
-            .find(|map| map.canvas == canvas && map.patch == patch);
-        match own {
-            Some(map) => Start::Copy(map.clone()),
-            None => Start::Seed(spot.canonical.clone()),
-        }
+        let fill = state.spots.get_mut(spot_id)?.iter_mut().find(|fill| {
+            &fill.key == key && same_aspect(fill.map.canvas, canvas) && fill.map.serves(canvas)
+        })?;
+        fill.used = clock;
+        Some(fill.map.clone())
     }
 
-    /// Keep the fill a render just found for `spot_id` at `key`. The largest
-    /// canvas becomes canonical and is written; another stays in memory.
+    /// Keep the fill a render just found for `spot_id` at `key`, and write it. The
+    /// one another render left meanwhile, if it serves this canvas, stays instead.
     pub(crate) fn record(&self, spot_id: &str, key: [u8; 32], map: FillMap) {
-        let map = Arc::new(map);
-        let area = |(width, height): (u32, u32)| u64::from(width) * u64::from(height);
         let mut state = self.state();
         state.clock += 1;
         let used = state.clock;
-        let same = state
-            .spots
-            .get_mut(spot_id)
-            .filter(|spot| spot.key == key && same_aspect(spot.canonical.canvas, map.canvas));
-        let canonical = if let Some(spot) = same {
-            spot.used = used;
-            spot.derived.retain(|kept| kept.canvas != map.canvas);
-            if spot.canonical.canvas == map.canvas {
-                spot.canonical = map;
-                true
-            } else if area(map.canvas) > area(spot.canonical.canvas) {
-                let previous = std::mem::replace(&mut spot.canonical, map);
-                spot.derived.insert(0, previous);
-                spot.derived.truncate(DERIVED_PER_SPOT);
-                true
-            } else {
-                spot.derived.insert(0, map);
-                spot.derived.truncate(DERIVED_PER_SPOT);
-                false
-            }
-        } else {
-            state.spots.insert(
-                spot_id.to_owned(),
-                SpotFill {
-                    key,
-                    canonical: map,
-                    derived: Vec::new(),
-                    used,
-                },
-            );
-            true
-        };
-        if !canonical {
+        let fills = state.spots.entry(spot_id.to_owned()).or_default();
+        if fills
+            .iter()
+            .any(|fill| fill.key == key && fill.map.serves(map.canvas))
+        {
             return;
         }
-        while state.spots.len() > MAX_SPOTS {
-            let oldest = state
-                .spots
-                .iter()
-                .min_by_key(|(_, spot)| spot.used)
-                .map(|(id, _)| id.clone());
-            let Some(id) = oldest else {
-                break;
-            };
-            state.spots.remove(&id);
-        }
+        fills.retain(|fill| fill.key != key);
+        fills.push(SpotFill {
+            key,
+            map: Arc::new(map),
+            used,
+        });
+        state.trim();
         state.dirty = true;
         if !state.writing {
             state.writing = true;
@@ -319,13 +311,16 @@ impl RetouchFills {
         match read(&self.0.path) {
             Ok(spots) => {
                 for (id, key, map) in spots {
-                    state.spots.entry(id).or_insert(SpotFill {
-                        key,
-                        canonical: Arc::new(map),
-                        derived: Vec::new(),
-                        used: 0,
-                    });
+                    let fills = state.spots.entry(id).or_default();
+                    if fills.iter().all(|fill| fill.key != key) {
+                        fills.push(SpotFill {
+                            key,
+                            map: Arc::new(map),
+                            used: 0,
+                        });
+                    }
                 }
+                state.trim();
             }
             Err(error) => tracing::warn!(
                 target: "redlnx_render::retouch_fills",
@@ -336,7 +331,7 @@ impl RetouchFills {
         }
     }
 
-    /// The writer thread: waits out a burst, writes every canonical fill,
+    /// The writer thread: waits out a burst, writes every fill,
     /// and stops once nothing changed while it wrote.
     fn write_pending(&self) {
         loop {
@@ -350,10 +345,21 @@ impl RetouchFills {
                 // What memory let go is still on disk: keep it in the file.
                 self.load(&mut state);
                 state.dirty = false;
-                state
+                let mut fills = state
                     .spots
                     .iter()
-                    .map(|(id, spot)| (id.clone(), spot.key, spot.canonical.clone()))
+                    .flat_map(|(id, fills)| fills.iter().map(move |fill| (id, fill)))
+                    .collect::<Vec<_>>();
+                // As many as a file may hold, the last used first.
+                fills.sort_by_key(|(_, fill)| std::cmp::Reverse(fill.used));
+                let mut cells = 0;
+                fills
+                    .into_iter()
+                    .take_while(|(_, fill)| {
+                        cells += fill.map.offsets.len();
+                        cells <= MAX_FILE_PIXELS
+                    })
+                    .map(|(id, fill)| (id.clone(), fill.key, fill.map.clone()))
                     .collect::<Vec<_>>()
             };
             if let Err(error) = write(&self.0.path, &spots) {
@@ -368,22 +374,32 @@ impl RetouchFills {
     }
 }
 
-/// What a fill answers to: everything that places the hole on the canvas, no
-/// pixels. The tag changes when the search changes what it finds.
+/// What a fill answers to: everything that places the hole on the canvas and the
+/// `upstream` marks of the corrections its window reads, no pixels. A spot is stored on the uncropped canvas, so a crop, a straightening
+/// or a flip leaves its fill alone. The tag changes when the search changes what
+/// it finds.
 pub(crate) fn fill_key(
     spot: &RetouchSpot,
     transform: &TransformSettings,
     exif_orientation: Option<u16>,
+    upstream: &[[u8; 32]],
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
-    hasher.update(b"redlnx-retouch-fill-v1\0");
+    hasher.update(b"redlnx-retouch-fill-v3\0");
     hasher.update(
         format!(
-            "{:?}|{:?}|{:?}|{:?}|{transform:?}|{exif_orientation:?}",
-            spot.center, spot.radius, spot.feather, spot.stroke
+            "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{exif_orientation:?}",
+            spot.center,
+            spot.radius,
+            spot.feather,
+            spot.stroke,
+            transform.perspective,
+            transform.upright_mode,
+            transform.orientation,
         )
         .as_bytes(),
     );
+    hasher.update(bytemuck::cast_slice(upstream));
     *hasher.finalize().as_bytes()
 }
 
@@ -416,7 +432,7 @@ fn write(path: &Path, spots: &[(String, [u8; 32], Arc<FillMap>)]) -> Result<(), 
         bytes.extend_from_slice(id.as_bytes());
         bytes.extend_from_slice(key);
         let [x0, y0, width, height] = map.patch;
-        for value in [map.canvas.0, map.canvas.1, x0, y0, width, height] {
+        for value in [map.canvas.0, map.canvas.1, map.step, x0, y0, width, height] {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
         bytes.extend_from_slice(&(payload.len() as u32).to_le_bytes());
@@ -480,7 +496,7 @@ fn read(path: &Path) -> Result<Vec<StoredFill>, String> {
         return Ok(Vec::new());
     }
     let count = reader.u32()? as usize;
-    if count > MAX_SPOTS {
+    if count > MAX_FILLS {
         return Err(format!("{count} spots in one retouch fill file"));
     }
     let mut pixels = 0_usize;
@@ -490,19 +506,20 @@ fn read(path: &Path) -> Result<Vec<StoredFill>, String> {
         let id = String::from_utf8(reader.take(usize::from(id_len))?.to_vec())
             .map_err(|_| "retouch fill spot id is not UTF-8")?;
         let key: [u8; 32] = reader.take(32)?.try_into().expect("32 bytes");
-        let mut values = [0_u32; 7];
+        let mut values = [0_u32; 8];
         for value in &mut values {
             *value = reader.u32()?;
         }
-        let [cw, ch, x0, y0, width, height, payload_len] = values;
+        let [cw, ch, step, x0, y0, width, height, payload_len] = values;
         let patch_pixels = width as usize * height as usize;
         pixels = pixels.saturating_add(patch_pixels);
         let fits = (1..=MAX_SIDE).contains(&cw)
             && (1..=MAX_SIDE).contains(&ch)
+            && (1..=MAX_SIDE).contains(&step)
             && width > 0
             && height > 0
-            && u64::from(x0) + u64::from(width) <= u64::from(cw)
-            && u64::from(y0) + u64::from(height) <= u64::from(ch)
+            && u64::from(x0) + u64::from(width) <= u64::from(cw.div_ceil(step))
+            && u64::from(y0) + u64::from(height) <= u64::from(ch.div_ceil(step))
             && patch_pixels <= MAX_PATCH_PIXELS
             && pixels <= MAX_FILE_PIXELS;
         if !fits {
@@ -523,11 +540,7 @@ fn read(path: &Path) -> Result<Vec<StoredFill>, String> {
         spots.push((
             id,
             key,
-            FillMap {
-                canvas: (cw, ch),
-                patch: [x0, y0, width, height],
-                offsets,
-            },
+            FillMap::new((cw, ch), step, [x0, y0, width, height], offsets),
         ));
     }
     Ok(spots)

@@ -33,6 +33,11 @@
 // its edge inwards; the finest copies each pixel from the best patch covering
 // it, keeping the grain. Every pixel's randomness is a hash of its position
 // and the step: the fill is deterministic.
+//
+// What a search leaves is where each cell of the patch copies from. Every
+// render, of any size, follows that map (`follow`) and closes the seams between
+// the copied pieces and against the photo in the gradient domain (`seam_*`),
+// after P. Pérez, M. Gangnet, A. Blake, Poisson Image Editing (2003).
 
 struct Fill {
     // xy = the level's width and height, z = the patch radius, w = the step
@@ -46,6 +51,10 @@ struct Fill {
     spot_rect: vec4<u32>,
     // x = the feature weight, y = the feature box radius, z = seed, w = flags.
     controls: vec4<f32>,
+    // The copy map: xy = its cells per canvas pixel, zw = its first cell.
+    map: vec4<f32>,
+    // xy = the copy map's cells, zw unused.
+    map_size: vec4<u32>,
 };
 
 @group(0) @binding(0) var<uniform> F: Fill;
@@ -81,18 +90,43 @@ fn frame_at(x: u32, y: u32) -> vec4<f32> {
     return frame[u32(by) * F.other.z + u32(bx)];
 }
 
-// The window's pixels; the hole is the spot's coverage grown by two pixels,
-// so the seam's membrane finds filled pixels on its border.
+// Matching and seams work on values the eye reads evenly, finite in slope at
+// black; a pixel's grain is always copied from the frame itself.
+const TOE: f32 = 0.001;
+
+fn encode(v: vec3<f32>) -> vec3<f32> {
+    return sign(v) * (sqrt(abs(v) + vec3<f32>(TOE)) - vec3<f32>(sqrt(TOE)));
+}
+
+fn decode(e: vec3<f32>) -> vec3<f32> {
+    let root = abs(e) + vec3<f32>(sqrt(TOE));
+    return sign(e) * (root * root - vec3<f32>(TOE));
+}
+
+// The searched level's cells, each the mean of its `dims.w` square block of the
+// window (`other.xy` canvas pixels); the hole is the spot's coverage grown by two
+// pixels, so its border copies too.
 @compute @workgroup_size(16, 16)
 fn load(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (gid.x >= F.dims.x || gid.y >= F.dims.y) { return; }
     let i = gid.y * F.dims.x + gid.x;
-    colour0[i] = vec4<f32>(frame_at(F.place.x + gid.x, F.place.y + gid.y).xyz, 0.0);
+    let block = F.dims.w;
+    var sum = vec3<f32>(0.0);
+    var count = 0.0;
+    for (var by = 0u; by < block; by += 1u) {
+        for (var bx = 0u; bx < block; bx += 1u) {
+            let at = gid.xy * block + vec2<u32>(bx, by);
+            if (at.x >= F.other.x || at.y >= F.other.y) { continue; }
+            sum += frame_at(F.place.x + at.x, F.place.y + at.y).xyz;
+            count += 1.0;
+        }
+    }
+    colour0[i] = vec4<f32>(encode(sum / max(count, 1.0)), 0.0);
     var hole = 0.0;
-    for (var dy = -2; dy <= 2; dy += 1) {
-        for (var dx = -2; dx <= 2; dx += 1) {
-            let px = i32(gid.x) + dx - i32(F.spot_rect.x);
-            let py = i32(gid.y) + dy - i32(F.spot_rect.y);
+    for (var dy = -2; dy < i32(block) + 2; dy += 1) {
+        for (var dx = -2; dx < i32(block) + 2; dx += 1) {
+            let px = i32(gid.x * block) + dx - i32(F.spot_rect.x);
+            let py = i32(gid.y * block) + dy - i32(F.spot_rect.y);
             if (px >= 0 && py >= 0 && px < i32(F.spot_rect.z) && py < i32(F.spot_rect.w)
                 && patch_mask[u32(py) * F.spot_rect.z + u32(px)] > 0.0) {
                 hole = 1.0;
@@ -155,7 +189,7 @@ fn feature_columns(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (!inside(i32(gid.x), y)) { continue; }
         sums += feature_sums[level_index(i32(gid.x), y)];
     }
-    features[i] = vec2<f32>(sums.x / max(sums.z, 1.0), sums.y / max(sums.w, 1.0)) * F.controls.x;
+    features[i] = vec2<f32>(sums.x / max(sums.z, 1.0), sums.y / max(sums.w, 1.0)) * F.controls.x * 1.0;
 }
 
 // ---- the next coarser level -------------------------------------------------
@@ -244,10 +278,13 @@ fn valid_source(s: vec2<i32>) -> bool {
     return inside(s.x, s.y) && role[level_index(s.x, s.y)].x == 1u;
 }
 
+// A source as far as the window's side counts twice its distance: what is near is
+// lit alike and in the same perspective.
 // The squared distance per sample of the target patch at `t` and the source
 // patch at `s`, colour and features; `known_only` counts only filled target
 // pixels (the onion peel). Gives up past `limit`.
 fn distance(t: vec2<i32>, s: vec2<i32>, known_only: bool, limit: f32) -> f32 {
+    let away = 1.0 + length(vec2<f32>(s - t)) / f32(max(F.dims.x, F.dims.y));
     var sum = 0.0;
     var n = 0.0;
     for (var dy = -r(); dy <= r(); dy += 1) {
@@ -267,7 +304,7 @@ fn distance(t: vec2<i32>, s: vec2<i32>, known_only: bool, limit: f32) -> f32 {
         if (sum > limit * 245.0) { return BIG; }
     }
     if (n == 0.0) { return BIG; }
-    return sum / n;
+    return sum / n * away;
 }
 
 // One ring of the onion peel at the coarsest level: every unfilled hole pixel
@@ -522,9 +559,8 @@ fn upsample_fill(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 // ---- the copy map -----------------------------------------------------------------
 
-// Where each pixel of the spot's patch copies from, as an offset in the
-// level's pixels; MAP_NONE where it copies nothing. The render keeps it
-// (`retouch_fills.rs`) and starts from it the next time.
+// Where each cell of the spot's patch copies from, as an offset in cells;
+// MAP_NONE where it copies nothing. The render keeps it (`retouch_fills.rs`).
 const MAP_NONE: i32 = -32768;
 @group(0) @binding(31) var<storage, read_write> copy_map: array<vec2<i32>>;
 @group(0) @binding(32) var<storage, read> given_map: array<vec2<i32>>;
@@ -537,8 +573,8 @@ fn patch_slot(x: i32, y: i32) -> i32 {
     return py * i32(F.spot_rect.z) + px;
 }
 
-// The finest level's last step: every hole pixel takes the pixel of the best
-// patch covering it, keeping the grain, and the patch's copy map records it.
+// The finest level's last step: every hole cell copies from the cell of the best
+// patch covering it, keeping the grain.
 @compute @workgroup_size(16, 16)
 fn copy_best(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (gid.x >= F.dims.x || gid.y >= F.dims.y) { return; }
@@ -563,121 +599,196 @@ fn copy_best(@builtin(global_invocation_id) gid: vec3<u32>) {
             }
         }
     }
-    if (best.x != NONE) {
-        let si = level_index(best.x, best.y);
-        colour[i] = colour[si];
-        feature[i] = feature[si];
-    }
     let slot = patch_slot(x, y);
     if (slot >= 0) {
         copy_map[u32(slot)] = select(vec2<i32>(MAP_NONE), best - vec2<i32>(x, y), best.x != NONE);
     }
 }
 
-// A search that starts from another canvas's fill (`given_map`, scaled to
-// this level): the hole takes the pixels it names and every target patch the
-// source it names, where those are known; the rest start at random.
-@compute @workgroup_size(16, 16)
-fn seed_from_map(@builtin(global_invocation_id) gid: vec3<u32>) {
-    if (gid.x >= F.dims.x || gid.y >= F.dims.y) { return; }
-    let x = i32(gid.x);
-    let y = i32(gid.y);
-    let slot = patch_slot(x, y);
-    if (slot < 0) { return; }
-    var m = given_map[u32(slot)];
-    if (m.x == MAP_NONE) {
-        // Past the other canvas's hole, which grew by its own two pixels:
-        // the nearest offset it holds, within three of these.
-        var nearest = 99;
-        for (var dy = -3; dy <= 3; dy += 1) {
-            for (var dx = -3; dx <= 3; dx += 1) {
-                let n = patch_slot(x + dx, y + dy);
-                if (n < 0) { continue; }
-                let c = given_map[u32(n)];
-                if (c.x == MAP_NONE || abs(dx) + abs(dy) >= nearest) { continue; }
-                nearest = abs(dx) + abs(dy);
-                m = c;
-            }
-        }
-        if (m.x == MAP_NONE) { return; }
-    }
-    let s = vec2<i32>(x, y) + m;
-    let i = level_index(x, y);
-    if (hole[i] > 0.0 && inside(s.x, s.y) && hole[level_index(s.x, s.y)] <= 0.0) {
-        let si = level_index(s.x, s.y);
-        colour[i] = colour[si];
-        feature[i] = feature[si];
-    }
-    if (role[i].y == 1u && valid_source(s)) { nnf[i] = s; }
-}
+// ---- the map on the canvas --------------------------------------------------------
 
-// ---- back to the spot -----------------------------------------------------------
-
-@group(0) @binding(26) var<storage, read> filled: array<vec4<f32>>;
-@group(0) @binding(27) var<storage, read> filled_hole: array<f32>;
 @group(0) @binding(28) var<storage, read_write> spot_source: array<vec4<f32>>;
 @group(0) @binding(29) var<storage, read_write> spot_field: array<vec4<f32>>;
-@group(0) @binding(30) var<storage, read_write> spot_seam: array<f32>;
+@group(0) @binding(33) var<storage, read_write> placed: array<vec2<i32>>;
+@group(0) @binding(34) var<storage, read_write> correction: array<vec4<f32>>;
 
-// The spot's source is the fill (the frame outside the grown hole), its field
-// the frame against it, and the seam's membrane unknown on the coverage grown
-// by one pixel: the filled ring beyond is its border.
-@compute @workgroup_size(16, 16)
-fn emit(@builtin(global_invocation_id) gid: vec3<u32>) {
-    if (gid.x >= F.spot_rect.z || gid.y >= F.spot_rect.w) { return; }
-    let wx = F.spot_rect.x + gid.x;
-    let wy = F.spot_rect.y + gid.y;
-    let wi = wy * F.dims.x + wx;
-    let current = frame_at(F.place.x + wx, F.place.y + wy);
-    let source = select(current, vec4<f32>(filled[wi].xyz, current.w), filled_hole[wi] > 0.0);
-    let pi = gid.y * F.spot_rect.z + gid.x;
-    spot_source[pi] = source;
-    spot_field[pi] = current - source;
-    var seam = 0.0;
-    for (var dy = -1; dy <= 1; dy += 1) {
-        for (var dx = -1; dx <= 1; dx += 1) {
-            let px = i32(gid.x) + dx;
-            let py = i32(gid.y) + dy;
-            if (px >= 0 && py >= 0 && px < i32(F.spot_rect.z) && py < i32(F.spot_rect.w)
-                && patch_mask[u32(py) * F.spot_rect.z + u32(px)] > 0.0) {
-                seam = 1.0;
-            }
-        }
-    }
-    spot_seam[pi] = seam;
+fn patch_origin() -> vec2<i32> {
+    return vec2<i32>(F.place.xy + F.spot_rect.xy);
 }
 
-// A fill copied again on the canvas it was found on: `emit` with the source
-// read from the frame through `given_map`, the hole grown by two pixels as
-// `load` grows it, with no search and no window buffers.
-@compute @workgroup_size(16, 16)
-fn emit_map(@builtin(global_invocation_id) gid: vec3<u32>) {
-    if (gid.x >= F.spot_rect.z || gid.y >= F.spot_rect.w) { return; }
-    let wx = F.spot_rect.x + gid.x;
-    let wy = F.spot_rect.y + gid.y;
-    let current = frame_at(F.place.x + wx, F.place.y + wy);
-    var hole = false;
-    var seam = 0.0;
+fn in_patch(p: vec2<i32>) -> bool {
+    return p.x >= 0 && p.y >= 0 && p.x < i32(F.spot_rect.z) && p.y < i32(F.spot_rect.w);
+}
+
+// Whether the patch pixel `p` lies in the hole: the coverage grown by two.
+fn in_hole(p: vec2<i32>) -> bool {
     for (var dy = -2; dy <= 2; dy += 1) {
         for (var dx = -2; dx <= 2; dx += 1) {
-            let px = i32(gid.x) + dx;
-            let py = i32(gid.y) + dy;
-            if (px >= 0 && py >= 0 && px < i32(F.spot_rect.z) && py < i32(F.spot_rect.w)
-                && patch_mask[u32(py) * F.spot_rect.z + u32(px)] > 0.0) {
-                hole = true;
-                if (abs(dx) <= 1 && abs(dy) <= 1) { seam = 1.0; }
-            }
+            let q = p + vec2<i32>(dx, dy);
+            if (in_patch(q) && patch_mask[u32(q.y) * F.spot_rect.z + u32(q.x)] > 0.0) { return true; }
         }
     }
-    let pi = gid.y * F.spot_rect.z + gid.x;
-    let m = given_map[pi];
-    var source = current;
-    if (hole && m.x != MAP_NONE) {
-        let sx = i32(F.place.x + wx) + m.x;
-        let sy = i32(F.place.y + wy) + m.y;
-        source = vec4<f32>(frame_at(u32(max(sx, 0)), u32(max(sy, 0))).xyz, current.w);
+    return false;
+}
+
+// Whether the canvas pixel `s` can be copied: in the window (`other.xy`), which a
+// regional run holds as a full one does, and off the hole.
+fn copyable(s: vec2<i32>) -> bool {
+    let b = s - vec2<i32>(F.place.xy);
+    if (b.x < 0 || b.y < 0 || b.x >= i32(F.other.x) || b.y >= i32(F.other.y)) { return false; }
+    return !in_hole(s - patch_origin());
+}
+
+// Where every hole pixel of the canvas copies from: the offset of its cell in
+// the map, scaled; of the nearest cell that has one it can use, past the map's
+// own hole and where a scaled offset lands back in this one.
+@compute @workgroup_size(16, 16)
+fn follow(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= F.spot_rect.z || gid.y >= F.spot_rect.w) { return; }
+    let p = vec2<i32>(gid.xy);
+    let slot = gid.y * F.spot_rect.z + gid.x;
+    placed[slot] = vec2<i32>(MAP_NONE);
+    if (!in_hole(p)) { return; }
+    let at = patch_origin() + p;
+    let cell = vec2<i32>(floor((vec2<f32>(at) + vec2<f32>(0.5)) * F.map.xy)) - vec2<i32>(F.map.zw);
+    for (var ring = 0; ring <= 8; ring += 1) {
+        var nearest = 1 << 20u;
+        var found = vec2<i32>(MAP_NONE);
+        for (var dy = -ring; dy <= ring; dy += 1) {
+            for (var dx = -ring; dx <= ring; dx += 1) {
+                if (max(abs(dx), abs(dy)) != ring) { continue; }
+                let c = cell + vec2<i32>(dx, dy);
+                if (c.x < 0 || c.y < 0 || c.x >= i32(F.map_size.x) || c.y >= i32(F.map_size.y)) { continue; }
+                let m = given_map[u32(c.y) * F.map_size.x + u32(c.x)];
+                let away = dx * dx + dy * dy;
+                if (m.x == MAP_NONE || away >= nearest) { continue; }
+                let offset = vec2<i32>(round(vec2<f32>(m) / F.map.xy));
+                if (!copyable(at + offset)) { continue; }
+                nearest = away;
+                found = offset;
+            }
+        }
+        if (found.x != MAP_NONE) {
+            placed[slot] = found;
+            return;
+        }
     }
-    spot_source[pi] = source;
-    spot_field[pi] = current - source;
-    spot_seam[pi] = seam;
+}
+
+fn encoded_at(at: vec2<i32>) -> vec3<f32> {
+    return encode(frame_at(u32(max(at.x, 0)), u32(max(at.y, 0))).xyz);
+}
+
+// A step against the photo, in encoded values, past which it is not trusted.
+const ODD_STEP: f32 = 0.12;
+
+const AROUND: array<vec2<i32>, 4> = array<vec2<i32>, 4>(vec2<i32>(-1, 0), vec2<i32>(1, 0), vec2<i32>(0, -1), vec2<i32>(0, 1));
+
+// What the correction must add between a hole pixel and its neighbours for the
+// fill to keep its sources' gradients: against the photo, the step its source
+// makes there; where two pieces meet, the mean of the steps each one makes.
+// `w` counts the neighbours, zero outside the hole.
+@compute @workgroup_size(16, 16)
+fn seam_steps(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= F.spot_rect.z || gid.y >= F.spot_rect.w) { return; }
+    let p = vec2<i32>(gid.xy);
+    let slot = gid.y * F.spot_rect.z + gid.x;
+    let at = patch_origin() + p;
+    let own = placed[slot];
+    correction[slot] = vec4<f32>(0.0);
+    if (own.x == MAP_NONE) {
+        spot_source[slot] = vec4<f32>(encoded_at(at), 0.0);
+        spot_field[slot] = vec4<f32>(0.0);
+        return;
+    }
+    let copied = encoded_at(at + own);
+    var steps = vec3<f32>(0.0);
+    var count = 0.0;
+    for (var k = 0; k < 4; k += 1) {
+        let q = p + AROUND[k];
+        if (!in_patch(q)) { continue; }
+        count += 1.0;
+        let other = placed[u32(q.y) * F.spot_rect.z + u32(q.x)];
+        let beside = at + AROUND[k];
+        if (all(other == own) || !copyable(beside + own)) { continue; }
+        let carried = encoded_at(beside + own);
+        if (other.x == MAP_NONE) {
+            // Where the photo's border still shows what is removed it says
+            // nothing of the light the fill must meet.
+            let step = encoded_at(beside) - carried;
+            let odd = dot(step, step) / (3.0 * ODD_STEP * ODD_STEP);
+            let weight = 1.0 / (1.0 + odd * odd);
+            steps += step * weight;
+            count += weight - 1.0;
+        } else if (copyable(at + other)) {
+            steps += 0.5 * (encoded_at(beside + other) - carried + encoded_at(at + other) - copied);
+        }
+    }
+    spot_source[slot] = vec4<f32>(copied, 0.0);
+    spot_field[slot] = vec4<f32>(steps, count);
+}
+
+// One red or black half sweep (`dims.w`) of the correction, over-relaxed by
+// `controls.x`; `controls.y` lets it fade away from the seams.
+@compute @workgroup_size(16, 16)
+fn seam_sweep(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= F.spot_rect.z || gid.y >= F.spot_rect.w || ((gid.x + gid.y) & 1u) != F.dims.w) { return; }
+    let slot = gid.y * F.spot_rect.z + gid.x;
+    let steps = spot_field[slot];
+    if (steps.w == 0.0) { return; }
+    var sum = steps.xyz;
+    for (var k = 0; k < 4; k += 1) {
+        let q = vec2<i32>(gid.xy) + AROUND[k];
+        if (in_patch(q)) { sum += correction[u32(q.y) * F.spot_rect.z + u32(q.x)].xyz; }
+    }
+    let current = correction[slot].xyz;
+    let wanted = sum / (steps.w + F.controls.y);
+    correction[slot] = vec4<f32>(current + F.controls.x * (wanted - current), 0.0);
+}
+
+@group(0) @binding(35) var<storage, read_write> coverage: array<f32>;
+@group(0) @binding(36) var<storage, read> soft_coverage: array<f32>;
+
+// How far the fill is from the photo, in encoded values, for its edge to stay as
+// soft as asked, and to be kept narrow.
+const EDGE_ALIKE: f32 = 0.03;
+const EDGE_APART: f32 = 0.09;
+
+// The spot's coverage: the soft one where the fill looks like the photo, the
+// narrow one where it does not, or what is removed would show through it. They
+// are compared on the mean of 5x5 pixels `controls.x` apart, past the grain.
+@compute @workgroup_size(16, 16)
+fn soften_edge(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= F.spot_rect.z || gid.y >= F.spot_rect.w) { return; }
+    let slot = gid.y * F.spot_rect.z + gid.x;
+    if (coverage[slot] <= 0.0) { return; }
+    let apart = i32(F.controls.x);
+    var change = vec3<f32>(0.0);
+    for (var dy = -2; dy <= 2; dy += 1) {
+        for (var dx = -2; dx <= 2; dx += 1) {
+            let q = vec2<i32>(gid.xy) + vec2<i32>(dx, dy) * apart;
+            if (!in_patch(q)) { continue; }
+            let i = u32(q.y) * F.spot_rect.z + u32(q.x);
+            if (spot_field[i].w == 0.0) { continue; }
+            change += spot_source[i].xyz + correction[i].xyz - encoded_at(patch_origin() + q);
+        }
+    }
+    let unlike = smoothstep(EDGE_ALIKE, EDGE_APART, length(change) / (25.0 * sqrt(3.0)));
+    coverage[slot] = mix(soft_coverage[slot], coverage[slot], unlike);
+}
+
+// The spot's source is the fill, corrected; its field is spent.
+@compute @workgroup_size(16, 16)
+fn finish(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= F.spot_rect.z || gid.y >= F.spot_rect.w) { return; }
+    let slot = gid.y * F.spot_rect.z + gid.x;
+    let at = vec2<u32>(patch_origin()) + gid.xy;
+    var source = frame_at(at.x, at.y);
+    if (spot_field[slot].w > 0.0) {
+        let copied = spot_source[slot].xyz;
+        let filled = max(copied + correction[slot].xyz, min(copied, vec3<f32>(0.0)));
+        source = vec4<f32>(decode(filled), source.w);
+    }
+    spot_source[slot] = source;
+    spot_field[slot] = vec4<f32>(0.0);
 }
