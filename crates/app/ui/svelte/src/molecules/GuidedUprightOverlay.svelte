@@ -24,6 +24,7 @@
 -->
 
 <script>
+  import { onAnimationFrame, untrack } from 'svelte';
   import { clampNumber as clamp } from '../../shared/utils.js';
   import { manualEditStore } from '../lib/store-bridge.js';
   import {
@@ -62,14 +63,12 @@
       content = null;
       return;
     }
-    let frame = 0;
     const tick = () => {
       const next = previewContentRect(image, root);
       if (next && previewGeometryChanged(content, next)) content = next;
-      frame = requestAnimationFrame(tick);
     };
-    tick();
-    return () => cancelAnimationFrame(frame);
+    untrack(tick);
+    onAnimationFrame(tick);
   });
 
   function pointFromEvent(event) {

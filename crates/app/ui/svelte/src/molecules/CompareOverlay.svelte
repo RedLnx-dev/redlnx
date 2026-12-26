@@ -24,6 +24,7 @@
 -->
 
 <script>
+  import { onAnimationFrame, untrack } from 'svelte';
   import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
   import { previewContentRect, previewGeometryChanged } from '../lib/preview-geometry.js';
   import { fallbackBaseline } from '../../features/manual-edit/compare-fallback.js';
@@ -84,17 +85,15 @@
   $effect(() => {
     const pane = image?.parentElement;
     if (!view || !pane) return;
-    let frame = 0;
     const tick = () => {
       const viewer = measure(pane);
       const next = photoRect(pane, viewer);
       if (previewGeometryChanged(box, viewer)) box = viewer;
       if (previewGeometryChanged(photo, next)) photo = next;
       transform = image.style.transform || '';
-      frame = requestAnimationFrame(tick);
     };
-    tick();
-    return () => cancelAnimationFrame(frame);
+    untrack(tick);
+    onAnimationFrame(tick);
   });
 
   function moveTo(event) {

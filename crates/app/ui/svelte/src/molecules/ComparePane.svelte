@@ -24,6 +24,7 @@
 -->
 
 <script>
+  import { onAnimationFrame } from 'svelte';
   import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
   import { libraryPreviewLarge } from '../lib/library-bridge.js';
   import { fallbackBaseline } from '../../features/manual-edit/compare-fallback.js';
@@ -71,13 +72,11 @@
 
   $effect(() => {
     if (!$fallbackBaseline || reference || !image) return;
-    let frame = 0;
     const tick = () => {
       transform = image.style.transform || '';
-      frame = requestAnimationFrame(tick);
     };
     tick();
-    return () => cancelAnimationFrame(frame);
+    onAnimationFrame(tick);
   });
 </script>
 

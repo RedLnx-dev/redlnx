@@ -25,7 +25,7 @@
 
 <script>
   import { clampNumber as clamp } from '../../shared/utils.js';
-  import { untrack, onDestroy } from 'svelte';
+  import { onAnimationFrame, untrack, onDestroy } from 'svelte';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
   import { manualEdit, manualEditStore } from './lib/store-bridge.js';
   import {
@@ -89,14 +89,12 @@
       content = null;
       return;
     }
-    let frame = 0;
     const tick = () => {
       const next = previewContentRect(image, root);
       if (next && previewGeometryChanged(content, next)) content = next;
-      frame = requestAnimationFrame(tick);
     };
-    tick();
-    return () => cancelAnimationFrame(frame);
+    untrack(tick);
+    onAnimationFrame(tick);
   });
 
   // Bounded by the overlay, not the photo: a gradient often starts off the

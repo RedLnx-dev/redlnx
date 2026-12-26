@@ -24,7 +24,7 @@
 -->
 
 <script>
-  import { onMount } from 'svelte';
+  import { onAnimationFrame, onMount } from 'svelte';
   import { cleanSettings, createRenderer, effectById, effectTime } from './motion-gl.js';
 
   // Decorative WebGL overlay filling the nearest positioned ancestor, no pointer input. The prop
@@ -45,7 +45,6 @@
   let morphing = $state(false);
   let settled = $state(false);
   let renderer = null;
-  let frame = null;
   let last = 0;
   // When the next redraw is due under maxFps.
   let due = 0;
@@ -125,7 +124,6 @@
   }
 
   function tick(now) {
-    frame = requestAnimationFrame(tick);
     // Display frames between two due redraws are skipped; 1 ms of slack for early timestamps.
     if (now < due - 1) return;
     const interval = 1000 / maxFps;
@@ -166,14 +164,10 @@
     if (animating) {
       last = performance.now();
       due = last;
-      frame = requestAnimationFrame(tick);
+      onAnimationFrame(tick);
     } else {
       paint();
     }
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      frame = null;
-    };
   });
 
   onMount(() => {

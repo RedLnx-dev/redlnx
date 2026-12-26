@@ -24,7 +24,7 @@
 -->
 
 <script>
-  import { untrack } from 'svelte';
+  import { onAnimationFrame, untrack } from 'svelte';
   import { manualEdit, manualEditStore } from './lib/store-bridge.js';
   import {
     brushDabs,
@@ -211,7 +211,6 @@
       return;
     }
     dirty = true;
-    let frame = 0;
     let previous = null;
     const tick = () => {
       const content = previewContentRect(image, root);
@@ -220,10 +219,9 @@
         previous = content;
         dirty = false;
       }
-      frame = requestAnimationFrame(tick);
     };
     tick();
-    return () => cancelAnimationFrame(frame);
+    onAnimationFrame(tick);
   });
 
   function ensureSource(width, height) {

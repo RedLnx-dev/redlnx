@@ -39,6 +39,7 @@
 </script>
 
 <script>
+  import { onAnimationFrame } from 'svelte';
   import { manualEdit, selectReadable } from './lib/store-bridge.js';
   import { maskUiState, OVERLAY_OPACITY } from './lib/mask-ui-state.svelte.js';
   import {
@@ -135,7 +136,6 @@
       clearCanvas();
       return;
     }
-    let frame = 0;
     let previous = null;
     const tick = () => {
       const content = previewContentRect(image, root);
@@ -143,10 +143,9 @@
         draw(source, content);
         previous = content;
       }
-      frame = requestAnimationFrame(tick);
     };
     tick();
-    return () => cancelAnimationFrame(frame);
+    onAnimationFrame(tick);
   });
 
   function buildSource(mask, semanticPreview, state, drawn) {

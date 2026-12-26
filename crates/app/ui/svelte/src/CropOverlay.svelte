@@ -25,7 +25,7 @@
 
 <script>
   import { clampNumber as clamp } from '../../shared/utils.js';
-  import { onDestroy, untrack } from 'svelte';
+  import { onAnimationFrame, onDestroy, untrack } from 'svelte';
   // Crop rectangle writing `transform.crop.{left,top,right,bottom,enabled}` as
   // 0..1 fractions. Owns no image or zoom/pan; technique from svelte-easy-crop
   // (MIT: rAF-throttled drag, getBoundingClientRect mapping, thirds grid). The
@@ -187,12 +187,10 @@
     };
   }
 
-  let rafId = 0;
   function tick() {
     const c = computeContent();
     if (c && changed(content, c)) content = c;
     if (handoff && (nativePresented() || currentSrc() !== handoff.src)) dropHandoff();
-    rafId = requestAnimationFrame(tick);
   }
   $effect(() => {
     const hosted = image;
@@ -274,11 +272,7 @@
   $effect(() => {
     if (!visible && !handoff) return;
     content = computeContent();
-    rafId = requestAnimationFrame(tick);
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = 0;
-    };
+    onAnimationFrame(tick);
   });
 
   // ── Drag (recycled svelte-easy-crop pattern: window-level move/up + rAF commit)

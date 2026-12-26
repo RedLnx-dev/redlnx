@@ -24,7 +24,7 @@
 -->
 
 <script>
-  import { onDestroy, untrack } from 'svelte';
+  import { onAnimationFrame, onDestroy, untrack } from 'svelte';
   import { manualEdit, manualEditStore } from './lib/store-bridge.js';
   import { previewContentRect, previewGeometryChanged } from './lib/preview-geometry.js';
   import { createBrushDragSession, createBrushSizing, pointerPressure, steppedSize } from './lib/brush-paint.js';
@@ -185,7 +185,6 @@
 
   $effect(() => {
     if (!modeActive || !root || !image) { rect = null; return; }
-    let frame;
     const measure = () => {
       const next = previewContentRect(image, root);
       if (next && previewGeometryChanged(rect, next)) {
@@ -193,10 +192,9 @@
         retouchTool.width = next.width;
         retouchTool.height = next.height;
       }
-      frame = requestAnimationFrame(measure);
     };
-    measure();
-    return () => cancelAnimationFrame(frame);
+    untrack(measure);
+    onAnimationFrame(measure);
   });
 
   function point(event, inside = false) {
