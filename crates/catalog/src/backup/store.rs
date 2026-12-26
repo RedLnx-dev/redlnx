@@ -626,54 +626,146 @@ async fn file_path_for_fingerprint(
     Ok(row.map(|(path,)| path))
 }
 
+/// A photo of the catalog a backup is restored into.
+#[derive(Default)]
+struct RestoredPhoto {
+    /// Empty while its content has not been read.
+    fingerprints: HashSet<String>,
+    paths: HashSet<String>,
+}
+
+/// Points each row at the photo it was saved from, the surest signs first: the
+/// asset itself, the same content at the same path, the same content, and last
+/// the path of a photo whose content is not known. A photo known to hold other
+/// content is never a match. A sign several rows or several photos answer to
+/// says nothing, and what a surer one has settled is no longer in play: the row
+/// left without a photo counts as unmatched.
 async fn remap_iptc_catalog_rows(pool: &PgPool, rows: &mut Vec<Value>) -> Result<u64> {
     if rows.is_empty() {
         return Ok(0);
     }
-    let file_rows: Vec<(Uuid, Option<String>, String)> = sqlx::query_as(
+    let mut photos: HashMap<Uuid, RestoredPhoto> =
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM asset")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|id| (id, RestoredPhoto::default()))
+            .collect();
+    let files: Vec<(Uuid, Option<String>, String)> = sqlx::query_as(
         "SELECT asset_id, encode(content_fingerprint, 'hex'), path \
-         FROM file ORDER BY kind, id",
+         FROM file WHERE kind <> 'xmp'",
     )
     .fetch_all(pool)
     .await?;
-    let existing_assets: HashSet<Uuid> = sqlx::query_scalar::<_, Uuid>("SELECT id FROM asset")
-        .fetch_all(pool)
-        .await?
-        .into_iter()
-        .collect();
-    let mut by_fingerprint: HashMap<String, Uuid> = HashMap::new();
-    let mut by_path: HashMap<String, Uuid> = HashMap::new();
-    for (asset_id, fingerprint, path) in file_rows {
-        if let Some(fp) = fingerprint {
-            by_fingerprint.entry(fp).or_insert(asset_id);
+    let mut by_fingerprint: HashMap<String, HashSet<Uuid>> = HashMap::new();
+    let mut by_path: HashMap<String, HashSet<Uuid>> = HashMap::new();
+    for (asset, fingerprint, path) in files {
+        let path = canonical_path_text(&path);
+        by_path.entry(path.clone()).or_default().insert(asset);
+        let photo = photos.entry(asset).or_default();
+        photo.paths.insert(path);
+        if let Some(fingerprint) = fingerprint {
+            by_fingerprint
+                .entry(fingerprint.clone())
+                .or_default()
+                .insert(asset);
+            photo.fingerprints.insert(fingerprint);
         }
-        by_path
-            .entry(canonical_path_text(&path))
-            .or_insert(asset_id);
+    }
+
+    struct Saved {
+        asset: Option<Uuid>,
+        fingerprint: Option<String>,
+        path: Option<String>,
+    }
+    let saved: Vec<Saved> = rows
+        .iter()
+        .map(|row| {
+            let text = |key: &str| row.get(key).and_then(Value::as_str);
+            Saved {
+                asset: text("asset_id").and_then(|id| Uuid::parse_str(id).ok()),
+                fingerprint: text("_asset_fingerprint")
+                    .map(|fp| fp.strip_prefix("blake3:").unwrap_or(fp).to_string()),
+                path: text("_asset_path").map(canonical_path_text),
+            }
+        })
+        .collect();
+    let same_content = |row: &Saved, asset: &Uuid| {
+        row.fingerprint
+            .as_ref()
+            .is_some_and(|fingerprint| photos[asset].fingerprints.contains(fingerprint))
+    };
+    let content_unknown = |row: &Saved, asset: &Uuid| {
+        row.fingerprint.is_none() || photos[asset].fingerprints.is_empty()
+    };
+    let at = |index: &HashMap<String, HashSet<Uuid>>, key: Option<&String>| -> Vec<Uuid> {
+        key.and_then(|key| index.get(key))
+            .into_iter()
+            .flatten()
+            .copied()
+            .collect()
+    };
+    type Sign<'a> = &'a dyn Fn(&Saved) -> Vec<Uuid>;
+    let signs: [Sign; 4] = [
+        &|row| {
+            row.asset
+                .filter(|asset| {
+                    photos.contains_key(asset)
+                        && (same_content(row, asset) || content_unknown(row, asset))
+                })
+                .into_iter()
+                .collect()
+        },
+        &|row| {
+            let mut found = at(&by_fingerprint, row.fingerprint.as_ref());
+            found.retain(|asset| {
+                row.path
+                    .as_ref()
+                    .is_some_and(|path| photos[asset].paths.contains(path))
+            });
+            found
+        },
+        &|row| at(&by_fingerprint, row.fingerprint.as_ref()),
+        &|row| {
+            let mut found = at(&by_path, row.path.as_ref());
+            found.retain(|asset| content_unknown(row, asset));
+            found
+        },
+    ];
+
+    let mut settled: Vec<Option<Uuid>> = vec![None; saved.len()];
+    let mut taken: HashSet<Uuid> = HashSet::new();
+    for sign in signs {
+        let mut claims: HashMap<Uuid, Vec<usize>> = HashMap::new();
+        for (index, row) in saved.iter().enumerate() {
+            if settled[index].is_some() {
+                continue;
+            }
+            let mut found = sign(row);
+            found.retain(|asset| !taken.contains(asset));
+            if let [asset] = found[..] {
+                claims.entry(asset).or_default().push(index);
+            }
+        }
+        for (asset, claimants) in claims {
+            // Copies saved with the same fields are one answer.
+            let fields = |index: &usize| rows[*index].get("fields");
+            if claimants
+                .iter()
+                .all(|index| fields(index) == fields(&claimants[0]))
+            {
+                settled[claimants[0]] = Some(asset);
+                taken.insert(asset);
+            }
+        }
     }
 
     let mut unmatched = 0u64;
     let mut keep = Vec::with_capacity(rows.len());
-    for mut row in rows.drain(..) {
-        let resolved = row
-            .get("_asset_fingerprint")
-            .and_then(Value::as_str)
-            .map(|fp| fp.strip_prefix("blake3:").unwrap_or(fp))
-            .and_then(|hex| by_fingerprint.get(hex).copied())
-            .or_else(|| {
-                row.get("_asset_path")
-                    .and_then(Value::as_str)
-                    .and_then(|path| by_path.get(&canonical_path_text(path)).copied())
-            })
-            .or_else(|| {
-                row.get("asset_id")
-                    .and_then(Value::as_str)
-                    .and_then(|id| Uuid::parse_str(id).ok())
-                    .filter(|id| existing_assets.contains(id))
-            });
-        match resolved {
-            Some(asset_id) => {
-                row["asset_id"] = Value::String(asset_id.to_string());
+    for (mut row, asset) in rows.drain(..).zip(settled) {
+        match asset {
+            Some(asset) => {
+                row["asset_id"] = Value::String(asset.to_string());
                 keep.push(row);
             }
             None => unmatched += 1,
