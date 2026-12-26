@@ -30,7 +30,7 @@
   import { t } from '../lib/i18n.js';
   import { navigateTo } from '../lib/shell-bridge.js';
   import { executeShortcutAction } from '../lib/shortcut-bridge.js';
-  import { manualEditStore } from '../lib/store-bridge.js';
+  import { photoEdit } from '../lib/store-bridge.js';
   import { jobsStore } from '../lib/jobs-store.svelte.js';
   import { folderMove } from '../lib/library/fileops-move.svelte.js';
   import { compileModelLabel } from '../lib/engine-compile.js';
@@ -65,7 +65,7 @@
   }
 
   const developing = $derived(
-    section === 'manual-edit-svelte' && Boolean($manualEditStore.photoPath),
+    section === 'manual-edit-svelte' && Boolean(photoEdit.photoPath),
   );
 
   // One message at a time: setFooterStatus text and render status (observed
@@ -127,7 +127,7 @@
   // "Saved" means something only right after a save: it shows briefly, then
   // yields to whatever else is going on.
   const SAVED_SHOWN_MS = 2500;
-  const saveState = $derived(developing ? $manualEditStore.saveState : '');
+  const saveState = $derived(developing ? photoEdit.saveState : '');
   let savedRecently = $state(false);
   $effect(() => {
     if (saveState !== 'saved') {
@@ -194,7 +194,7 @@
       {:else if voice === 'save'}
         <span
           class="develop-save-state state-{saveState}"
-          title={saveState === 'error' ? $manualEditStore.saveError : undefined}
+          title={saveState === 'error' ? photoEdit.saveError : undefined}
           aria-live="polite"
         >
           <i aria-hidden="true"></i>

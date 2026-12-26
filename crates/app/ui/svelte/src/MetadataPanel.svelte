@@ -24,7 +24,7 @@
 -->
 
 <script>
-  import { manualEditStore } from './lib/store-bridge.js';
+  import { photoEdit } from './lib/store-bridge.js';
   import Tooltip from './atoms/Tooltip.svelte';
   import {
     formatCaptureTime,
@@ -35,8 +35,8 @@
   import { t } from './lib/i18n.js';
 
   const empty = '—';
-  const info = $derived(manualEditPhotoInfo($manualEditStore));
-  const renderInfo = $derived(renderVersionInfo($manualEditStore));
+  const info = $derived(manualEditPhotoInfo(photoEdit));
+  const renderInfo = $derived(renderVersionInfo(photoEdit));
 
   function value(input) {
     return input === null || input === undefined || input === '' ? empty : String(input);
@@ -60,25 +60,25 @@
     {
       id: 'iso',
       label: t('catalog.infoIso'),
-      value: value($manualEditStore.adjustments?.iso),
+      value: value(photoEdit.adjustments?.iso),
     },
     {
       id: 'shutter',
       label: t('catalog.infoShutter'),
-      value: formatShutter($manualEditStore.adjustments?.exposure_time),
+      value: formatShutter(photoEdit.adjustments?.exposure_time),
     },
     {
       id: 'aperture',
       label: t('catalog.infoAperture'),
-      value: $manualEditStore.adjustments?.aperture
-        ? `f/${Number($manualEditStore.adjustments.aperture).toFixed(1)}`
+      value: photoEdit.adjustments?.aperture
+        ? `f/${Number(photoEdit.adjustments.aperture).toFixed(1)}`
         : empty,
     },
     {
       id: 'focal',
       label: t('catalog.infoFocal'),
-      value: $manualEditStore.adjustments?.focal_length
-        ? `${decimal($manualEditStore.adjustments.focal_length)} mm`
+      value: photoEdit.adjustments?.focal_length
+        ? `${decimal(photoEdit.adjustments.focal_length)} mm`
         : empty,
     },
     {
@@ -89,7 +89,7 @@
     {
       id: 'dimensions',
       label: t('catalog.infoDimensions'),
-      value: dimensions($manualEditStore.captureMetadata),
+      value: dimensions(photoEdit.captureMetadata),
     },
     {
       id: 'filename',

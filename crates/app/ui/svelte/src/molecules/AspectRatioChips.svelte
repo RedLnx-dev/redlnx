@@ -25,7 +25,7 @@
 
 <script>
   import AspectRatioChip from '../atoms/AspectRatioChip.svelte';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { cropForRatio } from '../lib/auto-crop-state.svelte.js';
   import { applyCropRect, centredRectForRatio } from '../lib/crop-apply.js';
   import { currentCropRatio, orientedPhotoSize, ratioFor } from '../lib/aspect-ratios.js';
@@ -70,20 +70,20 @@
   // 21:9 is left out of the grid so the eight ratios sit in two even rows; a
   // crop already at 21:9 keeps rendering, it just lights no tile.
 
-  const selected = $derived($manualEditStore?.adjustments?.transform?.crop?.aspect_ratio ?? 'Original');
-  const photoSize = $derived(orientedPhotoSize($manualEditStore));
+  const selected = $derived(photoEdit.adjustments?.transform?.crop?.aspect_ratio ?? 'Original');
+  const photoSize = $derived(orientedPhotoSize(photoEdit));
   const photoRatio = $derived(photoSize.width / photoSize.height);
 
   let orientation = $state(null);
   let lastCropKey = null;
   $effect(() => {
-    const key = JSON.stringify([$manualEditStore?.photoPath, $manualEditStore?.adjustments?.transform?.crop]);
+    const key = JSON.stringify([photoEdit.photoPath, photoEdit.adjustments?.transform?.crop]);
     if (key === lastCropKey) return;
     lastCropKey = key;
     orientation = null;
   });
 
-  const vertical = $derived(orientation ? orientation === 'vertical' : currentCropRatio($manualEditStore) < 1);
+  const vertical = $derived(orientation ? orientation === 'vertical' : currentCropRatio(photoEdit) < 1);
   const presets = $derived([
     FREE,
     ORIGINAL,

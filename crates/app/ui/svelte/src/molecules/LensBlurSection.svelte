@@ -31,7 +31,7 @@
   import DepthFocusBand from './DepthFocusBand.svelte';
   import { ICONS } from '../../icons.js';
   import { ACTIVE, IDLE, OFF, STATE_LABEL } from '../lib/effects-state.js';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { prepareDepthMap } from '../../features/manual-edit/api.js';
   import { t } from '../lib/i18n.js';
 
@@ -68,7 +68,7 @@
   // Diaphragm blades; 0 is the round aperture. The render takes 3..12.
   const APERTURES = [0, 5, 6, 7];
 
-  const settings = $derived($manualEditStore?.adjustments?.lens_blur ?? null);
+  const settings = $derived(photoEdit.adjustments?.lens_blur ?? null);
   const blurState = $derived(!settings?.enabled ? OFF : Number(settings.blur_amount) > 0 ? ACTIVE : IDLE);
   const depthOn = $derived(settings?.depth_focus != null);
   const blades = $derived(APERTURES.includes(settings?.bokeh_shape) ? settings.bokeh_shape : 0);
@@ -84,15 +84,15 @@
   async function useDepth(enabled) {
     if (busy) return;
     if (!enabled) { manualEdit.setAdjustmentsPath('lens_blur.depth_focus', null); return; }
-    const photoPath = $manualEditStore?.photoPath;
+    const photoPath = photoEdit.photoPath;
     busy = true;
     notice = t('manualEdit.masks.depthWorking');
     try {
       const result = await prepareDepthMap();
-      if (photoPath !== $manualEditStore?.photoPath || result.photoPath !== photoPath || !settings) return;
+      if (photoPath !== photoEdit.photoPath || result.photoPath !== photoPath || !settings) return;
       setRange(15, 35);
       notice = result.provider === 'CPU' ? t('manualEdit.masks.depthCpu') : '';
-    } catch (error) { if (photoPath === $manualEditStore?.photoPath) notice = String(error); }
+    } catch (error) { if (photoPath === photoEdit.photoPath) notice = String(error); }
     finally { busy = false; }
   }
 

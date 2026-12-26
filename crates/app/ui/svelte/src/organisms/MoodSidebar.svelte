@@ -46,7 +46,7 @@
   import MoodRose from '../motion/MoodRose.svelte';
   import MoodScope from '../motion/MoodScope.svelte';
   import { observeMotion } from '../motion/surface-kit.js';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, manualEditStore, photoEdit } from '../lib/store-bridge.js';
   import { librarySelectionStore } from '../lib/library-selection-bridge.js';
   import {
     invoke,
@@ -105,12 +105,12 @@
     } catch (_) {}
   }
 
-  const hasPhoto = $derived(Boolean($manualEditStore.adjustments));
+  const hasPhoto = $derived(Boolean(photoEdit.adjustments));
 
   // ── Where the open photo's controls stand ───────────────────────────────
   let moodState = $state.raw(null);
-  const openPath = $derived($manualEditStore.photoPath || null);
-  const openVariant = $derived($manualEditStore.activeVariantId ?? null);
+  const openPath = $derived(photoEdit.photoPath || null);
+  const openVariant = $derived(photoEdit.activeVariantId ?? null);
   // A result belongs to the develop it was asked on: the photo and the copy open.
   const stillOpen = (path, variant) => {
     const state = manualEdit.getState();
@@ -124,7 +124,7 @@
   const isMonochrome = $derived(
     liveMono !== null
       ? liveMono
-      : Boolean(photoMood?.monochrome || shown.color <= -200 || $manualEditStore?.adjustments?.convert_to_grayscale),
+      : Boolean(photoMood?.monochrome || shown.color <= -200 || photoEdit.adjustments?.convert_to_grayscale),
   );
 
   // The positions are read on the develop the photo has now, unsaved edits
@@ -472,7 +472,7 @@
   const paneMs = $derived(motionAllowed ? 240 : 0);
 
   const colorMarked = $derived.by(() => {
-    const adj = $manualEditStore?.adjustments;
+    const adj = photoEdit.adjustments;
     if (!adj) return false;
     if (!colourSetAtDefault(adj.colorist)) return true;
     return ['shadows', 'midtones', 'highlights', 'global'].some((zone) => {
@@ -481,7 +481,7 @@
     });
   });
   const stylesMarked = $derived(
-    Boolean(appliedStyle || $manualEditStore?.adjustments?.look_pack),
+    Boolean(appliedStyle || photoEdit.adjustments?.look_pack),
   );
   const workspaceMarks = $derived({ ...marked, color: colorMarked, styles: stylesMarked });
 
@@ -774,7 +774,7 @@
         <div class="mood-render">
           <div class="mood-render-top">
             <div class="mood-profile">
-              {#if $manualEditStore.renderedSource}
+              {#if photoEdit.renderedSource}
                 <span class="mood-raw-only">{t('manualEdit.rawOnly')}</span>
               {:else}
                 <CameraProfileSelect compact />
@@ -782,7 +782,7 @@
             </div>
             <WbControls presets={false} />
           </div>
-          {#if !$manualEditStore.renderedSource}
+          {#if !photoEdit.renderedSource}
             <div class="mood-balance">
               {#each balanceSpecs as spec (spec.labelKey)}
                 <Slider {spec} variant="develop" />

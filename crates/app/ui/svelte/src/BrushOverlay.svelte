@@ -25,7 +25,7 @@
 
 <script>
   import { onAnimationFrame, untrack } from 'svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import {
     brushDabs,
     brushFlowAlpha,
@@ -74,14 +74,14 @@
   // Ctrl or Alt held swaps the bar's mode while painting.
   const erasing = $derived(eraseHeld !== maskUiState.brushErase);
 
-  const masks = $derived($manualEditStore?.adjustments?.masks ?? []);
+  const masks = $derived(photoEdit.adjustments?.masks ?? []);
   const activeMask = $derived(
     findMask(masks, maskUiState.activeId),
   );
   const activeData = $derived(maskData(activeMask));
-  const photoPath = $derived($manualEditStore?.photoPath);
+  const photoPath = $derived(photoEdit.photoPath);
   const isBrush = $derived(
-    maskType(activeMask) === 'Brush' && modeActive && !!$manualEditStore?.adjustments,
+    maskType(activeMask) === 'Brush' && modeActive && !!photoEdit.adjustments,
   );
   const visible = $derived(isBrush && maskUiState.overlay);
   const interactive = $derived(isBrush);

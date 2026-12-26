@@ -27,7 +27,7 @@
   import Button from '../atoms/Button.svelte';
   import Input from '../atoms/Input.svelte';
   import EditDialog from './EditDialog.svelte';
-  import { manualEditStore } from '../lib/store-bridge.js';
+  import { photoEdit } from '../lib/store-bridge.js';
   import { t } from '../lib/i18n.js';
   import {
     adoptVariantPhoto,
@@ -39,9 +39,9 @@
     variantState,
   } from '../lib/photo-variants.svelte.js';
 
-  const variants = $derived($manualEditStore.photoVariants || []);
+  const variants = $derived(photoEdit.photoVariants || []);
   const active = $derived(
-    variants.find((variant) => variant.variantId === $manualEditStore.activeVariantId) || null,
+    variants.find((variant) => variant.variantId === photoEdit.activeVariantId) || null,
   );
 
   const promptTitle = $derived(
@@ -59,7 +59,7 @@
   }
 
   $effect(() => {
-    if (!adoptVariantPhoto($manualEditStore.photoPath)) return;
+    if (!adoptVariantPhoto(photoEdit.photoPath)) return;
     void refreshVariants();
   });
 </script>

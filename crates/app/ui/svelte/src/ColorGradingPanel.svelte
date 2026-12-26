@@ -43,7 +43,7 @@
     wheelSaturationRamp,
   } from './lib/color-grading.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
-  import { manualEdit, manualEditStore, selectReadable } from './lib/store-bridge.js';
+  import { manualEdit, manualEditStore, selectReadable, photoEdit } from './lib/store-bridge.js';
   import { GLIDE } from './lib/glide-meta.js';
 
   const WHEEL_GESTURE = 'color-wheel';
@@ -70,7 +70,7 @@
   };
 
   let activeRegion = $state(readActiveRegion());
-  const colorLocked = $derived(Boolean($manualEditStore?.adjustments?.convert_to_grayscale && !$manualEditStore.adjustments.colorize_grayscale));
+  const colorLocked = $derived(Boolean(photoEdit.adjustments?.convert_to_grayscale && !photoEdit.adjustments.colorize_grayscale));
   // The four wheels' nodes: a write replaces the node it touches, so the wheel
   // repaints on a grading change and not on every other slider's.
   const wheelNodes = selectReadable(
@@ -124,7 +124,7 @@
   }
   onDestroy(endWheelGesture);
   const gradingModified = $derived.by(() => {
-    const adjustments = $manualEditStore?.adjustments;
+    const adjustments = photoEdit.adjustments;
     if (!adjustments) return false;
     if ((adjustments.color_grading_blending ?? 0) !== 0) return true;
     if ((adjustments.split_toning_balance ?? 0) !== 0) return true;
@@ -141,7 +141,7 @@
   // at weight 1.0, so only the three zone wheels make them live.
   // `saturation || luminance` is the operator's own `is_active`.
   const mixingInert = $derived.by(() => {
-    const adjustments = $manualEditStore?.adjustments;
+    const adjustments = photoEdit.adjustments;
     if (!adjustments) return true;
     return !ZONE_WHEELS.some(({ region }) => {
       const wheel = adjustments[region];

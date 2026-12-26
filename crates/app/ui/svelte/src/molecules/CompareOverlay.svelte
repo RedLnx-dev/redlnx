@@ -25,7 +25,7 @@
 
 <script>
   import { onAnimationFrame, untrack } from 'svelte';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { previewContentRect, previewGeometryChanged } from '../lib/preview-geometry.js';
   import { fallbackBaseline } from '../../features/manual-edit/compare-fallback.js';
   import { t } from '../lib/i18n.js';
@@ -40,15 +40,15 @@
   // The view the overlay labels: the before alone, a split, the edit's pane of
   // a side-by-side view, or the active photo of the reference view.
   const view = $derived(
-    $manualEditStore.showReference && $manualEditStore.referencePhoto
+    photoEdit.showReference && photoEdit.referencePhoto
       ? 'reference'
-      : $manualEditStore.showBaseline
-        ? $manualEditStore.compareMode
+      : photoEdit.showBaseline
+        ? photoEdit.compareMode
         : null,
   );
   const splitting = $derived(view === 'split' || view === 'split-tb');
   const vertical = $derived(view === 'split-tb');
-  const split = $derived($manualEditStore.splitPosition ?? 0.5);
+  const split = $derived(photoEdit.splitPosition ?? 0.5);
 
   // The presenter splits the pane's content box (its native viewport), so the
   // overlay is placed on the same box, in the pane's padding-box coordinates.

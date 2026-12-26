@@ -31,7 +31,7 @@
   import { autoOptions, autoState, toggleAutoOption } from '../lib/auto-options.svelte.js';
   import { t } from '../lib/i18n.js';
   import { registerShortcutHandler } from '../lib/shortcut-bridge.js';
-  import { manualEditStore } from '../lib/store-bridge.js';
+  import { photoEdit } from '../lib/store-bridge.js';
   import { coreStore, onStylesData } from '../lib/styles-bridge.js';
   import { observeMotion } from '../motion/surface-kit.js';
   import { galleryStyles } from './MoodGallery.svelte';
@@ -74,9 +74,9 @@
 
   onDestroy(clearFlash);
 
-  const hasPhoto = $derived(Boolean($manualEditStore.photoPath && $manualEditStore.adjustments));
-  const loading = $derived(Boolean($manualEditStore.loading));
-  const rendered = $derived(Boolean($manualEditStore.renderedSource));
+  const hasPhoto = $derived(Boolean(photoEdit.photoPath && photoEdit.adjustments));
+  const loading = $derived(Boolean(photoEdit.loading));
+  const rendered = $derived(Boolean(photoEdit.renderedSource));
   const locked = $derived(!hasPhoto || loading || autoState.busy);
 
   // Smart is the photographer's own hand: trained Alter Ego styles once built,

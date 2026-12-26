@@ -28,7 +28,7 @@
   // wheel it is laid over: bottom is -100, top +100. The square it fills must
   // be centred on the wheel, with the wheel's rim at COLOR_RADIUS of VIEW.
   import { onDestroy } from 'svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { clampGradingValue, luminanceAngle, pointerLuminance } from './lib/color-grading.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
 
@@ -42,7 +42,7 @@
   let svg;
   let drag = $state(null);
 
-  const luminance = $derived(Number($manualEditStore?.adjustments?.[region]?.luminance ?? 0));
+  const luminance = $derived(Number(photoEdit.adjustments?.[region]?.luminance ?? 0));
   const handle = $derived.by(() => {
     const angle = (luminanceAngle(luminance) * Math.PI) / 180;
     return { x: CENTER + LUMA_RADIUS * Math.cos(angle), y: CENTER + LUMA_RADIUS * Math.sin(angle) };

@@ -24,10 +24,10 @@
 -->
 
 <script>
-  import { manualEditStore } from './lib/store-bridge.js';
+  import { photoEdit } from './lib/store-bridge.js';
   import { t } from './lib/i18n.js';
   let { children } = $props();
-  const locked = $derived(Boolean($manualEditStore?.adjustments?.convert_to_grayscale && !$manualEditStore.adjustments.colorize_grayscale));
+  const locked = $derived(Boolean(photoEdit.adjustments?.convert_to_grayscale && !photoEdit.adjustments.colorize_grayscale));
 </script>
 
 <div class="chromatic-controls" class:locked inert={locked} aria-disabled={locked} title={locked ? t('manualEdit.basic.blackWhite') : undefined}>

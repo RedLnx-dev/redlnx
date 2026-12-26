@@ -31,7 +31,7 @@
   import Button from './atoms/Button.svelte';
   import Slider from './Slider.svelte';
   import SkinToneStatus from './molecules/SkinToneStatus.svelte';
-  import { manualEdit, manualEditStore, selectReadable } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit, selectReadable } from './lib/store-bridge.js';
   import { createMask, maskData } from './lib/masks.js';
   import { updateMaskPath } from './lib/mask-tree.js';
   import { createFacePartSelection, detectFaces, facePartContext, facePartContextIsCurrent } from './lib/face-parts.js';
@@ -44,7 +44,7 @@
 
   const SHARES = ['hue', 'chroma', 'luminance'];
   const PORTRAIT = 40;
-  const masks = $derived($manualEditStore?.adjustments?.masks ?? []);
+  const masks = $derived(photoEdit.adjustments?.masks ?? []);
   const fixes = $derived(masks.filter((mask) => maskData(mask).adjustments?.retouch));
   const photoPath = selectReadable((state) => state?.photoPath ?? '');
   const context = selectReadable((state) => JSON.stringify([

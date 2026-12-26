@@ -32,7 +32,7 @@
   import MaskFamilyList from './MaskFamilyList.svelte';
   import MaskTypeIcon from '../atoms/MaskTypeIcon.svelte';
   import Slider from '../Slider.svelte';
-  import { manualEdit, manualEditStore, selectReadable } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit, selectReadable } from '../lib/store-bridge.js';
   import { BRUSH_PRESETS, closePhotoPicker, photoPicker, setPickerMode } from '../lib/photo-picker.svelte.js';
   import {
     brushSpecs, densitySpec, maskActions, maskFeatherSpec, maskUiState, setBrushSetting,
@@ -57,11 +57,11 @@
   // Painting a mask brush, both tabs: the brush and what joins the mask.
   const tabs = $derived(photoPicker.brush === 'mask' && photoPicker.masks);
   const retouch = $derived(photoPicker.brush === 'retouch');
-  const masks = $derived($manualEditStore?.adjustments?.masks ?? []);
+  const masks = $derived(photoEdit.adjustments?.masks ?? []);
   const mask = $derived(findMask(masks, maskUiState.activeId));
   const root = $derived(mask ? rootOf(masks, maskUiState.activeId) : null);
   const selected = $derived.by(() => {
-    const spot = ($manualEditStore?.adjustments?.spots ?? []).find((entry) => entry.id === retouchTool.activeId);
+    const spot = (photoEdit.adjustments?.spots ?? []).find((entry) => entry.id === retouchTool.activeId);
     return spot && retouchTool.frame ? toDisplay(spot, retouchTool.frame) : spot;
   });
   const current = $derived(selected ?? retouchTool);

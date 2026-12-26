@@ -40,7 +40,7 @@
   import TonalZonesGraph from './TonalZonesGraph.svelte';
   import { ACTIVE, COLORIZE_DEFAULT, effectState, IDLE, OFF, parkedOnLegacy, STATE_LABEL } from './lib/effects-state.js';
   import { maskData, maskOwnName, maskType } from './lib/masks.js';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { t } from './lib/i18n.js';
 
   let { visible = true } = $props();
@@ -173,7 +173,7 @@
   ];
 
 
-  const adjustments = $derived($manualEditStore?.adjustments);
+  const adjustments = $derived(photoEdit.adjustments);
   const wrapMaskSpec = $derived({
     path: 'light_wrap.mask_id',
     labelKey: 'manualEdit.effects.wrapMask',
@@ -197,7 +197,7 @@
   let zonesOpen = $state(false);
   let lastZonesPhoto = null;
   $effect(() => {
-    const path = $manualEditStore?.photoPath ?? null;
+    const path = photoEdit.photoPath ?? null;
     if (path === lastZonesPhoto) return;
     lastZonesPhoto = path;
     zonesOpen = zonesState !== OFF;
@@ -375,7 +375,7 @@
                 </Subsection>
               </div>
               <div class="me-effect-card-controls">
-                {#if $manualEditStore?.renderedSource}
+                {#if photoEdit.renderedSource}
                   <span class="me-effect-raw-only">{t('manualEdit.rawOnly')}</span>
                 {:else}
                   <ChromaticControls>

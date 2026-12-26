@@ -25,14 +25,14 @@
 
 <script>
   import Button from '../atoms/Button.svelte';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { cropRectForAspect, levelTransform, resolveCrop } from '../lib/crop-apply.js';
   import { setCropMode } from '../lib/crop-mode.svelte.js';
   import { requestAutoCrop } from '../lib/auto-crop-bridge.js';
   import { autoCropState, resetAutoCropState } from '../lib/auto-crop-state.svelte.js';
   import { t } from '../lib/i18n.js';
 
-  const photoPath = $derived($manualEditStore?.photoPath ?? null);
+  const photoPath = $derived(photoEdit.photoPath ?? null);
 
   $effect(() => {
     if (autoCropState.photoPath !== photoPath) resetAutoCropState(photoPath);

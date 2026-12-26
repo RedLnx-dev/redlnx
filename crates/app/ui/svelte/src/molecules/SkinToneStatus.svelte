@@ -27,7 +27,7 @@
   // What Skin Tone (or the skin match, through `request`) decides here, as the
   // operator decides it: Rust measures the selection and reports the verdict.
   // A refusal is a normal answer, not an error; only a failed request is one.
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, manualEditStore, photoEdit } from '../lib/store-bridge.js';
   import { skinToneStatus } from '../../features/manual-edit/api.js';
   import { t } from '../lib/i18n.js';
 
@@ -47,12 +47,12 @@
 
   // The verdict follows the edit, not the render's progress fields.
   const adjustments = $derived($manualEditStore?.adjustments);
-  const photoPath = $derived($manualEditStore?.photoPath);
+  const photoPath = $derived(photoEdit.photoPath);
   const context = $derived(
     JSON.stringify([
-      $manualEditStore?.lrSeamV1,
-      $manualEditStore?.mood,
-      $manualEditStore?.cropTool,
+      photoEdit.lrSeamV1,
+      photoEdit.mood,
+      photoEdit.cropTool,
     ]),
   );
 

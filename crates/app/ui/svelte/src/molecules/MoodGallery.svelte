@@ -108,7 +108,7 @@
     ratingValueOf,
   } from '../lib/library/library-grading.js';
   import { isEditablePhoto } from '../lib/library/photo-menu.js';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { runStyleBatch, undoStyleBatch } from '../lib/style-batch.js';
   import { coreStore, onStylesData, styleGenreKey, t } from '../lib/styles-bridge.js';
   import {
@@ -187,7 +187,7 @@
 
   // The film on the photo, named by the carousel that lists the films.
   let film = $state({ key: '', name: '' });
-  const filmAmount = $derived(Math.round(($manualEditStore.adjustments?.look_pack_amount ?? 1) * 100));
+  const filmAmount = $derived(Math.round((photoEdit.adjustments?.look_pack_amount ?? 1) * 100));
   // The amount under the pointer, until the photo holds it.
   let filmDrag = $state(null);
   $effect(() => {
@@ -202,7 +202,7 @@
   const intensityOff = $derived(disabled || (onFilms && !film.key));
 
   const BATCH_RAW_KINDS = new Set(['raw', 'dng']);
-  const openPath = $derived($manualEditStore.photoPath || null);
+  const openPath = $derived(photoEdit.photoPath || null);
   const activeStyleObj = $derived(
     activeStyle?.id
       ? [...styles.alterego, ...styles.community].find((style) => style.id === activeStyle.id) || null

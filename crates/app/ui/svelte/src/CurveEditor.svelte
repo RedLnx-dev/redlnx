@@ -25,7 +25,7 @@
 
 <script>
   import { Tween } from 'svelte/motion';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
   import { createPointCurve } from './lib/point-curve.js';
   import { morphOptions } from './motion-preference.js';
@@ -54,15 +54,15 @@
   // else below — interaction, morph, rendering — is shared.
   const storePoints = $derived.by(() => {
     const raw = spec.read
-      ? spec.read($manualEditStore)
-      : readPath($manualEditStore?.adjustments, spec.path);
+      ? spec.read(photoEdit)
+      : readPath(photoEdit.adjustments, spec.path);
     if (!Array.isArray(raw) || raw.length < 2 || isDiagonal(raw)) {
       return IDENTITY.map((p) => ({ ...p }));
     }
     return sanitise(raw);
   });
   const points = $derived(dragPoints ?? storePoints);
-  const photoPath = $derived($manualEditStore?.photoPath);
+  const photoPath = $derived(photoEdit.photoPath);
 
   const targetSamples = $derived(curveSamples(points));
   const morph = new Tween(curveSamples(IDENTITY));

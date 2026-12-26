@@ -25,7 +25,7 @@
 
 <script>
   import { onDestroy, onMount } from 'svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { listCameraProfileOptionsSmart } from '../../features/manual-edit/api.js';
   import { showToast } from '../../shared/toast.js';
   import { t } from './lib/i18n.js';
@@ -52,7 +52,7 @@
   let unsubscribe = null;
 
   const currentId = $derived.by(() => {
-    const profile = $manualEditStore.adjustments?.camera_profile;
+    const profile = photoEdit.adjustments?.camera_profile;
     if (profile === undefined) return '';
     if (sameProfile(profile, loadedProfile)) return loadedActiveId;
     return options.find((option) => sameProfile(option.profile, profile))?.id ?? '';
@@ -206,8 +206,8 @@
 {#if externalDcpSelected && dcpDisclosure}
   <p class="manual-edit-dcp-note" role="note">{dcpDisclosure}</p>
 {/if}
-{#if $manualEditStore.adjustments?.film_simulation}
+{#if photoEdit.adjustments?.film_simulation}
   <div class="manual-edit-film-sim">
-    {t('manualEdit.calibration.shotAs')}: {filmSimLabel($manualEditStore.adjustments.film_simulation)}
+    {t('manualEdit.calibration.shotAs')}: {filmSimLabel(photoEdit.adjustments.film_simulation)}
   </div>
 {/if}

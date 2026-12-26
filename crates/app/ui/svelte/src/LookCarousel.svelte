@@ -25,7 +25,7 @@
 
 <script>
   import { onMount } from 'svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, manualEditStore, photoEdit } from './lib/store-bridge.js';
   import {
     listLookPacks,
     setActiveLookPack,
@@ -69,8 +69,8 @@
   const visibleKeys = new Set();
   const inflight = new Set();
 
-  const hasPhoto = $derived(!!$manualEditStore.adjustments);
-  const activeKey = $derived($manualEditStore.adjustments?.look_pack ?? '');
+  const hasPhoto = $derived(!!photoEdit.adjustments);
+  const activeKey = $derived(photoEdit.adjustments?.look_pack ?? '');
   const baseKey = $derived.by(() => {
     const s = $manualEditStore;
     if (!s.adjustments) return '';
@@ -203,14 +203,14 @@
   $effect(() => onactive?.({ key: activeKey, name: activeKey ? labelFor(activeKey) : '' }));
 
   async function pick(key) {
-    const photoPath = $manualEditStore.photoPath;
+    const photoPath = photoEdit.photoPath;
     if (onselect) {
       onselect({ key, name: labelFor(key), src: thumbs[key] || '' });
       return;
     }
     try {
       await setActiveLookPack(null);
-      if ($manualEditStore.photoPath !== photoPath) return;
+      if (photoEdit.photoPath !== photoPath) return;
       manualEdit.setActiveLookPack(null);
       manualEdit.setAdjustmentsPath('look_pack', key || null);
     } catch (err) {

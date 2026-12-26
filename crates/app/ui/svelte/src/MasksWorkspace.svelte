@@ -26,11 +26,11 @@
 <script>
   import MasksPanel from './MasksPanel.svelte';
   import Button from './atoms/Button.svelte';
-  import { manualEditStore } from './lib/store-bridge.js';
+  import { photoEdit } from './lib/store-bridge.js';
   import { t } from './lib/i18n.js';
 </script>
 
-{#key $manualEditStore?.photoPath}
+{#key photoEdit.photoPath}
   <svelte:boundary onerror={(error) => console.error('[masks] panel failed', error)}>
     <MasksPanel />
     {#snippet failed(error, reset)}

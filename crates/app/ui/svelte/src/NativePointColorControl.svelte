@@ -32,7 +32,7 @@
   import PointColorBars from './molecules/PointColorBars.svelte';
   import SkinToneStatus from './molecules/SkinToneStatus.svelte';
   import { beginViewerPick } from './lib/viewer-pick-session.js';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, manualEditStore, photoEdit } from './lib/store-bridge.js';
   import { cancelPointColorRequest, requestPointColor } from './lib/point-color-request.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
   import { follower } from './lib/follower.js';
@@ -81,14 +81,14 @@
   ];
 
   const id = $derived(mask ? maskId(mask) : null);
-  const photoPath = $derived($manualEditStore?.photoPath ?? '');
+  const photoPath = $derived(photoEdit.photoPath ?? '');
   const adjustments = $derived($manualEditStore?.adjustments);
   const local = $derived(owner(adjustments));
   const samples = $derived(local?.native_point_colors ?? []);
   // The XMP Point Color fields ride along untouched for the round trip.
   let selectedId = $state('');
   const selected = $derived(samples.find((sample) => sample.id === selectedId) ?? samples.at(-1));
-  const loading = $derived(!!$manualEditStore?.loading);
+  const loading = $derived(!!photoEdit.loading);
   const canPick = $derived(!!photoPath && !!adjustments && !loading);
 
   let picking = $state(null);

@@ -43,6 +43,8 @@ export {
  */
 export const manualEditStore = { subscribe: manualEdit.subscribe };
 
+export { photoEdit } from './photo-edit.svelte.js';
+
 /**
  * The store module itself. Islands dispatch through its setters
  * (`manualEdit.setAdjustmentField`, …), never a parallel one.

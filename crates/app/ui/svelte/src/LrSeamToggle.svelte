@@ -24,12 +24,12 @@
 -->
 
 <script>
-  import { manualEditStore, manualEdit } from './lib/store-bridge.js';
+  import { manualEditStore, manualEdit, photoEdit } from './lib/store-bridge.js';
   import { lrSeamReport } from '../../features/manual-edit/api.js';
   import { t } from './lib/i18n.js';
 
-  const active = $derived(!!$manualEditStore.lrSeamV1);
-  const hasPhoto = $derived(!!$manualEditStore.adjustments);
+  const active = $derived(!!photoEdit.lrSeamV1);
+  const hasPhoto = $derived(!!photoEdit.adjustments);
 
   let report = $state(null);
   let open = $state(false);

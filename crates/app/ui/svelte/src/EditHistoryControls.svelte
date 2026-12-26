@@ -28,7 +28,7 @@
   import Input from './atoms/Input.svelte';
   import Tooltip from './atoms/Tooltip.svelte';
   import { t } from './lib/i18n.js';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, manualEditStore, photoEdit } from './lib/store-bridge.js';
   import { registerShortcutHandler } from './lib/shortcut-bridge.js';
   import { historyStepLabel, historyStepParts } from './lib/history-step-label.js';
   import { developHistory, nameDevelopVersion, labelDevelopVersion } from '../../features/manual-edit/api.js';
@@ -58,8 +58,8 @@
     });
   }
 
-  const canUndo = $derived($manualEditStore.undoDepth > 0);
-  const canRedo = $derived($manualEditStore.redoDepth > 0);
+  const canUndo = $derived(photoEdit.undoDepth > 0);
+  const canRedo = $derived(photoEdit.redoDepth > 0);
 
   function format(value) {
     if (typeof value === 'boolean') return value ? 'on' : 'off';
@@ -134,9 +134,9 @@
   }
 
   const rows = $derived.by(() => {
-    const keys = $manualEditStore.historySteps || [];
-    const values = $manualEditStore.historyValues || [];
-    const cursor = $manualEditStore.historyIndex || 0;
+    const keys = photoEdit.historySteps || [];
+    const values = photoEdit.historyValues || [];
+    const cursor = photoEdit.historyIndex || 0;
     const list = [];
     for (let i = keys.length - 1; i >= 0; i -= 1) {
       const key = keys[i];
@@ -150,7 +150,7 @@
         title: historyStepLabel(key),
         current: i + 1 === cursor,
         undone: i + 1 > cursor,
-        before: i + 1 === $manualEditStore.historyBeforeIndex,
+        before: i + 1 === photoEdit.historyBeforeIndex,
       });
     }
     return list;
@@ -174,7 +174,7 @@
   let versionName = $state('');
   let versionBusy = $state(false);
   // Copies keep their own develops. Earlier master versions stay available.
-  const canName = $derived(Boolean($manualEditStore.adjustments) && !$manualEditStore.photoVariants?.length);
+  const canName = $derived(Boolean(photoEdit.adjustments) && !photoEdit.photoVariants?.length);
 
   const namedSteps = (steps) =>
     (steps || []).filter((step) => step.label && ['user', 'auto', 'external'].includes(step.source)).reverse();
@@ -223,13 +223,13 @@
     const removed = await changeVersions((path) => labelDevelopVersion(step_id, null, path));
     if (!removed) return;
     if (renameId === step_id) naming = false;
-    if ($manualEditStore.beforeVersionId === step_id) manualEdit.setBefore(null);
+    if (photoEdit.beforeVersionId === step_id) manualEdit.setBefore(null);
   }
 
   // One object per photo open (re-opening the same photo included). The effect
   // must not read the store itself: every store change would re-run it and
   // cancel the pending read.
-  const opened = $derived($manualEditStore.baseAdjustments);
+  const opened = $derived(photoEdit.baseAdjustments);
 
   $effect(() => {
     versions = [];
@@ -331,7 +331,7 @@
 {/snippet}
 
 <div class="history-controls">
-  {#if !$manualEditStore.adjustments}
+  {#if !photoEdit.adjustments}
     <p class="history-empty">{t('manualEdit.history.empty')}</p>
   {:else}
     {#if naming && (canName || renameId)}
@@ -360,7 +360,7 @@
     {#if versions.length}
       <ul class="history-list history-versions" aria-label={t('manualEdit.history.versions')}>
         {#each versions as version (version.step_id)}
-          {@const before = $manualEditStore.beforeVersionId === version.step_id}
+          {@const before = photoEdit.beforeVersionId === version.step_id}
           <li>
             <span class="history-gutter">
               <button

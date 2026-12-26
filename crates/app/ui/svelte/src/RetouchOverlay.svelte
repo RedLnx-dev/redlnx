@@ -25,7 +25,7 @@
 
 <script>
   import { onAnimationFrame, onDestroy, untrack } from 'svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { previewContentRect, previewGeometryChanged } from './lib/preview-geometry.js';
   import { createBrushDragSession, createBrushSizing, pointerPressure, steppedSize } from './lib/brush-paint.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
@@ -64,9 +64,9 @@
     straight: () => straightHeld,
   });
   // Stored on the uncropped canvas; drawn, hit and edited on the display.
-  const transform = $derived($manualEditStore?.adjustments?.transform);
-  const canvasWidth = $derived(orientedPhotoSize($manualEditStore).width);
-  const canvasHeight = $derived(orientedPhotoSize($manualEditStore).height);
+  const transform = $derived(photoEdit.adjustments?.transform);
+  const canvasWidth = $derived(orientedPhotoSize(photoEdit).width);
+  const canvasHeight = $derived(orientedPhotoSize(photoEdit).height);
   let maps = $state.raw(null);
   $effect(() => {
     const [width, height, current] = [canvasWidth, canvasHeight, transform];
@@ -83,10 +83,10 @@
     retouchTool.frame = frame;
     return () => { retouchTool.frame = null; };
   });
-  const spots = $derived(frame ? ($manualEditStore?.adjustments?.spots ?? []).map((spot) => toDisplay(spot, frame)) : []);
-  const photoPath = $derived($manualEditStore?.photoPath);
-  const variantId = $derived($manualEditStore?.activeVariantId);
-  const baseline = $derived($manualEditStore?.baselineAdjustments);
+  const spots = $derived(frame ? (photoEdit.adjustments?.spots ?? []).map((spot) => toDisplay(spot, frame)) : []);
+  const photoPath = $derived(photoEdit.photoPath);
+  const variantId = $derived(photoEdit.activeVariantId);
+  const baseline = $derived(photoEdit.baselineAdjustments);
   const shown = $derived(draft
     ? (spots.some((spot) => spot.id === draft.id) ? spots.map((spot) => spot.id === draft.id ? draft : spot) : [...spots, draft])
     : spots);

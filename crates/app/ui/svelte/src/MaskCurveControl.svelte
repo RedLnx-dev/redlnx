@@ -30,7 +30,7 @@
   import Subsection from './Subsection.svelte';
   import TabStrip from './TabStrip.svelte';
   import ColorSwatch from './atoms/ColorSwatch.svelte';
-  import { manualEditStore } from './lib/store-bridge.js';
+  import { photoEdit } from './lib/store-bridge.js';
   import { findMask } from './lib/mask-tree.js';
   import {
     localCurveIsIdentity,
@@ -78,7 +78,7 @@
   const active = $derived(CHANNELS.find((entry) => entry.key === channel) ?? CHANNELS[0]);
   const histogramChannel = $derived(active.key === 'main' ? 'luma' : active.key);
   const adjustments = $derived.by(() => {
-    const entry = findMask($manualEditStore?.adjustments?.masks ?? [], id);
+    const entry = findMask(photoEdit.adjustments?.masks ?? [], id);
     return maskData(entry)?.adjustments ?? null;
   });
   const payload = $derived(adjustments?.curves ?? null);

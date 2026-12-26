@@ -34,14 +34,14 @@
   import Spinner from '../atoms/Spinner.svelte';
   import MenuIcon from '../atoms/MenuIcon.svelte';
   import { traySelectionCount } from '../lib/tray-selection.svelte.js';
-  import { coreStore, manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { coreStore, manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { GLIDE } from '../lib/glide-meta.js';
   import { t } from '../lib/i18n.js';
 
   let { smartNr = false, onclearsmartnr } = $props();
 
   const denoising = $derived(
-    !!$manualEditStore?.adjustments?.ai_denoise?.enabled && !!$manualEditStore?.denoisePending,
+    !!photoEdit.adjustments?.ai_denoise?.enabled && !!photoEdit.denoisePending,
   );
 
   const MODE_KEY = 'redlnx.mood.denoiseMode';
@@ -65,10 +65,10 @@
     } catch (_) {}
   }
 
-  const openPath = $derived($manualEditStore?.photoPath ?? null);
-  const hasPhoto = $derived(Boolean($manualEditStore?.adjustments));
-  const renderedSource = $derived(Boolean($manualEditStore?.renderedSource));
-  const sensorMosaic = $derived($manualEditStore?.sensorMosaic !== false);
+  const openPath = $derived(photoEdit.photoPath ?? null);
+  const hasPhoto = $derived(Boolean(photoEdit.adjustments));
+  const renderedSource = $derived(Boolean(photoEdit.renderedSource));
+  const sensorMosaic = $derived(photoEdit.sensorMosaic !== false);
   const canSensor = $derived(!renderedSource && sensorMosaic);
   const sensorDisabledTip = $derived(
     renderedSource
@@ -79,11 +79,11 @@
   );
 
   const aiStrength = $derived(
-    $manualEditStore?.adjustments?.ai_denoise?.enabled
-      ? Number($manualEditStore.adjustments.ai_denoise.strength) || 0
+    photoEdit.adjustments?.ai_denoise?.enabled
+      ? Number(photoEdit.adjustments.ai_denoise.strength) || 0
       : 0,
   );
-  const classicLuma = $derived(Number($manualEditStore?.adjustments?.noise_reduction?.luminance) || 0);
+  const classicLuma = $derived(Number(photoEdit.adjustments?.noise_reduction?.luminance) || 0);
 
   let preferred = $state(readPreferred());
   let mode = $state(readPreferred());

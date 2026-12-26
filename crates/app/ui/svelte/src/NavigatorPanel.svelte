@@ -35,7 +35,7 @@
     subscribePreviewZoom,
   } from '../../features/manual-edit/preview-zoom.js';
   import { t } from './lib/i18n.js';
-  import { manualEditStore } from './lib/store-bridge.js';
+  import { photoEdit } from './lib/store-bridge.js';
   import { createPreviewImageSource } from './lib/preview-image-source.svelte.js';
   import { displaySize } from '../../features/manual-edit/display-size.js';
   import { resolveAssetIdByPath } from './lib/asset-by-path.js';
@@ -46,8 +46,8 @@
   let view = $state(getPreviewZoomState());
   let thumbnail = $state.raw(null);
   let previewRevision = $state(0);
-  const photoPath = $derived($manualEditStore.photoPath);
-  const variant = $derived(activeVariant($manualEditStore));
+  const photoPath = $derived(photoEdit.photoPath);
+  const variant = $derived(activeVariant(photoEdit));
   const variantId = $derived(previewVariantId({ variant_id: variant?.variantId, variant_kind: variant?.kind }));
 
   // The catalog's rendition holds the saved develop, crop included, so its size
@@ -88,7 +88,7 @@
   const source = createPreviewImageSource(
     () => image,
     () => ({
-      ...($manualEditStore.captureMetadata ? displaySize($manualEditStore) : {}),
+      ...(photoEdit.captureMetadata ? displaySize(photoEdit) : {}),
       ...(thumbnail?.path === photoPath ? thumbnail : {}),
     }),
   );

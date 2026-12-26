@@ -29,7 +29,7 @@
   import Toggle from './Toggle.svelte';
   import Subsection from './Subsection.svelte';
   import LensSelector from './LensSelector.svelte';
-  import { manualEditStore } from './lib/store-bridge.js';
+  import { photoEdit } from './lib/store-bridge.js';
 
   const PROFILE_MAIN = {
     path: 'lens_corrections.enable_profile_corrections',
@@ -73,9 +73,9 @@
     },
   ];
 
-  const profileName = $derived($manualEditStore?.lensProfileName ?? null);
+  const profileName = $derived(photoEdit.lensProfileName ?? null);
   const profileActive = $derived(
-    !!profileName && !!$manualEditStore?.adjustments?.lens_corrections?.enable_profile_corrections,
+    !!profileName && !!photoEdit.adjustments?.lens_corrections?.enable_profile_corrections,
   );
 </script>
 

@@ -31,7 +31,7 @@
   import ParametricCurveView from './ParametricCurveView.svelte';
   import ColorSwatch from './atoms/ColorSwatch.svelte';
   import { t } from './lib/i18n.js';
-  import { manualEditStore } from './lib/store-bridge.js';
+  import { photoEdit } from './lib/store-bridge.js';
   import { PARAMETRIC_SLIDERS, PARAMETRIC_SPLITS } from './lib/parametric-specs.js';
 
   const POINT_CHANNELS = [
@@ -66,7 +66,7 @@
   }
 
   let activeCurve = $state(readActiveCurve());
-  const monochrome = $derived(Boolean($manualEditStore?.adjustments?.convert_to_grayscale && !$manualEditStore.adjustments.colorize_grayscale));
+  const monochrome = $derived(Boolean(photoEdit.adjustments?.convert_to_grayscale && !photoEdit.adjustments.colorize_grayscale));
   const selectedCurve = $derived(monochrome && ['red', 'green', 'blue'].includes(activeCurve) ? 'master' : activeCurve);
   let readout = $state(null);
   let hoverZone = $state(null);

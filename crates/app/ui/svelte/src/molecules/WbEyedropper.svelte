@@ -24,7 +24,7 @@
 -->
 
 <script>
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, manualEditStore, photoEdit } from '../lib/store-bridge.js';
   import { mount, unmount } from 'svelte';
   import Spinner from '../atoms/Spinner.svelte';
   import {
@@ -39,12 +39,12 @@
   import { t } from '../lib/i18n.js';
 
   let picking = $state(false);
-  const canPick = $derived(!!$manualEditStore?.adjustments && !$manualEditStore.loading);
-  const photoPath = $derived($manualEditStore?.photoPath);
+  const canPick = $derived(!!photoEdit.adjustments && !photoEdit.loading);
+  const photoPath = $derived(photoEdit.photoPath);
   const adjustments = $derived($manualEditStore?.adjustments);
-  const loading = $derived($manualEditStore?.loading);
-  const lrSeamV1 = $derived($manualEditStore?.lrSeamV1);
-  const renderRevision = $derived($manualEditStore?.renderRevision);
+  const loading = $derived(photoEdit.loading);
+  const lrSeamV1 = $derived(photoEdit.lrSeamV1);
+  const renderRevision = $derived(photoEdit.renderRevision);
   let activation = null;
 
   function togglePicking() {

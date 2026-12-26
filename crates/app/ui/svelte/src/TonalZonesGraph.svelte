@@ -33,7 +33,7 @@
   import { onDestroy, onMount } from 'svelte';
   import Slider from './Slider.svelte';
   import MenuIcon from './atoms/MenuIcon.svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
   import { tonalZoneHistogram, tonalZoneProfile } from '../../features/manual-edit/api.js';
   import { onSettledFrame } from '../../features/manual-edit/renderSession.js';
@@ -59,8 +59,8 @@
   const PAD = 8;
   const FINE_SCALE = 0.3;
 
-  const zones = $derived($manualEditStore?.adjustments?.tonal_zones?.zones ?? []);
-  const photoPath = $derived($manualEditStore?.photoPath);
+  const zones = $derived(photoEdit.adjustments?.tonal_zones?.zones ?? []);
+  const photoPath = $derived(photoEdit.photoPath);
   let selectedId = $state(null);
   const selected = $derived(zones.find((zone) => zone.id === selectedId) ?? zones[0] ?? null);
   const selectedIndex = $derived(zones.findIndex((zone) => zone.id === selected?.id));

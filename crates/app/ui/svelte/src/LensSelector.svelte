@@ -26,7 +26,7 @@
 <script>
   import SearchableCombobox from './molecules/SearchableCombobox.svelte';
   import { listLenses, setLensOverride } from '../../features/manual-edit/renderSession.js';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { t } from './lib/i18n.js';
   import { onMount } from 'svelte';
   import { matchesLensSearch } from './lib/lens-search.js';
@@ -36,9 +36,9 @@
 
   // The active override key, straight from the one store (null = auto-match).
   const overrideKey = $derived(
-    $manualEditStore?.adjustments?.lens_corrections?.profile_override ?? null
+    photoEdit.adjustments?.lens_corrections?.profile_override ?? null
   );
-  const resolvedName = $derived($manualEditStore?.lensProfileName || '');
+  const resolvedName = $derived(photoEdit.lensProfileName || '');
   // The automatic choice says where its corrections come from: the data the
   // lens wrote in the photo, the lens database, or both.
   const AUTO_SOURCE = {
@@ -54,7 +54,7 @@
       : {
           value: '',
           label: resolvedName || t('manualEdit.lens.profileNone'),
-          meta: t(AUTO_SOURCE[$manualEditStore?.lensProfileSource] || 'manualEdit.lens.overrideAuto'),
+          meta: t(AUTO_SOURCE[photoEdit.lensProfileSource] || 'manualEdit.lens.overrideAuto'),
         },
   );
 

@@ -31,7 +31,7 @@
   // (MIT: rAF-throttled drag, getBoundingClientRect mapping, thirds grid). The
   // rect is read every frame, so the preview's zoom/pan is already in it. The
   // box stays axis-aligned; dragging outside it straightens the image.
-  import { manualEdit, manualEditStore, selectReadable } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit, selectReadable } from './lib/store-bridge.js';
   import { cropMode, setCropMode } from './lib/crop-mode.svelte.js';
   import { ratioFor } from './lib/aspect-ratios.js';
   import {
@@ -64,7 +64,7 @@
     variantId: state.activeVariantId,
   }), (a, b) => Object.keys(a).every((key) => a[key] === b[key]));
 
-  const hasPhoto = $derived(!!$manualEditStore?.adjustments);
+  const hasPhoto = $derived(!!photoEdit.adjustments);
   const visible = $derived(modeActive && cropMode.active && hasPhoto);
   // A quarter turn swaps the photo's sides, and it is in the edit.
   const photo = $derived({ ...$geometryState, adjustments: { transform: $geometryState.transform } });
@@ -89,7 +89,7 @@
     : null);
   let gestureContext;
   $effect(() => {
-    const context = { visible, photoPath: $manualEditStore.photoPath, variantId: $manualEditStore.activeVariantId };
+    const context = { visible, photoPath: photoEdit.photoPath, variantId: photoEdit.activeVariantId };
     if (gestureContext && (context.visible !== gestureContext.visible
       || context.photoPath !== gestureContext.photoPath || context.variantId !== gestureContext.variantId)) {
       untrack(cancelGesture);
@@ -146,8 +146,8 @@
     if (drag) return;
     cropMode.rect = visible ? { left: crop.L, top: crop.T, right: crop.R, bottom: crop.B } : null;
   });
-  const aspectRatio = $derived($manualEditStore?.adjustments?.transform?.crop?.aspect_ratio ?? null);
-  const storeRotation = $derived(straightenOf($manualEditStore?.adjustments?.transform));
+  const aspectRatio = $derived(photoEdit.adjustments?.transform?.crop?.aspect_ratio ?? null);
+  const storeRotation = $derived(straightenOf(photoEdit.adjustments?.transform));
 
   // Pixel box (pane-relative) for the current crop fractions over the content rect.
   const box = $derived.by(() => {

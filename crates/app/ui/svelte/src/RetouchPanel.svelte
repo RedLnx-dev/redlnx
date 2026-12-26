@@ -29,7 +29,7 @@
   import LensBlurSection from './molecules/LensBlurSection.svelte';
   import SidebarSection from './SidebarSection.svelte';
   import { maskData } from './lib/masks.js';
-  import { manualEditStore } from './lib/store-bridge.js';
+  import { photoEdit } from './lib/store-bridge.js';
   import { t } from './lib/i18n.js';
 
   let { showLensBlur = false } = $props();
@@ -41,7 +41,7 @@
   let lastPhoto = null;
 
   const skinPeopleCount = $derived.by(() => {
-    const masks = $manualEditStore?.adjustments?.masks ?? [];
+    const masks = photoEdit.adjustments?.masks ?? [];
     const active = new Set();
     for (const mask of masks) {
       const data = maskData(mask);
@@ -59,10 +59,10 @@
   // Open Lens Blur automatically when switching to a photo that already uses it;
   // leave it collapsed by default otherwise so the panel stays light.
   $effect(() => {
-    const path = $manualEditStore?.photoPath ?? null;
+    const path = photoEdit.photoPath ?? null;
     if (!showLensBlur || path === lastPhoto) return;
     lastPhoto = path;
-    lensBlurOpen = Boolean($manualEditStore?.adjustments?.lens_blur?.enabled);
+    lensBlurOpen = Boolean(photoEdit.adjustments?.lens_blur?.enabled);
   });
 
   function toggleLensBlur(open) {

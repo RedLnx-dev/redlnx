@@ -30,13 +30,13 @@
   //
   // Spec: { field | path, labelKey, disabled?, title? }. No enablePath: a
   // toggle usually is the enable.
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { t } from './lib/i18n.js';
 
   let { spec, checked: externalChecked, onchange } = $props();
 
   const checked = $derived(
-    externalChecked === undefined ? !!readSpecValue($manualEditStore, spec) : !!externalChecked,
+    externalChecked === undefined ? !!readSpecValue(photoEdit, spec) : !!externalChecked,
   );
 
   function onChange(e) {

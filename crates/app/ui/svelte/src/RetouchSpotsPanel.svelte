@@ -30,16 +30,16 @@
   import Dropdown from './Dropdown.svelte';
   import Slider from './Slider.svelte';
   import RetouchRow from './molecules/RetouchRow.svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { retouchSpecs, retouchTool, selectRetouch, setRetouchSetting, updateRetouchSetting } from './lib/retouch-tool-state.svelte.js';
   import { redEyeSpots, toCanvas, toDisplay } from './lib/retouch-source.js';
   import { detectRedEyes } from '../../features/manual-edit/api.js';
   import { ICONS } from '../../icons.js';
   import { t } from './lib/i18n.js';
 
-  const spots = $derived($manualEditStore?.adjustments?.spots ?? []);
-  const photoPath = $derived($manualEditStore?.photoPath);
-  const variantId = $derived($manualEditStore?.activeVariantId);
+  const spots = $derived(photoEdit.adjustments?.spots ?? []);
+  const photoPath = $derived(photoEdit.photoPath);
+  const variantId = $derived(photoEdit.activeVariantId);
   // As the display shows it, so its size reads as the brush's does.
   const selected = $derived.by(() => {
     const spot = spots.find((entry) => entry.id === retouchTool.activeId);

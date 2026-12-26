@@ -29,7 +29,7 @@
   import Dropdown from './Dropdown.svelte';
   import Subsection from './Subsection.svelte';
   import Spinner from './atoms/Spinner.svelte';
-  import { coreStore, manualEditStore } from './lib/store-bridge.js';
+  import { coreStore, photoEdit } from './lib/store-bridge.js';
   import { t } from './lib/i18n.js';
 
   const SECTIONS = [
@@ -135,8 +135,8 @@
     },
   ];
 
-  const aiDenoiseOn = $derived(!!$manualEditStore?.adjustments?.ai_denoise?.enabled);
-  const denoising = $derived(aiDenoiseOn && !!$manualEditStore?.denoisePending);
+  const aiDenoiseOn = $derived(!!photoEdit.adjustments?.ai_denoise?.enabled);
+  const denoising = $derived(aiDenoiseOn && !!photoEdit.denoisePending);
 </script>
 
 {#snippet control(spec)}
@@ -155,9 +155,9 @@
 
 {#snippet block(section)}
     <Subsection labelKey={section.sectionKey} leading={section.featured ? spark : undefined} />
-    {#if section.rawOnly && $manualEditStore?.renderedSource}
+    {#if section.rawOnly && photoEdit.renderedSource}
       <div class="me-nr-seed">{t('manualEdit.rawOnly')}</div>
-    {:else if section.mosaicOnly && $manualEditStore?.sensorMosaic === false}
+    {:else if section.mosaicOnly && photoEdit.sensorMosaic === false}
       <div class="me-nr-seed">{t('manualEdit.detail.aiDenoiseNeedsMosaic')}</div>
     {:else}
     {#each section.lead ?? [] as spec (spec.path)}

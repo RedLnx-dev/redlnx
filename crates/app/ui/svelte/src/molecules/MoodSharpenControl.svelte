@@ -28,7 +28,7 @@
   // or Classic USM on a tight two-row card beside Denoise.
   import Slider from '../Slider.svelte';
   import TabStrip from '../TabStrip.svelte';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { GLIDE } from '../lib/glide-meta.js';
   import { t } from '../lib/i18n.js';
 
@@ -50,14 +50,14 @@
     } catch (_) {}
   }
 
-  const openPath = $derived($manualEditStore?.photoPath ?? null);
-  const hasPhoto = $derived(Boolean($manualEditStore?.adjustments));
-  const renderedSource = $derived(Boolean($manualEditStore?.renderedSource));
+  const openPath = $derived(photoEdit.photoPath ?? null);
+  const hasPhoto = $derived(Boolean(photoEdit.adjustments));
+  const renderedSource = $derived(Boolean(photoEdit.renderedSource));
   const canOptical = $derived(!renderedSource);
   const opticalDisabledTip = $derived(renderedSource ? t('manualEdit.rawOnly') : null);
 
-  const opticalAmount = $derived(Number($manualEditStore?.adjustments?.capture_sharpen?.amount) || 0);
-  const classicAmount = $derived(Number($manualEditStore?.adjustments?.sharpening?.amount) || 0);
+  const opticalAmount = $derived(Number(photoEdit.adjustments?.capture_sharpen?.amount) || 0);
+  const classicAmount = $derived(Number(photoEdit.adjustments?.sharpening?.amount) || 0);
 
   let preferred = $state(readPreferred());
   let mode = $state(readPreferred());

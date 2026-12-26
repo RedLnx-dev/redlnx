@@ -33,7 +33,7 @@
   import DropTile from '../atoms/DropTile.svelte';
   import MoodGallery from './MoodGallery.svelte';
   import PasteSettingsModal from './PasteSettingsModal.svelte';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { activationHasEffect, planEntryOutcome } from '../lib/develop-style.js';
   import {
     STYLE_IMPORT_EXTENSIONS,
@@ -87,7 +87,7 @@
     void version;
     return ($coreStore.packs || []).flatMap((pack) => pack.substyles || []);
   });
-  const hasPhoto = $derived(Boolean($manualEditStore.photoPath && $manualEditStore.adjustments));
+  const hasPhoto = $derived(Boolean(photoEdit.photoPath && photoEdit.adjustments));
 
   function forget() {
     activeStyle = null;
@@ -99,7 +99,7 @@
   // change, so the path is compared, not merely read.
   let stylePhoto = null;
   $effect(() => {
-    const path = $manualEditStore.photoPath;
+    const path = photoEdit.photoPath;
     if (path === stylePhoto) return;
     stylePhoto = path;
     forget();
@@ -107,7 +107,7 @@
 
   // An imported style lives in the active look: gone with it.
   $effect(() => {
-    if (activeStyle?.lookKey && $manualEditStore.activeLookPack !== activeStyle.lookKey) forget();
+    if (activeStyle?.lookKey && photoEdit.activeLookPack !== activeStyle.lookKey) forget();
   });
 
   const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
@@ -137,7 +137,7 @@
   }
 
   async function putStyle(style, intensity) {
-    const photoPath = $manualEditStore.photoPath;
+    const photoPath = photoEdit.photoPath;
     if (style.is_imported) {
       const activation = await activateImportedStyle(style.id, intensity, baseAdjustments);
       if (!activationHasEffect(activation)) throw new Error(t('manualEdit.stylePacks.noEffect'));
@@ -156,7 +156,7 @@
     await setActiveLookPack(null);
     manualEdit.setActiveLookPack(null);
     manualEdit.setAdjustments(withCapture(entry.verdict.adjustments), { glide: true });
-    const variant = $manualEditStore.photoVariants?.find((row) => row.variantId === $manualEditStore.activeVariantId);
+    const variant = photoEdit.photoVariants?.find((row) => row.variantId === photoEdit.activeVariantId);
     if (!variant || variant.kind === 'master') {
       recordStylePrediction(payload.plan).catch((error) => console.warn('style prediction not recorded', error));
     }
@@ -167,12 +167,12 @@
   async function applyStyle(style, intensity) {
     if (busy || !hasPhoto) return;
     if (activeStyle?.id === style.id && activeStyle.intensity === intensity) return void removeStyle();
-    const photoPath = $manualEditStore.photoPath;
+    const photoPath = photoEdit.photoPath;
     busy = true;
     manualEdit.beginAdjustmentHistoryGesture(HISTORY_KEY);
     try {
       await settleBase();
-      if ($manualEditStore.photoPath !== photoPath) return;
+      if (photoEdit.photoPath !== photoPath) return;
       const lookKey = await putStyle(style, intensity);
       activeStyle = { id: style.id, name: style.name, lookKey, intensity };
       styledAdjustments = $state.snapshot(manualEdit.getState().adjustments);
@@ -212,10 +212,10 @@
   // `amount` is the share of the film, 0 to 1; no key takes the film off.
   async function applyFilm(key, amount) {
     if (!hasPhoto) return;
-    const photoPath = $manualEditStore.photoPath;
+    const photoPath = photoEdit.photoPath;
     try {
       await setActiveLookPack(null);
-      if ($manualEditStore.photoPath !== photoPath) return;
+      if (photoEdit.photoPath !== photoPath) return;
       manualEdit.setActiveLookPack(null);
       manualEdit.setAdjustmentsPaths([
         ['look_pack', key || null],
@@ -361,7 +361,7 @@
             variant="secondary"
             size="sm"
             block
-            disabled={busy || !hasPhoto || Boolean($manualEditStore.activeLookPack)}
+            disabled={busy || !hasPhoto || Boolean(photoEdit.activeLookPack)}
             onclick={() => (savingPreset = true)}
           >
             <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">

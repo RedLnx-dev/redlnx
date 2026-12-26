@@ -32,7 +32,7 @@
   import TabStrip from '../TabStrip.svelte';
   import ColorSwatch from '../atoms/ColorSwatch.svelte';
   import { PARAMETRIC_SLIDERS, PARAMETRIC_SPLITS } from '../lib/parametric-specs.js';
-  import { manualEditStore } from '../lib/store-bridge.js';
+  import { photoEdit } from '../lib/store-bridge.js';
   import { t } from '../lib/i18n.js';
 
   const POINT_CHANNELS = [
@@ -60,7 +60,7 @@
   let readout = $state(null);
 
   const monochrome = $derived(
-    Boolean($manualEditStore?.adjustments?.convert_to_grayscale && !$manualEditStore.adjustments.colorize_grayscale),
+    Boolean(photoEdit.adjustments?.convert_to_grayscale && !photoEdit.adjustments.colorize_grayscale),
   );
   const selected = $derived(monochrome && ['red', 'green', 'blue'].includes(activeTab) ? 'master' : activeTab);
   const tabs = $derived(

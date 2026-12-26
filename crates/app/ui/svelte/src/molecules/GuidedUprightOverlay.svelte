@@ -26,7 +26,7 @@
 <script>
   import { onAnimationFrame, untrack } from 'svelte';
   import { clampNumber as clamp } from '../../shared/utils.js';
-  import { manualEditStore } from '../lib/store-bridge.js';
+  import { photoEdit } from '../lib/store-bridge.js';
   import {
     addGuidedLine,
     clearGuidedLines,
@@ -40,10 +40,10 @@
   let root = $state(null);
   let content = $state(null);
   let drag = null;
-  let lastPhotoPath = $manualEditStore.photoPath;
+  let lastPhotoPath = photoEdit.photoPath;
 
   const visible = $derived(
-    modeActive && geometryUiState.mode === 'Guided' && !!$manualEditStore?.adjustments,
+    modeActive && geometryUiState.mode === 'Guided' && !!photoEdit.adjustments,
   );
   const displayedLines = $derived(
     geometryUiState.guidedDraft
@@ -52,7 +52,7 @@
   );
 
   $effect(() => {
-    const photoPath = $manualEditStore.photoPath;
+    const photoPath = photoEdit.photoPath;
     if (photoPath !== lastPhotoPath) clearGuidedLines();
     lastPhotoPath = photoPath;
   });

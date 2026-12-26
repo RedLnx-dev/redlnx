@@ -30,7 +30,7 @@
   //
   // Spec: { field | path, labelKey, options: [{ value, labelKey? | label? }],
   //         enablePath?, defaultValue?, disabled? }.
-  import { manualEditStore } from './lib/store-bridge.js';
+  import { photoEdit } from './lib/store-bridge.js';
   import { commitSpecValue } from './lib/spec-commit.js';
   import { t } from './lib/i18n.js';
 
@@ -41,7 +41,7 @@
   // when the store has no value yet (matches the browser's default-select).
   const current = $derived.by(() => {
     if (value !== undefined) return String(value);
-    const adj = $manualEditStore?.adjustments;
+    const adj = photoEdit.adjustments;
     const v = !adj
       ? undefined
       : spec.field

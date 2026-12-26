@@ -55,7 +55,7 @@
     reuseFilmstripGroups,
     sortFilmstripAssets,
   } from './lib/filmstrip-scope.js';
-  import { coreStore, manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { coreStore, manualEdit, photoEdit } from './lib/store-bridge.js';
   import { beginPointerDrag } from './lib/pointer-drag.js';
   import { scrollStripOnWheel } from './lib/wheel-scroll.js';
   import { t } from './lib/i18n.js';
@@ -208,8 +208,8 @@
   const observed = new Map();
   const pageDirections = new Map();
   // Read once, not per cell: the store republishes on every slider tick.
-  const openPhotoPath = $derived($manualEditStore.photoPath || null);
-  const activeVariantId = $derived($manualEditStore.activeVariantId || null);
+  const openPhotoPath = $derived(photoEdit.photoPath || null);
+  const activeVariantId = $derived(photoEdit.activeVariantId || null);
   const selected = $derived(Object.values($librarySelectionStore.assets));
   const scope = $derived($librarySelectionStore.editContext?.scope || null);
   const paged = $derived(isPagedScope(scope));
@@ -233,7 +233,7 @@
   const assets = $derived(cells.map((cell) => cell.asset));
   const denoiseCurrentPath = $derived(jobsStore.denoiseCurrentPath ??
     (jobsStore.rows.find((row) => row.def.key === 'denoise-precompute')?.progress?.currentPath || ''));
-  const foregroundNrPending = $derived(Boolean($manualEditStore.denoisePending));
+  const foregroundNrPending = $derived(Boolean(photoEdit.denoisePending));
   const DENOISE_PROMPT_CLOSED = { open: false, path: '', paths: [], scope: '', key: '' };
   let denoisePrompt = $state(DENOISE_PROMPT_CLOSED);
   let denoisePromptBusy = $state(false);
@@ -295,7 +295,7 @@
 
   // Derived, so the effect below wakes on these facts, not on every store write.
   const editingSection = $derived(['manual-edit-svelte', 'mood'].includes($coreStore.currentSection));
-  const denoiseHeld = $derived(Boolean($manualEditStore.denoiseHeld));
+  const denoiseHeld = $derived(Boolean(photoEdit.denoiseHeld));
   // Sensor Denoise waits for a yes on a photo opened without it computed
   // (`denoiseHeld`). Asked only in the editor, over that photo, counting its
   // scope's photos still missing it when the photo is one of them.
@@ -418,7 +418,7 @@
   });
   // The index label scales with the tray height.
   const indexSize = $derived(Math.round(Math.min(18, Math.max(10, (layout.height || 150) * 0.1))));
-  const hasPhoto = $derived(Boolean($manualEditStore.adjustments));
+  const hasPhoto = $derived(Boolean(photoEdit.adjustments));
   // With nothing marked, paste lands on the open photo, merged in the store
   // (no catalog id needed, no sidecar write).
   const openTarget = $derived(
@@ -426,7 +426,7 @@
       ? { ...(assets.find((asset) => asset.path === openPhotoPath &&
           (activeVariantId ? asset.variant_id === activeVariantId : !asset.variant_kind || asset.variant_kind === 'master')) || {}),
           path: openPhotoPath, kind: 'raw',
-          ...(activeVariantId ? { variant_id: activeVariantId, variant_kind: activeVariant($manualEditStore)?.kind } : {}) }
+          ...(activeVariantId ? { variant_id: activeVariantId, variant_kind: activeVariant(photoEdit)?.kind } : {}) }
       : null,
   );
   const pasteScope = $derived(
@@ -435,7 +435,7 @@
   // Tied to the edited photo, which may have no row (filter, unpaged scope,
   // opened from the console).
   const gradingTarget = $derived(markedCount > 0 || Boolean(openTarget));
-  const variants = $derived(variantState.available ? $manualEditStore.photoVariants || [] : []);
+  const variants = $derived(variantState.available ? photoEdit.photoVariants || [] : []);
   const pasting = createFilmstripPaste({ scope: () => pasteScope, variants: () => variants, element: () => tray });
   $effect(() => {
     const apply = () => void pasting.pasteAiDenoise();

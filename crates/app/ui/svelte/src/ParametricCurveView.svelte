@@ -26,7 +26,7 @@
 <script>
   import { clampNumber as clamp } from '../../shared/utils.js';
   import { onDestroy } from 'svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
   import { createParametricCurve, parametricCurvePath, sampleParametricCurve, zoneBands } from './lib/parametric-curve.js';
   import { t } from './lib/i18n.js';
@@ -53,13 +53,13 @@
 
   const sliderValues = $derived(
     Object.fromEntries(
-      sliders.map((spec) => [spec.zone, Number(readPath($manualEditStore?.adjustments, spec.path) ?? spec.defaultValue)]),
+      sliders.map((spec) => [spec.zone, Number(readPath(photoEdit.adjustments, spec.path) ?? spec.defaultValue)]),
     ),
   );
   const storedValues = $derived(
-    splits.map((spec) => Number(readPath($manualEditStore?.adjustments, spec.path) ?? spec.defaultValue)),
+    splits.map((spec) => Number(readPath(photoEdit.adjustments, spec.path) ?? spec.defaultValue)),
   );
-  const photoPath = $derived($manualEditStore?.photoPath);
+  const photoPath = $derived(photoEdit.photoPath);
   const values = $derived(localValues ?? protectSplits(storedValues));
   const curvePath = $derived(parametricCurvePath(sliderValues, values, VIEW));
   const bands = $derived(zoneBands(values));

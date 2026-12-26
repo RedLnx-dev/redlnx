@@ -25,7 +25,7 @@
 
 <script>
   import { onAnimationFrame } from 'svelte';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { libraryPreviewLarge } from '../lib/library-bridge.js';
   import { fallbackBaseline } from '../../features/manual-edit/compare-fallback.js';
   import { t } from '../lib/i18n.js';
@@ -41,13 +41,13 @@
   let transform = $state('');
   let referenceUrl = $state(null);
 
-  const reference = $derived(!!$manualEditStore.showReference);
-  const referenceAsset = $derived($manualEditStore.referencePhoto?.assetId || null);
-  const locked = $derived($manualEditStore.referenceLocked !== false);
+  const reference = $derived(!!photoEdit.showReference);
+  const referenceAsset = $derived(photoEdit.referencePhoto?.assetId || null);
+  const locked = $derived(photoEdit.referenceLocked !== false);
   const { match, run: matchColour } = createReferenceMatch();
   // The open photo wears a matched look: its amount is the film's Intensity.
-  const matched = $derived(($manualEditStore.adjustments?.look_pack || '').startsWith(MATCH_LOOK_PREFIX));
-  const amount = $derived(Math.round(($manualEditStore.adjustments?.look_pack_amount ?? 1) * 100));
+  const matched = $derived((photoEdit.adjustments?.look_pack || '').startsWith(MATCH_LOOK_PREFIX));
+  const amount = $derived(Math.round((photoEdit.adjustments?.look_pack_amount ?? 1) * 100));
 
   function setAmount(value) {
     manualEdit.setAdjustmentsPath('look_pack_amount', value >= 100 ? null : value / 100);

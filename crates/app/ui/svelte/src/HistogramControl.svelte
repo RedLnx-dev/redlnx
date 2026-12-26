@@ -25,7 +25,7 @@
 
 <script>
   import { onDestroy } from 'svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
   import {
     HISTOGRAM_REGIONS,
@@ -52,7 +52,7 @@
       pointerId: event.pointerId,
       x: event.clientX,
       width: rect.width,
-      initial: Number($manualEditStore.adjustments?.[region.field] ?? 0),
+      initial: Number(photoEdit.adjustments?.[region.field] ?? 0),
     };
     manualEdit.beginAdjustmentHistoryGesture(region.field);
     beginDevelopDrag(event.pointerId, region.field);
@@ -92,7 +92,7 @@
       manualEdit.setAdjustmentField(region.field, 0, { glide: true });
       return;
     }
-    const current = Number($manualEditStore.adjustments?.[region.field] ?? 0);
+    const current = Number(photoEdit.adjustments?.[region.field] ?? 0);
     const value = histogramKeyValue(region, current, event.key, event.shiftKey);
     if (value === current) return;
     event.preventDefault();
@@ -135,7 +135,7 @@
   {#if hover}
     <div class="region-readout">
       {t(`manualEdit.scopes.regions.${hover.field}`)}
-      {Number($manualEditStore.adjustments?.[hover.field] ?? 0).toFixed(hover.field === 'exposure' ? 2 : 0)}
+      {Number(photoEdit.adjustments?.[hover.field] ?? 0).toFixed(hover.field === 'exposure' ? 2 : 0)}
     </div>
   {/if}
 </div>

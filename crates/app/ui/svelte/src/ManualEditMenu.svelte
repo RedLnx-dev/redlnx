@@ -24,7 +24,7 @@
 -->
 
 <script>
-  import { manualEditStore, manualEdit } from './lib/store-bridge.js';
+  import { photoEdit, manualEdit } from './lib/store-bridge.js';
   import LrSeamToggle from './LrSeamToggle.svelte';
   import PasteSettingsModal from './molecules/PasteSettingsModal.svelte';
   import { portal } from './lib/portal.js';
@@ -45,8 +45,8 @@
 
   let { onexport } = $props();
 
-  const hasPhoto = $derived(!!$manualEditStore.adjustments);
-  const renderInfo = $derived(renderVersionInfo($manualEditStore));
+  const hasPhoto = $derived(!!photoEdit.adjustments);
+  const renderInfo = $derived(renderVersionInfo(photoEdit));
 
   let open = $state(false);
   let root = $state(null);
@@ -223,7 +223,7 @@
         disabled={!hasPhoto}
         onclick={() => run(onSave)}
       >
-        {$manualEditStore.activeVariantId
+        {photoEdit.activeVariantId
           ? t('manualEdit.variants.save')
           : t('manualEdit.toolbar.saveXmp')}
       </button>

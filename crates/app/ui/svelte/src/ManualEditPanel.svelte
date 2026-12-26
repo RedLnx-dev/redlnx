@@ -27,7 +27,7 @@
   import { onMount, setContext } from 'svelte';
   import Button from './atoms/Button.svelte';
   import ClippingFilter from './atoms/ClippingFilter.svelte';
-  import { manualEditStore, manualEdit } from './lib/store-bridge.js';
+  import { photoEdit, manualEdit } from './lib/store-bridge.js';
   import { listen } from '../../core/tauri.js';
   import BasicPanel from './BasicPanel.svelte';
   import HslPanel from './HslPanel.svelte';
@@ -197,7 +197,7 @@
   // The side-by-side and reference views give the viewer a second pane:
   // 'lr' beside the edit, 'tb' above it.
   const comparePanes = $derived.by(() => {
-    const s = $manualEditStore;
+    const s = photoEdit;
     if (s.showReference && s.referencePhoto) return 'lr';
     if (!s.showBaseline) return null;
     return { side: 'lr', 'side-tb': 'tb' }[s.compareMode] ?? null;
@@ -268,7 +268,7 @@
 
   function sectionVisible(id) {
     const side = sideOf(id);
-    return pageVisible && !!$manualEditStore.photoPath && !!visibleSections[id]
+    return pageVisible && !!photoEdit.photoPath && !!visibleSections[id]
       && isOpen(id) && !hiddenSections.includes(id)
       && (side === 'left' ? !leftHidden : !rightCollapsed)
       && (railMode === 'edit' || TOOL_SECTIONS.has(id));
@@ -324,7 +324,7 @@
     leftCollapsed = false;
     rightCollapsed = false;
   }
-  let lastPhotoPath = $manualEditStore.photoPath;
+  let lastPhotoPath = photoEdit.photoPath;
   // Mounted on first open and kept alive so the applied style and base develop
   // survive collapsing the section.
   let stylesMounted = $state(false);
@@ -333,7 +333,7 @@
     if (stylesOpen) stylesMounted = true;
   });
   const setMatch = createSetMatch();
-  const canMatch = $derived(setMatch.targets($manualEditStore.photoPath).length > 0);
+  const canMatch = $derived(setMatch.targets(photoEdit.photoPath).length > 0);
   // The action lights once when a marked selection makes it available.
   let matchBlink = $state(false);
   let matchWasReady = false;
@@ -352,12 +352,12 @@
     retouch: t('manualEdit.railMode.retouch'),
     geometry: t('manualEdit.railMode.geometry'),
   });
-  const effectsCount = $derived(activeEffectCount($manualEditStore?.adjustments));
+  const effectsCount = $derived(activeEffectCount(photoEdit.adjustments));
 
   // A skin fix is a mask Retouch owns (`adjustments.retouch`), so it marks
   // Retouch and not Masks. In Smart mode Retouch also hosts Lens Blur.
   const railModeMarks = $derived.by(() => {
-    const adjustments = $manualEditStore?.adjustments;
+    const adjustments = photoEdit.adjustments;
     const masks = (adjustments?.masks ?? []).filter((mask) => maskData(mask).enabled !== false);
     const fixes = masks.filter((mask) => maskData(mask).adjustments?.retouch);
     return {
@@ -386,9 +386,9 @@
   // Show the open-a-RAW hint over the (empty) preview until anything is loading
   // or painted — the 3-zone skin stays visible the whole time for validation.
   const showHint = $derived(
-    !$manualEditStore.adjustments &&
-      !$manualEditStore.loading &&
-      !$manualEditStore.openingPhotoPath,
+    !photoEdit.adjustments &&
+      !photoEdit.loading &&
+      !photoEdit.openingPhotoPath,
   );
 
   // Bound ref to the hosted preview <img> (keeps its id for setupPreview); passed
@@ -512,7 +512,7 @@
   });
 
   $effect(() => {
-    const mood = moodLayout && moodScopes && pageVisible && !!$manualEditStore.photoPath && !rightCollapsed;
+    const mood = moodLayout && moodScopes && pageVisible && !!photoEdit.photoPath && !rightCollapsed;
     void setScopeDemand(
       scopeDemand(
         scopesSettings,
@@ -534,7 +534,7 @@
   });
 
   $effect(() => {
-    const photoPath = $manualEditStore.photoPath;
+    const photoPath = photoEdit.photoPath;
     if (photoPath && photoPath !== lastPhotoPath) setRailMode('edit');
     lastPhotoPath = photoPath;
   });
@@ -652,7 +652,7 @@
         <div class="manual-edit-panel-body"><EditHistoryControls /></div>
       {:else if id === 'profile'}
         <div class="manual-edit-profile-bar">
-          {#if $manualEditStore?.renderedSource}
+          {#if photoEdit.renderedSource}
             <span class="manual-edit-field-label">{t('manualEdit.rawOnly')}</span>
           {:else}
             <CameraProfileSelect />
@@ -773,7 +773,7 @@
         id="me-svelte-preview-area"
         class="manual-edit-preview-area"
         class:native-preview-scopes-open={sectionVisible('histogram') || sectionVisible('video-scopes')}
-        class:is-cropping={$manualEditStore.cropTool}
+        class:is-cropping={photoEdit.cropTool}
         class:is-side={!!comparePanes}
         class:is-side-tb={comparePanes === 'tb'}
         data-viewer-background={activeViewerBackground.key}
@@ -818,7 +818,7 @@
           <RetouchOverlay image={previewImg} modeActive={railMode === 'retouch'} />
           <CompareOverlay image={previewImg} />
           <PhotoArrivalOverlay
-            photo={$manualEditStore}
+            photo={photoEdit}
             tone={activeViewerBackground.tone}
           />
           {#if showHint}

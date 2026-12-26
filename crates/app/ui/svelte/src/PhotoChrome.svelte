@@ -33,7 +33,7 @@
   import ExportDialog from './molecules/ExportDialog.svelte';
   import PhotoVariantPrompt from './molecules/PhotoVariantPrompt.svelte';
   import SoftProofPanel from './molecules/SoftProofPanel.svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { traySelectionAssets } from './lib/tray-selection.svelte.js';
   import { saveDevelopNow } from '../../features/manual-edit/autosave.js';
   import {
@@ -72,9 +72,9 @@
   let zoomView = $state(getPreviewZoomState());
   const isFit = $derived(zoomView.zoom <= 1.005);
   const zoomPercent = $derived(Math.round(zoomView.zoom * 100));
-  const canUndo = $derived($manualEditStore.undoDepth > 0);
-  const canRedo = $derived($manualEditStore.redoDepth > 0);
-  const historyCount = $derived(($manualEditStore.historySteps || []).length);
+  const canUndo = $derived(photoEdit.undoDepth > 0);
+  const canRedo = $derived(photoEdit.redoDepth > 0);
+  const historyCount = $derived((photoEdit.historySteps || []).length);
 
   let historyOpen = $state(false);
   let historyTriggerEl = $state(null);
@@ -143,21 +143,21 @@
     };
   }
 
-  const canPreviewBaseline = $derived(!!$manualEditStore.beforeAdjustments);
-  const hasPhoto = $derived(!!$manualEditStore.adjustments);
-  const showingBaseline = $derived(!!$manualEditStore.showBaseline);
-  const showingBefore = $derived(showingBaseline && $manualEditStore.compareMode === 'full');
+  const canPreviewBaseline = $derived(!!photoEdit.beforeAdjustments);
+  const hasPhoto = $derived(!!photoEdit.adjustments);
+  const showingBaseline = $derived(!!photoEdit.showBaseline);
+  const showingBefore = $derived(showingBaseline && photoEdit.compareMode === 'full');
   // The compare view on screen, if any: a composed before/after or the
   // reference view.
   const activeView = $derived(
-    $manualEditStore.showReference
+    photoEdit.showReference
       ? 'reference'
-      : showingBaseline && $manualEditStore.compareMode !== 'full'
-        ? $manualEditStore.compareMode
+      : showingBaseline && photoEdit.compareMode !== 'full'
+        ? photoEdit.compareMode
         : null,
   );
   const canReference = $derived(
-    !!($manualEditStore.referencePhoto || $manualEditStore.referenceCandidate),
+    !!(photoEdit.referencePhoto || photoEdit.referenceCandidate),
   );
   let exportOpen = $state(false);
   let modesOpen = $state(false);
@@ -166,7 +166,7 @@
   let exportPhotos = $state([]);
 
   $effect(() => {
-    void resolveDevelopScope($manualEditStore.photoPath);
+    void resolveDevelopScope(photoEdit.photoPath);
   });
 
   function openScope() {
@@ -187,7 +187,7 @@
   async function openExport() {
     if (!hasPhoto) return;
     const marked = traySelectionAssets();
-    if (marked.some((asset) => asset.path === $manualEditStore.photoPath)) {
+    if (marked.some((asset) => asset.path === photoEdit.photoPath)) {
       try {
         await saveDevelopNow();
       } catch (error) {
@@ -248,7 +248,7 @@
   const canProof = $derived(native && hasPhoto);
   const proofing = $derived(canProof && softProof.on);
   $effect(() => {
-    if (!proofing || $manualEditStore.cropTool) proofOpen = false;
+    if (!proofing || photoEdit.cropTool) proofOpen = false;
   });
 
   function toggleProof() {
@@ -323,16 +323,16 @@
     setSoftProof(false);
   });
 
-  const path = $derived($manualEditStore.photoPath || '');
-  const info = $derived(manualEditPhotoInfo($manualEditStore));
+  const path = $derived(photoEdit.photoPath || '');
+  const info = $derived(manualEditPhotoInfo(photoEdit));
   const filename = $derived(info.filename || t('manualEdit.chrome.noPhoto'));
-  const iso = $derived($manualEditStore.adjustments?.iso);
-  const aperture = $derived($manualEditStore.adjustments?.aperture);
-  const shutter = $derived($manualEditStore.adjustments?.exposure_time);
+  const iso = $derived(photoEdit.adjustments?.iso);
+  const aperture = $derived(photoEdit.adjustments?.aperture);
+  const shutter = $derived(photoEdit.adjustments?.exposure_time);
   // Published by the render that composed the stack, in apply order. The glyph
   // carries the provenance: camera body = the camera-look pack, stacked plates
   // = a table; filled and accented = the photographer's own.
-  const colourTables = $derived($manualEditStore.colourTables || []);
+  const colourTables = $derived(photoEdit.colourTables || []);
   const OWN = ['extractedStyle', 'userPack', 'importedStyle'];
   const lutTitle = (table) =>
     `${t(`manualEdit.chrome.colourTables.${table.origin}`)}, ${table.source}`;
@@ -410,7 +410,7 @@
           </button>
         </Tooltip>
       {/if}
-      {#if $manualEditStore.lrSeamV1}
+      {#if photoEdit.lrSeamV1}
         <span class="lr-seam-mode">
           <i aria-hidden="true"></i>
           {t('manualEdit.lrSeam.activeMode')}
@@ -435,7 +435,7 @@
       <Tooltip text={info.lens || t('manualEdit.chrome.lens')} placement="bottom">
         <span class="equipment-value">{value(info.lens)}</span>
       </Tooltip>
-      {#if $manualEditStore.xmpLoaded}
+      {#if photoEdit.xmpLoaded}
         <span class="xmp">XMP</span>
       {/if}
       {#each colourTables as table (`${table.origin}:${table.label}`)}
@@ -580,7 +580,7 @@
      events, and it steps aside while the crop tool owns the corners. -->
 <div
   class="preview-island"
-  class:is-away={$manualEditStore.cropTool}
+  class:is-away={photoEdit.cropTool}
   class:is-asleep={!islandAwake && !modesOpen && !proofOpen && isFit}
   use:intoPreview
 >

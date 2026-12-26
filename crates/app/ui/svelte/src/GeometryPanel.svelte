@@ -37,7 +37,7 @@
   import Spinner from './atoms/Spinner.svelte';
   import { autoCropState } from './lib/auto-crop-state.svelte.js';
   import LensPanel from './LensPanel.svelte';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { cropMode, toggleCropTool } from './lib/crop-mode.svelte.js';
   import { applyStraighten, cropIsConstrained, setCropConstrained, straightenOf } from './lib/crop-apply.js';
   import { autoStraighten, geometryUiState } from './lib/geometry-ui-state.svelte.js';
@@ -88,8 +88,8 @@
   let keystoneReach = $state(KEYSTONE_REACH);
   let keystonePhoto = null;
   $effect(() => {
-    const photo = $manualEditStore?.photoPath ?? null;
-    const perspective = $manualEditStore?.adjustments?.transform?.perspective;
+    const photo = photoEdit.photoPath ?? null;
+    const perspective = photoEdit.adjustments?.transform?.perspective;
     const written = Math.max(
       Math.abs(Number(perspective?.vertical) || 0),
       Math.abs(Number(perspective?.horizontal) || 0),
@@ -198,7 +198,7 @@
           </Button>
         {/each}
         {#each [FLIP_H, FLIP_V] as spec, index (spec.path)}
-          {@const pressed = !!$manualEditStore?.adjustments?.transform?.[index === 0 ? 'flip_horizontal' : 'flip_vertical']}
+          {@const pressed = !!photoEdit.adjustments?.transform?.[index === 0 ? 'flip_horizontal' : 'flip_vertical']}
           <Button variant="ghost" selected={pressed} aria-pressed={pressed}
             aria-label={t(spec.labelKey)} onclick={() => set(spec.path, !pressed)}>
             <span class="me-flip" aria-hidden="true">{@html index === 0 ? ICONS.flipHorizontal(18) : ICONS.flipVertical(18)}</span>
@@ -209,7 +209,7 @@
         <span>{t(CONSTRAIN_CROP.labelKey)}</span>
         <input
           type="checkbox"
-          checked={cropIsConstrained($manualEditStore?.adjustments)}
+          checked={cropIsConstrained(photoEdit.adjustments)}
           onchange={(event) => setCropConstrained(event.currentTarget.checked)}
         />
       </label>
@@ -224,7 +224,7 @@
 
   <section class="me-geo-island">
     <StraightenDial
-      value={straightenOf($manualEditStore?.adjustments?.transform)}
+      value={straightenOf(photoEdit.adjustments?.transform)}
       onchange={applyStraighten}
       onauto={autoStraighten}
       autoBusy={geometryUiState.leveling || autoCropState.pending}

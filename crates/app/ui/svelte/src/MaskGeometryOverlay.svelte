@@ -27,7 +27,7 @@
   import { clampNumber as clamp } from '../../shared/utils.js';
   import { onAnimationFrame, untrack, onDestroy } from 'svelte';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
-  import { manualEdit, manualEditStore } from './lib/store-bridge.js';
+  import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import {
     finishGeometryCreation,
     maskUiState,
@@ -52,11 +52,11 @@
   let draft = $state(null);
   let drag = null;
 
-  const masks = $derived($manualEditStore?.adjustments?.masks ?? []);
+  const masks = $derived(photoEdit.adjustments?.masks ?? []);
   // Derived, not read off the store inside the effect below: the store
   // republishes on every drag commit, and re-running that effect cancels
   // the drag after its first step.
-  const photoPath = $derived($manualEditStore?.photoPath);
+  const photoPath = $derived(photoEdit.photoPath);
   const activeMask = $derived(
     findMask(masks, maskUiState.activeId),
   );
@@ -66,7 +66,7 @@
     (type === 'Radial' || type === 'Linear') &&
       modeActive &&
       !!data.enabled &&
-      !!$manualEditStore?.adjustments,
+      !!photoEdit.adjustments,
   );
   const creating = $derived(enabled && maskUiState.geometryCreateId === maskUiState.activeId);
   const displayed = $derived(draft ?? data);

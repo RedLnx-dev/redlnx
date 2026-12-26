@@ -181,7 +181,7 @@
     setAssetAvailability,
   } from '../lib/library/library-availability.svelte.js';
   import { EDIT_SECTIONS, navigateToEdit, onSectionChanged } from '../lib/shell-bridge.js';
-  import { coreStore, manualEditStore } from '../lib/store-bridge.js';
+  import { coreStore, photoEdit } from '../lib/store-bridge.js';
   import {
     cullAssist,
     cullView,
@@ -1128,7 +1128,7 @@
   // is brought into view when the view is shown again.
   let shownDevelopPhoto = '';
   const photoKey = (path) => catalogPath(String(path || '')).toLocaleLowerCase();
-  const editorPhoto = $derived($manualEditStore.photoPath || '');
+  const editorPhoto = $derived(photoEdit.photoPath || '');
   // The photo a reveal lands on rings once (the tile's 1.5 s animation); the
   // mark is then dropped so it never reads as a selection.
   const RING_MS = 1700;

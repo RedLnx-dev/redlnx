@@ -35,7 +35,7 @@
   import ExportPhotoSelection from './ExportPhotoSelection.svelte';
   import ExportRunProgress from './ExportRunProgress.svelte';
   import ExportNamingFields from './ExportNamingFields.svelte';
-  import { manualEditStore } from '../lib/store-bridge.js';
+  import { photoEdit } from '../lib/store-bridge.js';
   import {
     cancelExport,
     cancelMultiExport,
@@ -132,7 +132,7 @@
       outputDirectory,
       targets: buildMultiTargets({ presets: presetsNow, rows: [], nameTemplate, separateFolders, unmarkedIds })
         .map((target) => ({ ...target, outputNames: null })),
-      lrSeamV1: $manualEditStore.lrSeamV1 === true,
+      lrSeamV1: photoEdit.lrSeamV1 === true,
       watermarkName: watermarkName || null,
       denoise,
       existingFiles,
@@ -172,7 +172,7 @@
   let authorizing = $state(false);
   let cancelRequested = $state(false);
 
-  const manualPath = $derived($manualEditStore.photoPath || '');
+  const manualPath = $derived(photoEdit.photoPath || '');
   const openPhotoOnly = $derived(source === 'manual' && !photos.length);
   const paths = $derived(
     openPhotoOnly
@@ -181,7 +181,7 @@
   );
   const count = $derived(paths.length);
   // A JPEG/PNG/TIFF is already display-referred: the backend refuses scene-linear output for it.
-  const sceneLinear = $derived(!(openPhotoOnly && $manualEditStore.renderedSource));
+  const sceneLinear = $derived(!(openPhotoOnly && photoEdit.renderedSource));
   $effect(() => {
     if (!sceneLinear && format === 'tiff32f') format = 'tiff';
   });
@@ -371,7 +371,7 @@
         separateFolders,
         unmarkedIds,
       }),
-      lrSeamV1: $manualEditStore.lrSeamV1 === true,
+      lrSeamV1: photoEdit.lrSeamV1 === true,
       watermarkName,
       denoise,
       existingFiles,

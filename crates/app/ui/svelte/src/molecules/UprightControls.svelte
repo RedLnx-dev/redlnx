@@ -25,7 +25,7 @@
 
 <script>
   import Button from '../atoms/Button.svelte';
-  import { manualEdit, manualEditStore } from '../lib/store-bridge.js';
+  import { manualEdit, photoEdit } from '../lib/store-bridge.js';
   import { setCropMode } from '../lib/crop-mode.svelte.js';
   import {
     clearGuidedLines,
@@ -50,7 +50,7 @@
   let lastResult = $state.raw(null);
   let lastPhotoPath;
   $effect(() => {
-    const photoPath = $manualEditStore?.photoPath;
+    const photoPath = photoEdit.photoPath;
     if (lastPhotoPath === photoPath) return;
     lastPhotoPath = photoPath;
     setGeometryMode(null);
@@ -58,7 +58,7 @@
     clearGuidedLines();
   });
   const guidedCount = $derived(geometryUiState.guidedLines.length);
-  const transform = $derived($manualEditStore?.adjustments?.transform);
+  const transform = $derived(photoEdit.adjustments?.transform);
   const activeMode = $derived(
     geometryUiState.mode === 'Guided'
       ? 'Guided'
