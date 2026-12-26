@@ -85,6 +85,12 @@ export function setCropConstrained(on) {
   });
 }
 
+// The angle the render straightens by: a sidecar can carry it in the crop alone.
+export function straightenOf(transform) {
+  const rotation = Number(transform?.rotation) || 0;
+  return Math.abs(rotation) > 1e-4 ? rotation : Number(transform?.crop?.angle) || 0;
+}
+
 export function applyStraighten(angle) {
   const state = manualEdit.getState();
   const transform = state.adjustments?.transform;

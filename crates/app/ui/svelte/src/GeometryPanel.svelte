@@ -39,7 +39,7 @@
   import LensPanel from './LensPanel.svelte';
   import { manualEdit, manualEditStore } from './lib/store-bridge.js';
   import { cropMode, toggleCropTool } from './lib/crop-mode.svelte.js';
-  import { applyStraighten, cropIsConstrained, setCropConstrained } from './lib/crop-apply.js';
+  import { applyStraighten, cropIsConstrained, setCropConstrained, straightenOf } from './lib/crop-apply.js';
   import { autoStraighten, geometryUiState } from './lib/geometry-ui-state.svelte.js';
   import { formatShortcut, listActions, subscribeShortcuts } from './lib/shortcut-bridge.js';
   import { invoke } from '../../core/tauri.js';
@@ -224,7 +224,7 @@
 
   <section class="me-geo-island">
     <StraightenDial
-      value={$manualEditStore?.adjustments?.transform?.rotation ?? 0}
+      value={straightenOf($manualEditStore?.adjustments?.transform)}
       onchange={applyStraighten}
       onauto={autoStraighten}
       autoBusy={geometryUiState.leveling || autoCropState.pending}

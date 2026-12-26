@@ -40,7 +40,7 @@
   } from './lib/crop-geometry.js';
   import CropGuideFigure from './atoms/CropGuideFigure.svelte';
   import { cropGuide } from './lib/crop-guides.svelte.js';
-  import { applyStraighten, cropOnCanvas, cropCanvas, resolveCrop } from './lib/crop-apply.js';
+  import { applyStraighten, cropOnCanvas, cropCanvas, resolveCrop, straightenOf } from './lib/crop-apply.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
   import { setNativeGeometryPreview } from '../../features/manual-edit/native-preview.js';
   import { keyboardCaptured, registerShortcutHandler } from './lib/shortcut-bridge.js';
@@ -147,7 +147,7 @@
     cropMode.rect = visible ? { left: crop.L, top: crop.T, right: crop.R, bottom: crop.B } : null;
   });
   const aspectRatio = $derived($manualEditStore?.adjustments?.transform?.crop?.aspect_ratio ?? null);
-  const storeRotation = $derived(Number($manualEditStore?.adjustments?.transform?.rotation ?? 0) || 0);
+  const storeRotation = $derived(straightenOf($manualEditStore?.adjustments?.transform));
 
   // Pixel box (pane-relative) for the current crop fractions over the content rect.
   const box = $derived.by(() => {

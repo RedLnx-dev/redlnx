@@ -91,7 +91,11 @@ pub fn paste_controls() -> Vec<PasteControl> {
                 ],
                 "transform" => vec![
                     ("crop", vec!["transform.crop"]),
-                    ("rotation", vec!["transform.rotation"]),
+                    // A sidecar can carry the straighten in the crop alone.
+                    (
+                        "rotation",
+                        vec!["transform.rotation", "transform.crop.angle"],
+                    ),
                     ("perspective", vec!["transform.perspective"]),
                     ("upright", vec!["transform.upright_mode"]),
                     (
