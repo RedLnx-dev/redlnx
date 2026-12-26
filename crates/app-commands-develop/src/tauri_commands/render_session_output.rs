@@ -65,11 +65,14 @@ impl DevelopedTerminal {
                 display_profile: preview_odt,
                 source_quad,
             },
-            (DevelopedTerminal::Host(image), Err(reason)) => {
+            (DevelopedTerminal::Host(mut image), Err(reason)) => {
                 // A region is only ever developed on the native route; the JPEG
                 // fallback would show the fragment as the whole photograph.
                 if frame_region.is_some() {
                     return Err("regional frame reached the compressed fallback".to_string());
+                }
+                if let Some(quad) = source_quad {
+                    blank_outside(&mut image, quad);
                 }
                 let display_started_at = std::time::Instant::now();
                 let image =
@@ -86,6 +89,24 @@ impl DevelopedTerminal {
             }
         };
         Ok(payload)
+    }
+}
+
+/// Black outside the photo's footprint on the crop tool's canvas, where the warp
+/// repeats the photo's edge. The native presenter masks the same quad itself.
+fn blank_outside(image: &mut LinearImage, quad: [[f32; 2]; 4]) {
+    let (width, height) = (image.width as f32, image.height as f32);
+    let corners = quad.map(|[x, y]| [x * width, y * height]);
+    for (index, pixel) in image.pixels.iter_mut().enumerate() {
+        let x = (index as u32 % image.width) as f32 + 0.5;
+        let y = (index as u32 / image.width) as f32 + 0.5;
+        let inside = (0..4).all(|i| {
+            let ([ax, ay], [bx, by]) = (corners[i], corners[(i + 1) % 4]);
+            (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0.0
+        });
+        if !inside {
+            *pixel = [0.0; 3];
+        }
     }
 }
 

@@ -36,6 +36,8 @@ import {
   previewVariantId,
   showToast,
 } from './library-bridge.js';
+import { cropOnCanvas } from './crop-apply.js';
+import { cropMode } from './crop-mode.svelte.js';
 import { gradedAssets, onLibraryDataChanged } from './library/library-filter.svelte.js';
 import { librarySelection, selectionAnchor } from './library/library-selection.svelte.js';
 import { onPhotosMoved } from './moved-photos.js';
@@ -124,7 +126,7 @@ function sendToSecond(payload) {
 
 function liveCropOf(editState) {
   if (!editState?.cropTool) return null;
-  const crop = editState.adjustments?.transform?.crop;
+  const crop = cropMode.rect ?? editState.adjustments?.transform?.crop;
   if (!crop) return null;
   const left = Number(crop.left ?? 0);
   const top = Number(crop.top ?? 0);
@@ -133,8 +135,8 @@ function liveCropOf(editState) {
   if (!(left >= 0 && top >= 0 && right <= 1 && bottom <= 1 && left < right && top < bottom)) {
     return null;
   }
-  if (left === 0 && top === 0 && right === 1 && bottom === 1) return null;
-  return { left, top, right, bottom };
+  if (!editState.cropWindow && left === 0 && top === 0 && right === 1 && bottom === 1) return null;
+  return cropOnCanvas({ left, top, right, bottom }, editState.cropWindow);
 }
 
 function describe(asset, develop) {

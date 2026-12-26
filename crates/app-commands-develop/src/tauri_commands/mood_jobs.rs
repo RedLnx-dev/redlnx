@@ -516,7 +516,7 @@ fn settled(
     String,
 > {
     let (effective, camera_look) =
-        super::render_session::prepare_effective_preview_adjustments(adjustments, false, false);
+        super::render_session::prepare_effective_preview_adjustments(adjustments, false, None);
     let source = super::look_thumbs::SettledSource::from_base(
         std::path::PathBuf::from(path),
         base,

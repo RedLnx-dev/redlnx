@@ -95,8 +95,9 @@ body.native-preview-presented .manual-edit-preview-area {
   outline-offset: calc(var(--space-2xs) * -1);
 }
 
+/* The crop tool's canvas fills the viewer: the room around the frame is in it. */
 .manual-edit-preview-area.is-cropping .manual-edit-preview-pane {
-  padding: calc(var(--me-preview-inset) + var(--space-xl));
+  padding: 0;
 }
 
 .manual-edit-preview-area.is-cropping .manual-edit-preview-ghost {

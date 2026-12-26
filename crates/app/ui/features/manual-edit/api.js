@@ -90,6 +90,7 @@ function pointColorEdit(state) {
     adjustments: state.adjustments,
     lrSeamV1: !!state.lrSeamV1,
     cropTool: !!state.cropTool,
+    cropWindow: state.cropWindow,
   };
 }
 

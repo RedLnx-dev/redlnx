@@ -48,7 +48,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
 use super::manual_edit::{EditSession, MaskProducerStatus};
-use super::render_session::{IDLE_MAX_DIM, prepare_effective_preview_adjustments};
+use super::render_session::{IDLE_MAX_DIM, crop_canvas, prepare_effective_preview_adjustments};
 use crate::state::AppState;
 
 const CONTEXT_CHANGED: &str = "photo or processing context changed during the request";
@@ -89,6 +89,8 @@ pub struct PointColorEdit {
     lr_seam_v1: bool,
     #[serde(default)]
     crop_tool: bool,
+    #[serde(default)]
+    crop_window: Option<[f32; 4]>,
 }
 
 struct Source {
@@ -157,7 +159,8 @@ fn effective_adjustments(
     } else {
         edit.adjustments.clone()
     };
-    Ok(prepare_effective_preview_adjustments(&adjustments, edit.lr_seam_v1, edit.crop_tool).0)
+    let canvas = crop_canvas(edit.crop_tool, edit.crop_window);
+    Ok(prepare_effective_preview_adjustments(&adjustments, edit.lr_seam_v1, canvas).0)
 }
 
 type TierCheckpoint = (u32, Arc<PreviewBase>, PreviewCheckpoint);

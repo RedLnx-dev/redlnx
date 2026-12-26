@@ -212,6 +212,25 @@ impl FitWindow {
         }
     }
 
+    /// The crop tool's canvas: a crop neither enabled nor constrained that
+    /// reaches past the frame is a window on the warp, not a cut of it. On whole
+    /// pixels, so a photo that is not turned stays as sharp as it is. Around the
+    /// photo its edge repeats: local tone reads its surroundings, and black there
+    /// would shift it. The display hides it (`uncropped_source_quad`).
+    fn around(crop: &CropSettings, buffer: (u32, u32)) -> Option<Self> {
+        let [left, top, right, bottom] = canvas_window(crop);
+        if [left, top, right, bottom] == [0.0, 0.0, 1.0, 1.0] {
+            return None;
+        }
+        let (width, height) = (buffer.0 as f32, buffer.1 as f32);
+        Some(Self {
+            x0: (left * width).round(),
+            y0: (top * height).round(),
+            width: ((right - left) * width).round() as usize,
+            height: ((bottom - top) * height).round() as usize,
+        })
+    }
+
     /// `rect` of the `native` extent on a `buffer` scaled from it, on the
     /// pixel-edge convention of [`crop_rect::resolve`].
     fn scaled(rect: FitRect, native: (u32, u32), buffer: (u32, u32)) -> Self {
@@ -512,7 +531,7 @@ impl ResolvedTransform {
                 crop: None,
             };
         }
-        let inverse = (!is_identity_homography(settings))
+        let inverse = warps(settings)
             .then(|| invert3(&build_homography(settings)))
             .flatten();
         let (native_width, native_height) = native.unwrap_or_else(|| {
@@ -524,17 +543,19 @@ impl ResolvedTransform {
         // Fitted on the native extent: a fit solved per tier cuts on whole
         // tier pixels, so the framing moved between tiers.
         let fit = inverse.as_ref().and_then(|inverse| {
-            (!settings.crop.enabled && settings.crop.constrain_to_image)
-                .then(|| {
-                    crop_to_fill_rect(
-                        native_width as usize,
-                        native_height as usize,
-                        inverse,
-                        settings,
-                    )
-                })
-                .flatten()
-                .map(|rect| FitWindow::scaled(rect, (native_width, native_height), (width, height)))
+            if settings.crop.enabled {
+                return None;
+            }
+            if !settings.crop.constrain_to_image {
+                return FitWindow::around(&settings.crop, (width, height));
+            }
+            crop_to_fill_rect(
+                native_width as usize,
+                native_height as usize,
+                inverse,
+                settings,
+            )
+            .map(|rect| FitWindow::scaled(rect, (native_width, native_height), (width, height)))
         });
         let (intermediate_width, intermediate_height) = fit
             .map(|fit| (fit.width as u32, fit.height as u32))
@@ -657,7 +678,7 @@ pub fn display_to_pre_geometry_normalized_unclamped(
         dx = (crop.left + x * (crop.right - crop.left)) * (w.saturating_sub(1)) as f32;
         dy = (crop.top + y * (crop.bottom - crop.top)) * (h.saturating_sub(1)) as f32;
     }
-    if !is_identity_homography(settings) {
+    if warps(settings) {
         let plan = ResolvedTransform::resolve(width, height, settings, DetailScale::NATIVE, None);
         let inverse = *plan.inverse()?;
         if !settings.crop.enabled
@@ -713,7 +734,7 @@ pub fn pre_geometry_to_display_normalized_unclamped(
     }
     let (wm, hm) = ((w - 1) as f32, (h - 1) as f32);
     let (mut dx, mut dy) = (sx * wm, sy * hm);
-    if !is_identity_homography(settings) {
+    if warps(settings) {
         let forward = build_homography(settings);
         let cx = wm * 0.5;
         let cy = hm * 0.5;
@@ -808,7 +829,7 @@ pub fn spot_on_display(
     if !settings.crop.enabled
         && !settings.flip_horizontal
         && !settings.flip_vertical
-        && is_identity_homography(settings)
+        && !warps(settings)
     {
         return Some(spot.clone());
     }
@@ -888,7 +909,28 @@ pub fn final_display_dimensions(
     display_dimensions(width, height, settings, scale)
 }
 
-/// Photo footprint for the crop editor's full, uncropped transform canvas.
+/// The warp has work: the geometry moves the photo, or the crop tool's canvas
+/// reaches past the frame and holds the same place whatever the angle, zero included.
+fn warps(t: &TransformSettings) -> bool {
+    !is_identity_homography(t) || canvas_window(&t.crop) != [0.0, 0.0, 1.0, 1.0]
+}
+
+/// The canvas of a crop that is not enabled, in fractions of the frame: the
+/// frame, or the window past it that the crop tool asks for. Never more than one
+/// frame past each side, whatever the snapshot carries.
+fn canvas_window(crop: &CropSettings) -> [f32; 4] {
+    if crop.enabled || crop.constrain_to_image {
+        return [0.0, 0.0, 1.0, 1.0];
+    }
+    [
+        crop.left.clamp(-1.0, 0.0),
+        crop.top.clamp(-1.0, 0.0),
+        crop.right.clamp(1.0, 2.0),
+        crop.bottom.clamp(1.0, 2.0),
+    ]
+}
+
+/// Photo footprint on the crop editor's uncropped transform canvas, `width`×`height`.
 /// Display compositing uses this geometry, never pixel colour, to hide warp padding.
 pub fn uncropped_source_quad(
     width: u32,
@@ -898,8 +940,10 @@ pub fn uncropped_source_quad(
     if width < 2 || height < 2 {
         return None;
     }
-    let cx = (width - 1) as f32 * 0.5;
-    let cy = (height - 1) as f32 * 0.5;
+    let [left, top, right, bottom] = canvas_window(&settings.crop);
+    let (span_x, span_y) = (right - left, bottom - top);
+    let cx = (width as f32 / span_x - 1.0) * 0.5;
+    let cy = (height as f32 / span_y - 1.0) * 0.5;
     let half = cx.max(cy).max(1.0);
     let m = build_homography(settings);
     let mut quad = [[0.0; 2]; 4];
@@ -916,8 +960,9 @@ pub fn uncropped_source_quad(
             return None;
         }
         *out = [
-            ((m[0][0] * u + m[0][1] * v + m[0][2]) / den * half + cx) / (2.0 * cx),
-            ((m[1][0] * u + m[1][1] * v + m[1][2]) / den * half + cy) / (2.0 * cy),
+            (((m[0][0] * u + m[0][1] * v + m[0][2]) / den * half + cx) / (2.0 * cx) - left)
+                / span_x,
+            (((m[1][0] * u + m[1][1] * v + m[1][2]) / den * half + cy) / (2.0 * cy) - top) / span_y,
         ];
     }
     quad.iter().flatten().all(|v| v.is_finite()).then_some(quad)

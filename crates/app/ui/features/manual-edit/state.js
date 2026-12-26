@@ -84,6 +84,9 @@ const EMPTY_STATE = Object.freeze({
   /// Crop tool active: the preview renders the uncropped frame so the overlay
   /// box sits on the full picture. Session only, never in the XMP.
   cropTool: false,
+  /// The canvas it draws on, `[left, top, right, bottom]` in fractions of the
+  /// frame: past it by the room the viewer leaves around; null = the frame.
+  cropWindow: null,
   /// True between `open_render_session` start and metadata return.
   loading: false,
   openingPhotoPath: null,
@@ -343,6 +346,7 @@ const RENDER_FIELDS = [
   'showBaseline',
   'compareMode',
   'cropTool',
+  'cropWindow',
   'lookVersion',
   'displayCm',
   'activeLookPack',
@@ -663,7 +667,7 @@ export function canRedo() {
 /// Before/after view on or off; turning it on closes the reference view. The
 /// edit state is untouched.
 export function setShowBaseline(on) {
-  const next = !!on && !!currentState.beforeAdjustments;
+  const next = !!on && !!currentState.beforeAdjustments && !currentState.cropTool;
   if (currentState.showBaseline === next && !(next && currentState.showReference)) return;
   currentState = {
     ...currentState,
@@ -729,7 +733,7 @@ export function setReferencePhoto(photo, locked = true) {
     ...currentState,
     referencePhoto,
     referenceLocked: locked,
-    showReference: !!referencePhoto,
+    showReference: !!referencePhoto && !currentState.cropTool,
     showBaseline: referencePhoto ? false : currentState.showBaseline,
   };
   notify();
@@ -774,7 +778,7 @@ export function toggleReferenceView() {
 }
 
 export function setShowReference(on) {
-  const next = !!on && !!currentState.referencePhoto;
+  const next = !!on && !!currentState.referencePhoto && !currentState.cropTool;
   if (currentState.showReference === next) return;
   currentState = {
     ...currentState,
@@ -933,13 +937,15 @@ export function setDisplayCm(on) {
   notify();
 }
 
-export function setCropTool(on) {
+export function setCropTool(on, window = null) {
   const next = !!on;
-  if (currentState.cropTool === next) return;
-  // The crop tool owns the viewer: the compare views step aside.
+  const cropWindow = next ? window : null;
+  if (currentState.cropTool === next && String(currentState.cropWindow) === String(cropWindow)) return;
+  // The crop tool owns the viewer: the compare views step aside until it closes.
   currentState = {
     ...currentState,
     cropTool: next,
+    cropWindow,
     showBaseline: next ? false : currentState.showBaseline,
     showReference: next ? false : currentState.showReference,
   };

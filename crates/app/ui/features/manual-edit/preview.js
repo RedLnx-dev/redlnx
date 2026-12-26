@@ -255,6 +255,7 @@ export function setupPreview({ imageEl, statusEl, areaEl, ghostEl } = {}) {
       lrSeamV1: !!state.lrSeamV1,
       baselineHold: baseline,
       cropTool: !!state.cropTool,
+      cropWindow: state.cropWindow,
       drag: dragFacts.field(),
       fullRes,
       refineEligible: state.saveState === 'dirty' && !state.cropTool
@@ -419,7 +420,8 @@ export function setupPreview({ imageEl, statusEl, areaEl, ghostEl } = {}) {
     const frameHeight = height || state.captureMetadata?.display_height || state.height;
     if (frameWidth > 0 && frameHeight > 0) {
       const crop = state.adjustments?.transform?.crop;
-      const cropWidth = !state.cropTool && crop?.enabled ? (crop.right ?? 1) - (crop.left ?? 0) : 1;
+      const [left, , right] = state.cropWindow ?? [0, 0, 1, 1];
+      const cropWidth = !state.cropTool && crop?.enabled ? (crop.right ?? 1) - (crop.left ?? 0) : right - left;
       const nativeWidth = displaySize(state).width || frameWidth;
       const geometryWidth = Math.max(1, Math.round(nativeWidth * cropWidth));
       const geometryHeight = geometryWidth * frameHeight / frameWidth;
@@ -606,8 +608,9 @@ export function setupPreview({ imageEl, statusEl, areaEl, ghostEl } = {}) {
       .catch((err) => console.warn('[scopes] read-out failed', err));
   }
 
+  // The crop tool's canvas is not the photo: the scopes keep the last reading.
   function queueScopeReadout(retries = 0) {
-    if (!renderSession.hasScopeDemand()) return;
+    if (!renderSession.hasScopeDemand() || getState().cropTool) return;
     if (scopeRetryTimer !== null) {
       clearTimeout(scopeRetryTimer);
       scopeRetryTimer = null;
@@ -649,6 +652,7 @@ export function setupPreview({ imageEl, statusEl, areaEl, ghostEl } = {}) {
       state.activeLookPack,
       state.lrSeamV1,
       state.cropTool,
+      state.cropWindow,
     ].join('\u0000');
   }
 

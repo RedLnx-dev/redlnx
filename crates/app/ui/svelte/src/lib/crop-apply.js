@@ -32,6 +32,39 @@ export async function resolveCrop(transform, state) {
   return invoke('resolve_transform_crop', { ...orientedPhotoSize(state), transform: { ...transform, crop } });
 }
 
+// The renderer's own bound on the canvas (`canvas_window`), in frames.
+const MAX_SPAN = 3;
+
+// The crop tool's canvas, `[left, top, right, bottom]` in fractions of the
+// frame: all the viewer shows with the frame at one size, `room` pixels in from
+// its edges, whatever the angle. A turned photo runs off those edges. No wider
+// than a photo turned any way, but for a warped one.
+export function cropCanvas(state, pane, room) {
+  const { width, height } = orientedPhotoSize(state);
+  const [across, down] = [pane.width - 2 * room, pane.height - 2 * room];
+  if (!(width > 0) || !(height > 0) || !(across > 0) || !(down > 0)) return null;
+  const unit = Math.max(width / across, height / down);
+  const warped = ['vertical', 'horizontal', 'aspect', 'offset_x', 'offset_y'].some((key) => state.transform?.perspective?.[key]);
+  const widest = warped ? Infinity : Math.hypot(width, height);
+  const spans = [[pane.width, width], [pane.height, height]]
+    .map(([shown, side]) => Math.min(MAX_SPAN, Math.min(shown * unit, widest) / side));
+  const [x, y] = spans.map((span) => (span - 1) / 2);
+  return [-x, -y, 1 + x, 1 + y];
+}
+
+// A crop of the frame in fractions of the canvas it is drawn on.
+export function cropOnCanvas(crop, window) {
+  if (!window) return crop;
+  const [left, top, right, bottom] = window;
+  const [width, height] = [right - left, bottom - top];
+  return {
+    left: (crop.left - left) / width,
+    top: (crop.top - top) / height,
+    right: (crop.right - left) / width,
+    bottom: (crop.bottom - top) / height,
+  };
+}
+
 export function cropIsConstrained(adjustments) {
   return adjustments?.transform?.crop?.constrain_to_image !== false;
 }

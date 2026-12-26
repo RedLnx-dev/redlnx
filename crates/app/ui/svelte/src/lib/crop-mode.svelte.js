@@ -37,7 +37,9 @@ function storedActive() {
   }
 }
 
-export const cropMode = $state({ active: storedActive() });
+// `rect` is the crop the open tool shows, fitted inside the photo: the stored one
+// can ask for more. Null with the tool closed.
+export const cropMode = $state({ active: storedActive(), rect: null });
 
 export function setCropMode(active) {
   cropMode.active = !!active;

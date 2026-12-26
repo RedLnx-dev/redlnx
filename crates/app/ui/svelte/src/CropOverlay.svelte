@@ -40,7 +40,7 @@
   } from './lib/crop-geometry.js';
   import CropGuideFigure from './atoms/CropGuideFigure.svelte';
   import { cropGuide } from './lib/crop-guides.svelte.js';
-  import { applyStraighten, resolveCrop } from './lib/crop-apply.js';
+  import { applyStraighten, cropOnCanvas, cropCanvas, resolveCrop } from './lib/crop-apply.js';
   import { beginDevelopDrag, endDevelopDrag } from './lib/develop-drag.js';
   import { setNativeGeometryPreview } from '../../features/manual-edit/native-preview.js';
   import { keyboardCaptured, registerShortcutHandler } from './lib/shortcut-bridge.js';
@@ -66,6 +66,27 @@
 
   const hasPhoto = $derived(!!$manualEditStore?.adjustments);
   const visible = $derived(modeActive && cropMode.active && hasPhoto);
+  // A quarter turn swaps the photo's sides, and it is in the edit.
+  const photo = $derived({ ...$geometryState, adjustments: { transform: $geometryState.transform } });
+  let paneWidth = $state(0);
+  let paneHeight = $state(0);
+  // A viewer being resized keeps its canvas until it stops: each new one is a render.
+  const RESIZE_SETTLE_MS = 120;
+  let pane = $state.raw(null);
+  $effect(() => {
+    const size = { width: paneWidth, height: paneHeight };
+    if (!size.width || !size.height) return;
+    if (!untrack(() => pane)) {
+      pane = size;
+      return;
+    }
+    const timer = setTimeout(() => (pane = size), RESIZE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  });
+  // Its padding is the room the frame keeps from the viewer's edges.
+  const canvasWindow = $derived(pane
+    ? cropCanvas(photo, pane, Number.parseFloat(getComputedStyle(rootEl).paddingTop) || 0)
+    : null);
   let gestureContext;
   $effect(() => {
     const context = { visible, photoPath: $manualEditStore.photoPath, variantId: $manualEditStore.activeVariantId };
@@ -78,7 +99,10 @@
     }
     gestureContext = context;
   });
-  onDestroy(cancelGesture);
+  onDestroy(() => {
+    cancelGesture();
+    cropMode.rect = null;
+  });
 
   // Enter applies the crop and closes the tool, as Done does. A focused
   // control outside the overlay keeps its own Enter.
@@ -105,7 +129,7 @@
   let fittedCrop = $state(null);
   const crop = $derived(fittedCrop ?? requestedCrop);
   $effect(() => {
-    const state = $geometryState;
+    const state = photo;
     const transform = state.transform;
     const requested = requestedCrop;
     if (!visible || !transform) return;
@@ -118,6 +142,10 @@
     }).catch((error) => console.warn('[crop] geometry resolution failed', error));
     return () => { current = false; };
   });
+  $effect(() => {
+    if (drag) return;
+    cropMode.rect = visible ? { left: crop.L, top: crop.T, right: crop.R, bottom: crop.B } : null;
+  });
   const aspectRatio = $derived($manualEditStore?.adjustments?.transform?.crop?.aspect_ratio ?? null);
   const storeRotation = $derived(Number($manualEditStore?.adjustments?.transform?.rotation ?? 0) || 0);
 
@@ -126,11 +154,17 @@
     const c = content;
     if (!c) return null;
     const { L, T, R, B } = crop;
-    return { x: c.x + L * c.w, y: c.y + T * c.h, w: (R - L) * c.w, h: (B - T) * c.h };
+    // On device pixels, or the frame and its guides blur over two.
+    const dpr = window.devicePixelRatio || 1;
+    const snap = (edge, origin) => Math.round((edge + origin) * dpr) / dpr - origin;
+    const [x, right] = [L, R].map((at) => snap(c.x + at * c.w, c.ox));
+    const [y, bottom] = [T, B].map((at) => snap(c.y + at * c.h, c.oy));
+    return { x, y, w: right - x, h: bottom - y };
   });
 
-  // On-screen content rect (letterboxed in the zoom/pan-transformed img box),
-  // recomputed each frame.
+  // On-screen rect of the photo's frame, which the crop fractions address: the
+  // image is letterboxed in its zoomed box and may reach past the frame
+  // (`cropWindow`). Recomputed each frame.
   function computeContent() {
     if (!image || !rootEl) return null;
     const natW = image.naturalWidth || 0;
@@ -140,13 +174,16 @@
     const paneR = rootEl.getBoundingClientRect();
     if (imgR.width <= 0 || imgR.height <= 0) return null;
     const fit = Math.min(imgR.width / natW, imgR.height / natH);
-    const cW = natW * fit;
-    const cH = natH * fit;
+    const [left, top, right, bottom] = manualEdit.getState().cropWindow ?? [0, 0, 1, 1];
+    const cW = (natW * fit) / (right - left);
+    const cH = (natH * fit) / (bottom - top);
     return {
-      x: imgR.left + (imgR.width - cW) / 2 - paneR.left,
-      y: imgR.top + (imgR.height - cH) / 2 - paneR.top,
+      x: imgR.left + (imgR.width - natW * fit) / 2 - paneR.left - left * cW,
+      y: imgR.top + (imgR.height - natH * fit) / 2 - paneR.top - top * cH,
       w: cW,
       h: cH,
+      ox: paneR.left,
+      oy: paneR.top,
     };
   }
 
@@ -189,10 +226,11 @@
       ...crop,
     };
     if (!(rect.R > rect.L) || !(rect.B > rect.T)) return;
+    const canvas = manualEdit.getState().cropWindow;
     if (nativePresented()) {
       dropHandoff();
       return setNativeGeometryPreview({
-        crop: { left: rect.L, top: rect.T, right: rect.R, bottom: rect.B },
+        crop: cropOnCanvas({ left: rect.L, top: rect.T, right: rect.R, bottom: rect.B }, canvas),
         active: false,
         immediate: true,
       });
@@ -205,12 +243,13 @@
     const pane = rootEl.getBoundingClientRect();
     const fit = Math.min(pane.width / cutW, pane.height / cutH);
     if (!(fit > 0) || !isFinite(fit) || Math.abs(fit - 1) < 0.002) return;
+    const [left, top, right, bottom] = canvas ?? [0, 0, 1, 1];
     handoff = {
       src: currentSrc(),
-      x: (pane.width - cutW * fit) / 2 - rect.L * c.w * fit,
-      y: (pane.height - cutH * fit) / 2 - rect.T * c.h * fit,
-      w: c.w * fit,
-      h: c.h * fit,
+      x: (pane.width - cutW * fit) / 2 + (left - rect.L) * c.w * fit,
+      y: (pane.height - cutH * fit) / 2 + (top - rect.T) * c.h * fit,
+      w: (right - left) * c.w * fit,
+      h: (bottom - top) * c.h * fit,
     };
     handoffTimer = setTimeout(dropHandoff, 3000);
   }
@@ -228,7 +267,7 @@
         immediate: true,
       });
     }
-    if (now) manualEdit.setCropTool(true);
+    if (now) manualEdit.setCropTool(true, canvasWindow);
     wasVisible = now;
   });
   $effect(() => () => dropHandoff());
@@ -403,7 +442,7 @@
 
 <svelte:window onblur={cancelGesture} />
 
-<div class="me-crop-root" bind:this={rootEl} class:is-active={visible}>
+<div class="me-crop-root" bind:this={rootEl} bind:clientWidth={paneWidth} bind:clientHeight={paneHeight} class:is-active={visible}>
   {#if handoff}
     <img
       class="me-crop-handoff"
@@ -425,6 +464,7 @@
   {#if visible && box}
     <div
       class="me-crop-box"
+      class:is-moving={!!drag || straighten}
       style="left:{box.x}px; top:{box.y}px; width:{box.w}px; height:{box.h}px"
       onpointerdown={(e) => onDown('move', e)}
       ondblclick={endCrop}
@@ -466,6 +506,7 @@
   .me-crop-root {
     position: absolute;
     inset: 0;
+    padding: calc(var(--me-preview-inset) + var(--space-xl));
     pointer-events: none;
     overflow: hidden;
     --me-rotate-cursor:
@@ -512,6 +553,14 @@
     cursor: move;
     border: 1px solid var(--overlay-chip-text-muted);
     box-sizing: border-box;
+    /* What the crop leaves out fades into the viewer's background, and comes
+       back while the frame moves. */
+    --me-crop-veil: 78%;
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--me-viewer-bg, var(--viewer-bg-charcoal)) var(--me-crop-veil), transparent);
+    transition: box-shadow var(--dur-base) var(--ease-out);
+  }
+  .me-crop-box.is-moving {
+    --me-crop-veil: 45%;
   }
   /* Rule-of-thirds grid (2 v + 2 h lines). */
   .me-crop-guide {

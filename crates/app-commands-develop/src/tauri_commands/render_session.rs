@@ -167,6 +167,10 @@ pub struct DevelopEditState {
     /// picture. Only this render's copy of the crop is widened.
     #[serde(default)]
     pub crop_tool: bool,
+    /// The crop tool's canvas, `[left, top, right, bottom]` in fractions of the
+    /// frame: past it by the room the viewer leaves around. `None` = the frame.
+    #[serde(default)]
+    pub crop_window: Option<[f32; 4]>,
     /// The slider field currently being dragged (`None` = not dragging).
     /// Tier mapping is backend policy: every lever → INTERACTIVE_MAX_DIM, or
     /// the idle tier when the resident checkpoint serves the drag.
@@ -222,21 +226,36 @@ pub struct DeferredFullRefine {
     pub delay_ms: u64,
 }
 
+const WHOLE_FRAME: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+
+/// The canvas of the open crop tool, `None` with the tool closed.
+pub(crate) fn crop_canvas(open: bool, window: Option<[f32; 4]>) -> Option<[f32; 4]> {
+    open.then(|| window.unwrap_or(WHOLE_FRAME))
+}
+
+impl DevelopEditState {
+    pub(crate) fn crop_canvas(&self) -> Option<[f32; 4]> {
+        crop_canvas(self.crop_tool, self.crop_window)
+    }
+}
+
 /// The crop tool needs the full, unconstrained warped canvas so its overlay's
-/// fractions address the same source coordinates as the persisted crop.
-fn widen_crop_to_whole_frame(transform: &mut redlnx_common::TransformSettings) {
-    transform.crop.left = 0.0;
-    transform.crop.top = 0.0;
-    transform.crop.right = 1.0;
-    transform.crop.bottom = 1.0;
-    transform.crop.enabled = true;
+/// fractions address the same source coordinates as the persisted crop. A
+/// canvas past the frame is a window on the warp, not a cut of it.
+fn widen_crop_to_canvas(transform: &mut redlnx_common::TransformSettings, canvas: [f32; 4]) {
+    let [left, top, right, bottom] = canvas;
+    transform.crop.left = left;
+    transform.crop.top = top;
+    transform.crop.right = right;
+    transform.crop.bottom = bottom;
+    transform.crop.enabled = canvas == WHOLE_FRAME;
     transform.crop.constrain_to_image = false;
 }
 
 pub(crate) fn prepare_effective_preview_adjustments(
     source: &DevelopSettings,
     lr_seam_v1: bool,
-    crop_tool: bool,
+    crop_canvas: Option<[f32; 4]>,
 ) -> (DevelopSettings, Option<redlnx_render::PostLut>) {
     let mut adjustments = if lr_seam_v1 {
         redlnx_engine::lr_seam::translate_for_render(
@@ -247,8 +266,8 @@ pub(crate) fn prepare_effective_preview_adjustments(
     } else {
         source.clone()
     };
-    if crop_tool {
-        widen_crop_to_whole_frame(&mut adjustments.transform);
+    if let Some(canvas) = crop_canvas {
+        widen_crop_to_canvas(&mut adjustments.transform, canvas);
     }
     let camera_look = redlnx_app::camera_looks::prepare_camera_look(&mut adjustments);
     // The staged preview renders from these adjustments without binding them
@@ -471,7 +490,8 @@ pub fn set_render_state(
         && let Ok(mut last) = state.last_develop_state.lock()
     {
         awaits_frame = last.as_ref().is_none_or(|last| {
-            last.crop_tool != edit_state.crop_tool || last.adjustments != edit_state.adjustments
+            last.crop_canvas() != edit_state.crop_canvas()
+                || last.adjustments != edit_state.adjustments
         });
         *last = Some(edit_state.clone());
     }

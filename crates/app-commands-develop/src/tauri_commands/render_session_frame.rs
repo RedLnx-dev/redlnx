@@ -129,8 +129,11 @@ pub(super) fn render_develop_frame(
         let session = guard.as_ref().ok_or("no photo loaded")?;
         CheckpointContext::from_session(session)
     };
-    let (adjustments, camera_look) =
-        prepare_effective_preview_adjustments(&edit.adjustments, edit.lr_seam_v1, edit.crop_tool);
+    let (adjustments, camera_look) = prepare_effective_preview_adjustments(
+        &edit.adjustments,
+        edit.lr_seam_v1,
+        edit.crop_canvas(),
+    );
 
     let request = FrameRequest {
         state,

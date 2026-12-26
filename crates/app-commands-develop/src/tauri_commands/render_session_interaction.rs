@@ -45,7 +45,7 @@ pub(super) fn submission_change(
         || current.denoise_strength != next.denoise_strength
         || current.lr_seam_v1 != next.lr_seam_v1
         || current.baseline_hold != next.baseline_hold
-        || current.crop_tool != next.crop_tool
+        || current.crop_canvas() != next.crop_canvas()
         || (!released && current.full_res != next.full_res)
         || (!released && current.full_res_immediate != next.full_res_immediate)
         || current.refine_eligible != next.refine_eligible

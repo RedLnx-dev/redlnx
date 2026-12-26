@@ -1735,11 +1735,17 @@ impl PresenterOwner {
         // The crop tool develops the whole canvas. A canvas already cut to the
         // crop, still parked as the tool opens, is not cut again; after a crop
         // commits, `main.applied_crop` frames the outgoing whole canvas until
-        // the cropped frame replaces it. The before holds its own framing.
-        let whole = base.key().base_long == canvas_long
-            && same_photograph(canvas, (main.frame_w, main.frame_h));
+        // the cropped frame replaces it. The before holds its own framing. The
+        // tool's canvas can reach past the frame: it alone carries the photo's
+        // footprint, and the live crop is already in its fractions.
+        let tool_canvas = base.source_quad().is_some();
+        let whole = tool_canvas
+            || (base.key().base_long == canvas_long
+                && same_photograph(canvas, (main.frame_w, main.frame_h)));
         let effective_crop = if showing_before {
             None
+        } else if tool_canvas {
+            crop
         } else {
             crop.or(main.applied_crop)
         };

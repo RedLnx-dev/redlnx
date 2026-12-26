@@ -47,6 +47,24 @@ pub(super) fn preview_post_luts(
     Some(post_luts)
 }
 
+/// The photo's frame on the crop tool's canvas: the margin around it repeats the
+/// photo's edge and says nothing about the scene.
+fn frame_on_canvas(canvas: image::RgbImage, window: Option<[f32; 4]>) -> image::RgbImage {
+    let Some([left, top, right, bottom]) = window.filter(|w| *w != [0.0, 0.0, 1.0, 1.0]) else {
+        return canvas;
+    };
+    let (width, height) = (canvas.width() as f32, canvas.height() as f32);
+    let (across, down) = (width / (right - left), height / (bottom - top));
+    image::imageops::crop_imm(
+        &canvas,
+        (-left * across).round() as u32,
+        (-top * down).round() as u32,
+        across.round() as u32,
+        down.round() as u32,
+    )
+    .to_image()
+}
+
 pub(super) struct FrameLooks {
     pub(super) camera_look: Option<redlnx_render::PostLut>,
     pub(super) look: Option<crate::tauri_commands::mood_look::LoadedLook>,
@@ -88,7 +106,10 @@ impl FrameLooks {
                         // tone-mapped like the finished JPGs the extractor
                         // labelled. Cached below so edits rerun neither the scene
                         // model nor the CLIP tower.
-                        let rgb = redlnx_render::pipeline::to_srgb_u8(image);
+                        let rgb = frame_on_canvas(
+                            redlnx_render::pipeline::to_srgb_u8(image),
+                            request.edit.crop_canvas(),
+                        );
                         let dynimg = image::DynamicImage::ImageRgb8(rgb);
                         let scene = crate::tauri_commands::mood_look::classify_scene_label(
                             &dynimg,
@@ -175,11 +196,13 @@ impl FrameLooks {
         }
         // The film sample and the library preview rerun this frame's display tail,
         // so it keeps the tail's inputs minus the pack; a region or a baseline is
-        // not the whole edit, and a drag frame is superseded before anyone reads it.
+        // not the whole edit, a drag frame is superseded before anyone reads it, and
+        // the crop tool's canvas is widened past the crop.
         #[cfg(feature = "gpu")]
         if !provisional
             && !edit.baseline_hold
             && edit.drag.is_none()
+            && !edit.crop_tool
             && frame_region.is_none()
             && let Some(post_luts) =
                 preview_post_luts(camera_look.as_ref(), look.as_ref(), frame_scene, None)
@@ -192,8 +215,7 @@ impl FrameLooks {
                 adjustments: (*adjustments).clone(),
                 post_luts,
             });
-            // The crop tool's frame is widened past the crop.
-            session.preview_settled = !edit.crop_tool;
+            session.preview_settled = true;
         }
     }
 }
