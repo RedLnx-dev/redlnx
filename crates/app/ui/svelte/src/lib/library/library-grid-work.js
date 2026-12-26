@@ -23,7 +23,7 @@
 
 export const TIMELINE_SETTLE_MS = 120;
 export const TIMELINE_SECTION_LIMIT = 8;
-export const TIMELINE_MARGIN_ABOVE = 1200;
+export const TIMELINE_MARGIN_ABOVE = 2000;
 export const TIMELINE_MARGIN_BELOW = 2000;
 
 // Justified rows have monotone top and bottom edges, including the last row.

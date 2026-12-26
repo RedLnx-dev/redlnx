@@ -317,6 +317,9 @@
   let wantedSectionIds = new Set();
   let staleSectionIds = new Set();
   let bucketLoads = 0;
+  // Months being read, each with the epoch its result is good for.
+  const bucketEpochs = new Map();
+  let thumbPass = 0;
   // Month queries in flight at once: the landed months load side by side.
   const BUCKET_LOADS = 3;
   // The scroll position our own code set (a jump) or the browser's scroll
@@ -661,6 +664,14 @@
     timelineTimer = setTimeout(() => settleTimelineWork(epoch), TIMELINE_SETTLE_MS);
   }
 
+  // A scroll loads as it goes, one pass every TIMELINE_SETTLE_MS, and keeps the
+  // months already being read.
+  function scheduleScrollWork() {
+    if (!active || timelineTimer) return;
+    const epoch = timelineEpoch;
+    timelineTimer = setTimeout(() => settleTimelineWork(epoch), TIMELINE_SETTLE_MS);
+  }
+
   function scheduleSync(retry = false) {
     if (!retry) syncRetryCount = 0;
     if (syncScheduled) return;
@@ -712,7 +723,7 @@
       manager.updateSlidingWindow();
       hasVisibleRows ||= manager.visibleIndices.length > 0;
     }
-    if (hasManager && !hasVisibleRows) scheduleTimelineWork();
+    if (hasManager && !hasVisibleRows) scheduleScrollWork();
     publishTimeline({
       months: sectionGeometry.map((item) => ({
         ym: item.ym,
@@ -746,6 +757,8 @@
   }
 
   function settleTimelineWork(epoch) {
+    clearTimeout(timelineTimer);
+    timelineTimer = null;
     const container = scrollEl;
     if (!active || epoch !== timelineEpoch || mode !== 'timeline' || !container) return;
     if (geometryDirty || sectionGeometry.length !== sections.length) {
@@ -761,9 +774,11 @@
       wantedSectionIds.has(section.ym) ? section : releaseSection(section),
     );
     timelineSectionQueue = selected
-      .filter((item) => !sectionById(item.ym)?.assets || staleSectionIds.has(item.ym))
+      .filter((item) => staleSectionIds.has(item.ym)
+        || (!sectionById(item.ym)?.assets && bucketEpochs.get(item.ym) !== epoch))
       .map((item) => ({ epoch, ym: item.ym }));
     staleSectionIds = new Set();
+    thumbPass += 1;
     queueTimelineThumbs(epoch);
     void pumpBucketSections();
   }
@@ -781,8 +796,10 @@
         continue;
       }
       bucketLoads += 1;
+      bucketEpochs.set(work.ym, work.epoch);
       void loadSection(work.ym, work.epoch).finally(() => {
         bucketLoads -= 1;
+        if (bucketEpochs.get(work.ym) === work.epoch) bucketEpochs.delete(work.ym);
         pumpBucketSections();
       });
     }
@@ -879,8 +896,9 @@
   // the one loaded before it. The preview queue bounds, orders and drops them.
   function queueTimelineThumbs(epoch) {
     if (epoch !== timelineEpoch || mode !== 'timeline') return;
+    const pass = thumbPass;
     void requestAssetThumbnails(visibleTimelineCards(), {
-      isCurrent: () => epoch === timelineEpoch && mode === 'timeline',
+      isCurrent: () => pass === thumbPass && epoch === timelineEpoch && mode === 'timeline',
     });
   }
 
@@ -890,7 +908,7 @@
     scheduleSync();
     const own = ownScrollTop !== null && scrollEl && Math.abs(scrollEl.scrollTop - ownScrollTop) < 1;
     ownScrollTop = null;
-    if (!own) scheduleTimelineWork();
+    if (!own) scheduleScrollWork();
     rememberPlace();
   }
 
@@ -1099,7 +1117,7 @@
       // waits out a scroll by the user.
       ownScrollTop = scrollEl.scrollTop;
       syncSections();
-      settleTimelineWork(invalidateTimelineWork());
+      settleTimelineWork(timelineEpoch);
     });
   });
 
