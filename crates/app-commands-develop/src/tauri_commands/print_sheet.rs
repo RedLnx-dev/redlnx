@@ -73,10 +73,12 @@ const MM_PER_INCH: f32 = 25.4;
 /// keeping real print detail edges at full sharpening strength.
 const PRINT_EDGE_MASKING: f32 = 15.0;
 /// Pages composed side by side hold at most this much memory, a page alone what
-/// it takes: `PAGE_BYTES_PER_PIXEL` for its canvas, the photos on it and the
-/// resize of each.
+/// it takes: `PAGE_BYTES_PER_PIXEL` for its canvas, the part of a photo resized
+/// for it and its encoding, `PHOTO_BYTES_PER_PIXEL` for the one photo it holds
+/// decoded and turned.
 const COMPOSED_BYTES: u64 = 1 << 30;
 const PAGE_BYTES_PER_PIXEL: u64 = 24;
+const PHOTO_BYTES_PER_PIXEL: u64 = 6;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -186,6 +188,8 @@ struct PhotoSource {
     key: String,
     path: String,
     develop: Result<Option<ImportedDevelop>, String>,
+    /// What the catalog holds of its IPTC, for a mark that quotes it.
+    iptc: Option<redlnx_catalog::StoredIptc>,
     stored: Option<String>,
     published: bool,
     /// Maximum physical long-side footprint (mm) of the full photo across all
@@ -261,7 +265,7 @@ pub async fn print_soft_proof_lut(
     tauri::async_runtime::spawn_blocking(move || {
         let icc = load_custom_profile_bytes(&profile)?;
         let transform = PrintColorTransform::build(&profile, icc, intent, black_point)?;
-        Ok::<Vec<u8>, String>(transform.soft_proof_lut(paper_white))
+        Ok::<Vec<u8>, String>(transform.soft_proof_lut(paper_white).unwrap_or_default())
     })
     .await
     .map_err(|error| format!("soft proof LUT task panicked: {error}"))?
@@ -406,6 +410,12 @@ async fn resolve_sources(
         .await
         .map_err(|error| error.to_string())?;
 
+    let iptc = if request.output_options.watermark.trim().is_empty() {
+        HashMap::new()
+    } else {
+        super::raster_export::stored_iptc_for_paths(&paths).await?
+    };
+
     let mut out = Vec::with_capacity(used_photos.len());
     for photo in used_photos {
         let (develop, stored, published) = if let Some(variant) = photo.variant_id.as_deref() {
@@ -442,6 +452,7 @@ async fn resolve_sources(
             key: photo.key.clone(),
             path: photo.path.clone(),
             develop,
+            iptc: iptc.get(&photo.path).cloned(),
             stored,
             published,
             max_long_mm: footprint[photo.key.as_str()],
@@ -800,7 +811,12 @@ fn compose_pages(
         })
         .max()
         .unwrap_or(1);
-    let at_once = (COMPOSED_BYTES / largest).clamp(1, workers.max(1) as u64) as usize;
+    let photo = rendered
+        .values()
+        .map(|photo| u64::from(photo.width) * u64::from(photo.height) * PHOTO_BYTES_PER_PIXEL)
+        .max()
+        .unwrap_or(0);
+    let at_once = (COMPOSED_BYTES / (largest + photo)).clamp(1, workers.max(1) as u64) as usize;
     let total = pages.len();
     let completed = AtomicUsize::new(0);
     emit_progress(app, PrintStage::Pages, total, 0, "");
@@ -809,13 +825,19 @@ fn compose_pages(
             if is_cancelled() {
                 return Err(CANCELLED.to_string());
             }
-            let rgb = print_sheet::compose_page_rgb(page, dpi, rendered, color)?;
+            // Under the export's flag the resize waits for a device lent elsewhere.
+            let rgb = redlnx_render::export_cancel::scope(SINGLE_EXPORT_CANCEL.clone(), || {
+                print_sheet::compose_page_rgb(page, dpi, rendered, color)
+            })?;
             let jpeg = print_sheet::encode_print_jpeg(
                 &rgb,
                 dpi.round().clamp(72.0, 2400.0) as u16,
                 quality,
                 icc,
             )?;
+            if is_cancelled() {
+                return Err(CANCELLED.to_string());
+            }
             save(index, &jpeg)?;
             let done = completed.fetch_add(1, Ordering::Relaxed) + 1;
             emit_progress(app, PrintStage::Pages, total, done, "");
@@ -844,6 +866,7 @@ pub(super) fn developed_picture(
         key: String::new(),
         path,
         develop: Ok(develop),
+        iptc: None,
         stored: None,
         published: false,
         // At 25.4 dpi a millimetre is a pixel.
@@ -1028,9 +1051,14 @@ fn prepare_photo_for_sheet(
     }
 
     let date = super::watermark::capture_date(exif.date_taken.as_deref());
+    let credited = watermark_req
+        .wants_mark()
+        .then(|| super::raster_export::photo_metadata(raw, exif.clone(), source.iptc.as_ref()));
     let wm_ctx = WatermarkContext {
-        photo: Some(raw),
-        exif: &exif,
+        exif: credited
+            .as_ref()
+            .and_then(|metadata| metadata.exif.as_ref())
+            .unwrap_or(&exif),
         source_stem: raw.file_stem().and_then(|s| s.to_str()).unwrap_or(""),
         date: &date,
     };

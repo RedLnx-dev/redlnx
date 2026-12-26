@@ -24,7 +24,7 @@
 -->
 
 <script>
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { basename } from '../../shared/path.js';
   import { formatMinutesSeconds } from '../../shared/utils.js';
@@ -55,6 +55,7 @@
     loadPlateAsset,
     loadPrintSoftProofLut,
     openPrintSheet,
+    printProofKey,
     proofImageUrl,
   } from '../lib/print-sheet.svelte.js';
   import { overlap } from '../lib/print/arrange.js';
@@ -130,8 +131,15 @@
   let savedJobs = $state([]);
   let plateAssets = $state({});
 
-  let proofLut = $state.raw(null);
-  let proofCacheKey = $state('');
+  // The colours of the profile in use, `{ key, lut }`: the ones of another choice
+  // are never shown for it.
+  let proof = $state.raw(null);
+  const proofKey = $derived.by(() => {
+    const output = desk.settings?.output;
+    return desk.open && output?.profile ? printProofKey({ ...output, paperWhite: desk.paperWhite }) : '';
+  });
+  const provable = $derived(Boolean(proofKey) && proof?.key === proofKey && proof.lut.length > 0);
+  const proofLut = $derived(desk.softProof && provable ? proof.lut : null);
   let proofedUrls = $state({});
 
   const counted = (noun, count) => t(`print.${noun}${count === 1 ? 'One' : 'Many'}`, { count });
@@ -236,38 +244,47 @@
     if (ref) void ensurePlateAsset(ref);
   });
 
-  // Load soft-proof 3D LUT when workspace soft proof is enabled.
+  // Every profile a sheet is set in is read, wherever it came from (the list, an
+  // imported file, a saved job): one it cannot be written in is given up, said why.
   $effect(() => {
-    const active = desk.open && desk.softProof && Boolean(desk.settings?.output.profile);
-    if (!active) {
-      proofLut = null;
-      proofCacheKey = '';
-      return;
-    }
-    const { profile, intent, blackPoint } = desk.settings.output;
-    const paperWhite = desk.paperWhite;
-    const key = `${profile}|${intent}|${blackPoint ? 1 : 0}|${paperWhite ? 1 : 0}`;
+    const key = proofKey;
+    if (!key) return;
+    const { profile, intent, blackPoint } = untrack(() => desk.settings.output);
+    const paperWhite = untrack(() => desk.paperWhite);
     let live = true;
-    void loadPrintSoftProofLut({ profile, intent, blackPoint, paperWhite }).then((lut) => {
-      if (!live) return;
-      proofLut = lut;
-      proofCacheKey = lut ? key : '';
-    });
+    void loadPrintSoftProofLut({ profile, intent, blackPoint, paperWhite }).then(
+      (lut) => {
+        if (live) proof = { key, lut };
+      },
+      (error) => {
+        if (!live) return;
+        set({ output: { profile: '' } });
+        desk.softProof = false;
+        showToast(String(error), 'error');
+      },
+    );
     return () => (live = false);
   });
 
   // A photo that fills the sheet is proofed at the size it shows, a contact
   // sheet's many small ones at theirs.
   function getProofedUrl(rawUrl, shownPx) {
-    if (!proofLut || !proofCacheKey || !rawUrl) return rawUrl;
+    if (!proofLut || !rawUrl) return rawUrl;
     const maxDim = shownPx > 640 ? 1600 : 640;
-    const key = `${proofCacheKey}|${maxDim}|${rawUrl}`;
+    const key = `${proofKey}|${maxDim}|${rawUrl}`;
     if (proofedUrls[key]) return proofedUrls[key];
-    void proofImageUrl(rawUrl, proofLut, proofCacheKey, maxDim).then((nextUrl) => {
-      if (nextUrl && nextUrl !== rawUrl && proofedUrls[key] !== nextUrl) {
-        proofedUrls = { ...proofedUrls, [key]: nextUrl };
-      }
-    });
+    void proofImageUrl(rawUrl, proofLut, proofKey, maxDim).then(
+      (nextUrl) => {
+        if (nextUrl && nextUrl !== rawUrl && proofedUrls[key] !== nextUrl) {
+          proofedUrls = { ...proofedUrls, [key]: nextUrl };
+        }
+      },
+      (error) => {
+        if (!desk.softProof) return;
+        desk.softProof = false;
+        showToast(String(error), 'error');
+      },
+    );
     return rawUrl;
   }
 
@@ -943,7 +960,7 @@
             <MenuIcon name="view" size={14} />
             {t('print.view')}
           </Button>
-          {#if desk.softProof && settings.output.profile}
+          {#if proofLut}
             <span class="proof-chip">{t('print.softProofActive')}</span>
           {/if}
           <CloseButton label={t('common.close')} disabled={Boolean(progress) || choosing} onclick={closePrint} />
@@ -1113,7 +1130,7 @@
           <PrintPhotoTray onfocusphoto={focusPhoto} ondropphoto={dropPhotoFromTray} />
         </div>
 
-        <PrintControlsPanel onplateasset={(ref) => void ensurePlateAsset(ref)} />
+        <PrintControlsPanel {provable} onplateasset={(ref) => void ensurePlateAsset(ref)} />
       </div>
 
       <!-- Informative Footer -->

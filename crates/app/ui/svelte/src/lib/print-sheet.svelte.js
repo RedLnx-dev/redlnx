@@ -29,6 +29,7 @@ import { invoke } from '../../core/tauri.js';
 import { flushDevelopAutosave } from '../../features/manual-edit/autosave.js';
 import { desk, openPrint } from './print/desk.svelte.js';
 import { startPhotos } from './print/photos.svelte.js';
+import { softProof } from './soft-proof.svelte.js';
 
 export { flushDevelopAutosave };
 export { desk, openPrint };
@@ -89,20 +90,18 @@ export async function loadPlateAsset(reference) {
 // Soft-proof 17x17x17 LUT cache for live print workspace preview.
 const proofLutCache = new Map();
 
+/// What a sheet's proof depends on, the imported profiles as they stand included.
+export const printProofKey = ({ profile, intent, blackPoint, paperWhite }) =>
+  [profile, intent, blackPoint ? 1 : 0, paperWhite ? 1 : 0, softProof.imports].join('|');
+
+/// Rejects a profile no sheet can be written in; empty for one that does not say
+/// how its colours then look, which prints and cannot be shown.
 export async function loadPrintSoftProofLut({ profile, intent, blackPoint, paperWhite }) {
-  if (!profile) return null;
-  const key = `${profile}|${intent}|${blackPoint ? 1 : 0}|${paperWhite ? 1 : 0}`;
+  const key = printProofKey({ profile, intent, blackPoint, paperWhite });
   if (proofLutCache.has(key)) return proofLutCache.get(key);
-  try {
-    const raw = await invoke('print_soft_proof_lut', { profile, intent, blackPoint, paperWhite });
-    if (!raw) return null;
-    const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
-    if (bytes.byteLength !== 17 * 17 * 17 * 3) return null;
-    proofLutCache.set(key, bytes);
-    return bytes;
-  } catch (_) {
-    return null;
-  }
+  const bytes = new Uint8Array(await invoke('print_soft_proof_lut', { profile, intent, blackPoint, paperWhite }));
+  proofLutCache.set(key, bytes);
+  return bytes;
 }
 
 /// Apply a 17x17x17 RGB8 soft-proof LUT to an image URL on a small offscreen
@@ -130,12 +129,7 @@ export async function proofImageUrl(srcUrl, lut, cacheKey, maxDim) {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   ctx.drawImage(img, 0, 0, w, h);
-  let frame;
-  try {
-    frame = ctx.getImageData(0, 0, w, h);
-  } catch (_) {
-    return srcUrl;
-  }
+  const frame = ctx.getImageData(0, 0, w, h);
   const data = frame.data;
   const N = 17;
   const step = (N - 1) / 255;

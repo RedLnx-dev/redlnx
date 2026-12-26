@@ -695,7 +695,11 @@ impl PrintColorTransform {
 
     /// Build a compact 17×17×17 sRGB8 soft-proof round-trip LUT (red fastest,
     /// `17^3 * 3` bytes) for live workspace preview of the selected profile.
-    pub fn soft_proof_lut(&self, paper_white: bool) -> Vec<u8> {
+    /// `None` for one that says how to print a colour and not how it then looks.
+    pub fn soft_proof_lut(&self, paper_white: bool) -> Option<Vec<u8>> {
+        if matches!(self, Self::Lut { a2b: None, .. }) {
+            return None;
+        }
         const N: usize = 17;
         let mut out = Vec::with_capacity(N * N * N * 3);
         let d50_to_d65 = BRADFORD_D50_TO_D65;
@@ -748,7 +752,7 @@ impl PrintColorTransform {
                 }
             }
         }
-        out
+        Some(out)
     }
 }
 
@@ -1929,7 +1933,9 @@ pub fn compose_page_rgb(
     let canvas_w = mm_to_px(page.width, dpi);
     let canvas_h = mm_to_px(page.height, dpi);
     let mut canvas = RgbImage::from_pixel(canvas_w, canvas_h, Rgb([255, 255, 255]));
-    let mut decoded_photos: HashMap<&str, RgbImage> = HashMap::new();
+    // One at a time: a contact sheet of full-size photos does not fit in memory
+    // whole, and a photo printed several times comes several times in a row.
+    let mut decoded_photo: Option<(&str, RgbImage)> = None;
     let mut decoded_logos: HashMap<&str, RgbaImage> = HashMap::new();
 
     for op in &page.ops {
@@ -1957,37 +1963,64 @@ pub fn compose_page_rgb(
                 let Some(photo) = photos.get(key) else {
                     continue;
                 };
-                if !decoded_photos.contains_key(key.as_str()) {
-                    let loaded = image::open(&photo.jpeg_path)
-                        .map_err(|error| format!("read rendered photo: {error}"))?
-                        .into_rgb8();
-                    decoded_photos.insert(key.as_str(), loaded);
-                }
-                let src = &decoded_photos[key.as_str()];
+                let kept = decoded_photo.take().filter(|(held, _)| *held == key);
+                let (_, src) = match kept {
+                    Some(kept) => decoded_photo.insert(kept),
+                    None => {
+                        let loaded = image::open(&photo.jpeg_path)
+                            .map_err(|error| format!("read rendered photo: {error}"))?
+                            .into_rgb8();
+                        decoded_photo.insert((key.as_str(), loaded))
+                    }
+                };
                 let oriented = rotate_rgb_ccw(src, *turn);
                 let target_w = mm_to_px(img_rect.width, dpi);
                 let target_h = mm_to_px(img_rect.height, dpi);
-                let resized = if oriented.width() == target_w && oriented.height() == target_h {
-                    oriented
-                } else {
-                    Cow::Owned(image::imageops::resize(
-                        oriented.as_ref(),
-                        target_w,
-                        target_h,
-                        image::imageops::FilterType::Lanczos3,
-                    ))
-                };
                 let clip_x0 = ((clip.x / MM_PER_INCH) * dpi).round() as i64;
                 let clip_y0 = ((clip.y / MM_PER_INCH) * dpi).round() as i64;
                 let clip_x1 = (((clip.x + clip.width) / MM_PER_INCH) * dpi).round() as i64;
                 let clip_y1 = (((clip.y + clip.height) / MM_PER_INCH) * dpi).round() as i64;
                 let img_x0 = ((img_rect.x / MM_PER_INCH) * dpi).round() as i64;
                 let img_y0 = ((img_rect.y / MM_PER_INCH) * dpi).round() as i64;
+                if oriented.width() == target_w && oriented.height() == target_h {
+                    blit_clipped(
+                        &mut canvas,
+                        &oriented,
+                        img_x0,
+                        img_y0,
+                        clip_x0,
+                        clip_y0,
+                        clip_x1,
+                        clip_y1,
+                    );
+                    continue;
+                }
+                // What of the resized photo the page shows, on each axis.
+                let shown = |at: i64, size: u32, from: i64, to: i64, page: u32| {
+                    let end = (at + i64::from(size)).min(to).min(i64::from(page));
+                    let start = at.max(from).max(0);
+                    (start < end).then(|| ((start - at) as u32, (end - start) as u32))
+                };
+                let (Some(across), Some(down)) = (
+                    shown(img_x0, target_w, clip_x0, clip_x1, canvas_w),
+                    shown(img_y0, target_h, clip_y0, clip_y1, canvas_h),
+                ) else {
+                    continue;
+                };
+                let window = redlnx_render::print_window::resize_window(
+                    oriented.as_raw(),
+                    oriented.dimensions(),
+                    (target_w, target_h),
+                    across,
+                    down,
+                )?;
+                let window = RgbImage::from_raw(across.1, down.1, window)
+                    .ok_or("the resized photo does not fill its window")?;
                 blit_clipped(
                     &mut canvas,
-                    &resized,
-                    img_x0,
-                    img_y0,
+                    &window,
+                    img_x0 + i64::from(across.0),
+                    img_y0 + i64::from(down.0),
                     clip_x0,
                     clip_y0,
                     clip_x1,

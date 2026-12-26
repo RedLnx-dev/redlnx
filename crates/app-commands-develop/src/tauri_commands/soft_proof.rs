@@ -63,6 +63,8 @@ pub struct ProofProfile {
     name: String,
     /// Held by the system: nothing of it is in the app's folder.
     installed: bool,
+    /// Whether files can be written in it: a sheet goes out in RGB.
+    rgb: bool,
 }
 
 #[derive(Deserialize)]
@@ -190,6 +192,7 @@ fn describe(path: &Path, installed: bool) -> Result<Option<ProofProfile>, String
         }),
         name: profile_name(&identity)?.unwrap_or_else(|| text(path.file_stem())),
         installed,
+        rgb: identity[16..20] == *b"RGB ",
     }))
 }
 

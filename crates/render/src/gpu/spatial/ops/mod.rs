@@ -69,6 +69,7 @@ pub mod nr;
 pub mod orientation;
 pub mod output_sharpen;
 pub mod post_lut;
+pub(crate) mod print_window;
 pub(crate) mod raw_corrections;
 pub mod resample;
 pub mod retouch;

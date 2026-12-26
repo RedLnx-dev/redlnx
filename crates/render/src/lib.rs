@@ -77,6 +77,7 @@ pub mod pipeline;
 pub mod presenter;
 pub mod preview;
 mod preview_frame;
+pub mod print_window;
 pub mod render_identity;
 pub mod retouch_fills;
 pub mod scope_readout;

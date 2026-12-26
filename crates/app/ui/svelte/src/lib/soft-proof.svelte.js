@@ -65,8 +65,9 @@ function loadOptions() {
 
 /// `profiles` are the imported ones and the printer profiles the system holds,
 /// listed when the panel opens. `share` is the part of the photo the gamut
-/// warning marks, null while it is off.
-export const softProof = $state({ on: false, pending: false, options: loadOptions(), profiles: [], share: null });
+/// warning marks, null while it is off. `imports` counts the changes to the
+/// imported ones: a name can come back with another profile behind it.
+export const softProof = $state({ on: false, pending: false, options: loadOptions(), profiles: [], share: null, imports: 0 });
 
 /// A printer profile is proofed; an output space has one rendering and no paper.
 export const proofsPrint = () => !isSpace(softProof.options.profile);
@@ -147,10 +148,12 @@ export function chooseProofProfile(id) {
   if (name) changeSoftProof({ profile: id, name });
 }
 
+const chooseFirst = ([first]) => chooseProofProfile(first.id);
+
 export const isProfileFile = (path) => /\.ic[cm]$/i.test(path);
 
-/// Import the profiles picked on disk; `choose` takes the first of them.
-export async function pickProofProfiles(choose = chooseProofProfile) {
+/// Import the profiles picked on disk; `choose` takes them.
+export async function pickProofProfiles(choose = chooseFirst) {
   const picked = await window.__TAURI__?.dialog?.open?.({
     multiple: true,
     directory: false,
@@ -160,17 +163,18 @@ export async function pickProofProfiles(choose = chooseProofProfile) {
   await importProofProfiles([picked].flat().filter(Boolean), choose);
 }
 
-/// Import `sourcePaths`; `choose` takes the first of them.
-export async function importProofProfiles(sourcePaths, choose = chooseProofProfile) {
+/// Import `sourcePaths`; `choose` takes the profiles they gave.
+export async function importProofProfiles(sourcePaths, choose = chooseFirst) {
   if (!sourcePaths.length) return;
   try {
     const outcomes = await invoke('soft_proof_import', { sourcePaths });
+    softProof.imports += 1;
     const imported = outcomes.flatMap(({ Ok }) => (Ok ? [Ok] : []));
     for (const { Err } of outcomes) if (Err) showToast(Err, 'error');
     if (!imported.length) return;
     if (imported.length > 1) showToast(t('softProof.added', { count: imported.length }), 'success');
     await listProofProfiles();
-    choose(imported[0].id);
+    choose(imported);
   } catch (error) {
     showToast(String(error), 'error');
   }
@@ -181,6 +185,7 @@ export async function removeProofProfile() {
   if (!profile) return;
   try {
     await invoke('soft_proof_remove', { id: profile.id });
+    softProof.imports += 1;
     chooseProofProfile(PROOF_SPACES[0].id);
     await listProofProfiles();
   } catch (error) {

@@ -62,6 +62,7 @@
     withPaper,
   } from '../lib/print/sheet.js';
   import { PAPERS, UNITS, fromUnit, toUnit } from '../lib/print/units.js';
+  import { loadPrintSoftProofLut } from '../lib/print-sheet.svelte.js';
   import {
     PROOF_SPACES,
     listProofProfiles,
@@ -75,7 +76,7 @@
     watermarkDefinitionsList,
   } from '../lib/watermark-bridge.js';
 
-  let { onplateasset } = $props();
+  let { onplateasset, provable = false } = $props();
 
   const PAPER_IDS = [...Object.keys(PAPERS), 'custom'];
   const PAGE_BG_SWATCHES = ['#ffffff', '#f5f2eb', '#e6e6e8', '#424246', '#000000'];
@@ -125,7 +126,7 @@
   const profileOptions = $derived.by(() => {
     const rows = [
       { value: '', label: t('print.profilePrinter'), group: '' },
-      ...softProof.profiles.map((profile) => ({
+      ...softProof.profiles.filter((profile) => profile.rgb).map((profile) => ({
         value: profile.id,
         label: profile.name,
         group: t(profile.installed ? 'softProof.installed' : 'softProof.imported'),
@@ -152,6 +153,18 @@
       .then((list) => (watermarkAssets = list ?? []))
       .catch(() => {});
   });
+
+  // A sheet goes out in RGB: a profile for another space is of use to the editor.
+  function takeImported(imported) {
+    const profile = imported.find(({ rgb }) => rgb);
+    if (profile) {
+      set({ output: { profile: profile.id } });
+      return;
+    }
+    // Asked of the writer, which says what it cannot do with it.
+    void loadPrintSoftProofLut({ ...settings.output, profile: imported[0].id, paperWhite: false })
+      .catch((error) => showToast(String(error), 'error'));
+  }
 
   const setFrame = (part, change, gesture) =>
     set({ frame: { ...settings.frame, [part]: { ...settings.frame[part], ...change } } }, gesture);
@@ -629,13 +642,13 @@
           }}
         />
       </div>
-      <Button size="sm" variant="ghost" title={t('softProof.add')} aria-label={t('softProof.add')} onclick={() => void pickProofProfiles((profile) => set({ output: { profile } }))}>
+      <Button size="sm" variant="ghost" title={t('softProof.add')} aria-label={t('softProof.add')} onclick={() => void pickProofProfiles(takeImported)}>
         <MenuIcon name="add" size={13} />
       </Button>
     </div>
     {#if colorManaged}
-      <Checkbox label={t('print.softProofPreview')} checked={desk.softProof} onchange={(event) => (desk.softProof = event.currentTarget.checked)} />
-      {#if desk.softProof && isCustomProfile}
+      <Checkbox label={t('print.softProofPreview')} disabled={!provable} checked={desk.softProof && provable} onchange={(event) => (desk.softProof = event.currentTarget.checked)} />
+      {#if desk.softProof && provable && isCustomProfile}
         <Checkbox label={t('softProof.paperWhite')} checked={desk.paperWhite} onchange={(event) => (desk.paperWhite = event.currentTarget.checked)} />
       {/if}
       {#if isCustomProfile}<p class="note">{t('print.colorDriverNote')}</p>{/if}
