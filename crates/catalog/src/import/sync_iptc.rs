@@ -50,7 +50,8 @@ use crate::error::{CatalogError, Result};
 use crate::iptc::{sanitize_fields, upsert_batch_exact};
 
 use super::sync::{
-    FileBackups, LrcatSyncConflict, LrcatSyncSelection, SyncCategory, backup_once, xmp_write_error,
+    FileBackups, LrcatSyncConflict, LrcatSyncSelection, SyncCategory, backup_file_once,
+    xmp_write_error,
 };
 
 const CHUNK: usize = 5_000;
@@ -69,6 +70,11 @@ pub(super) struct IptcChange {
     contested: BTreeMap<String, Option<String>>,
     local_contested: BTreeMap<String, Option<String>>,
     base_contested: BTreeMap<String, Option<String>>,
+    /// What the sidecar, or the catalog for a photo whose IPTC lives there,
+    /// held at the review: it is written over only while it still does.
+    held: IptcFields,
+    /// See [`LocalIptc::unwritten`].
+    unwritten: IptcFields,
     /// Nothing to write: only records the structured baseline for future syncs.
     adopt_only: bool,
     baseline: IptcFields,
@@ -89,6 +95,9 @@ pub(super) struct IptcSummary {
     pub(super) conflicts: Vec<String>,
     #[serde(default)]
     pub(super) hash: String,
+    /// What RedLnx held of the photos with a change, and what it was to become.
+    #[serde(default)]
+    pub(super) local_hash: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -138,12 +147,26 @@ fn structured_only(fields: &IptcFields) -> IptcFields {
     clean
 }
 
-fn hash_incoming(incoming: &HashMap<i64, IptcFields>, scoped_ids: &[i64]) -> String {
-    fn feed(hasher: &mut Sha256, bytes: impl AsRef<[u8]>) {
-        let bytes = bytes.as_ref();
-        hasher.update((bytes.len() as u64).to_le_bytes());
-        hasher.update(bytes);
+fn feed(hasher: &mut Sha256, bytes: impl AsRef<[u8]>) {
+    let bytes = bytes.as_ref();
+    hasher.update((bytes.len() as u64).to_le_bytes());
+    hasher.update(bytes);
+}
+
+/// The values each change was reviewed on: a conflict is settled for the text
+/// that was on screen, not for one written since.
+fn hash_local(changes: &[IptcChange]) -> Result<String> {
+    let mut hasher = Sha256::new();
+    for change in changes.iter().filter(|change| !change.adopt_only) {
+        feed(&mut hasher, change.external_image_id.to_le_bytes());
+        for values in [&change.write, &change.contested, &change.local_contested] {
+            feed(&mut hasher, serde_json::to_vec(values)?);
+        }
     }
+    Ok(hex::encode(hasher.finalize()))
+}
+
+fn hash_incoming(incoming: &HashMap<i64, IptcFields>, scoped_ids: &[i64]) -> String {
     let mut hasher = Sha256::new();
     for id in scoped_ids {
         feed(&mut hasher, id.to_le_bytes());
@@ -160,42 +183,85 @@ fn hash_incoming(incoming: &HashMap<i64, IptcFields>, scoped_ids: &[i64]) -> Str
     hex::encode(hasher.finalize())
 }
 
+/// The structured IPTC RedLnx has of a photo.
+#[derive(Default)]
+struct LocalIptc {
+    fields: IptcFields,
+    /// The part of `fields` where an update is written: the photo's XMP with
+    /// `write_to_xmp`, else its row in the catalog.
+    held: IptcFields,
+    /// Every field the photo's XMP held last, when no file holds any of them now:
+    /// the photo still shows them, and an update writes them back with its own.
+    unwritten: IptcFields,
+    write_to_xmp: bool,
+    invalid_xmp: bool,
+}
+
+fn embedded_iptc(photo: &Path) -> IptcFields {
+    redlnx_xmp::embedded_packet(photo)
+        .and_then(|packet| redlnx_xmp::read_iptc(&packet).ok())
+        .unwrap_or_default()
+}
+
 /// Reads canonical local structured IPTC for a photo whose `.lrcat` IPTC moved
-/// (or needs first-time baseline resolution). Returns `(local, write_to_xmp, invalid_xmp)`.
-fn read_local_iptc(link: &IptcLinkRow) -> (IptcFields, bool, bool) {
-    let db_structured = link
+/// (or needs first-time baseline resolution).
+fn read_local_iptc(link: &IptcLinkRow) -> LocalIptc {
+    let stored = link
         .local_fields
         .as_ref()
         .map(|Json(fields)| structured_only(fields))
         .unwrap_or_default();
     let raw_path = Path::new(&link.path);
-    let xmp_path = redlnx_xmp::resolve_sidecar_path(raw_path);
+    let content = std::fs::read_to_string(redlnx_xmp::resolve_sidecar_path(raw_path));
     if link.local_in_xmp == Some(true) {
-        return match std::fs::read_to_string(&xmp_path) {
-            Ok(content) => match redlnx_xmp::read_iptc(&content) {
-                Ok(disk) => (structured_only(&disk), true, false),
-                Err(_) => (db_structured, true, true),
-            },
+        let disk = match &content {
+            Ok(content) => redlnx_xmp::read_iptc(content).ok(),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                let embedded = redlnx_xmp::embedded_packet(raw_path)
-                    .and_then(|packet| redlnx_xmp::read_iptc(&packet).ok())
-                    .map(|fields| structured_only(&fields))
-                    .unwrap_or_default();
-                (embedded, true, false)
+                Some(embedded_iptc(raw_path))
             }
-            Err(_) => (db_structured, true, true),
+            Err(_) => None,
+        };
+        if content.is_err() && disk.as_ref().is_some_and(IptcFields::is_empty) {
+            return LocalIptc {
+                fields: stored,
+                unwritten: link
+                    .local_fields
+                    .as_ref()
+                    .map(|Json(fields)| fields.clone())
+                    .unwrap_or_default(),
+                write_to_xmp: true,
+                ..LocalIptc::default()
+            };
+        }
+        let invalid_xmp = disk.is_none();
+        let fields = disk.map_or(stored, |disk| structured_only(&disk));
+        return LocalIptc {
+            held: fields.clone(),
+            fields,
+            write_to_xmp: true,
+            invalid_xmp,
+            ..LocalIptc::default()
         };
     }
-    if xmp_path.exists()
-        && let Ok(content) = std::fs::read_to_string(&xmp_path)
+    if let Ok(content) = content
         && let Ok(disk) = redlnx_xmp::read_iptc(&content)
         && !disk.is_empty()
     {
-        let mut local = db_structured;
-        local.extend(structured_only(&disk));
-        return (local, true, false);
+        let held = structured_only(&disk);
+        let mut fields = stored;
+        fields.extend(held.clone());
+        return LocalIptc {
+            fields,
+            held,
+            write_to_xmp: true,
+            ..LocalIptc::default()
+        };
     }
-    (db_structured, false, false)
+    LocalIptc {
+        held: stored.clone(),
+        fields: stored,
+        ..LocalIptc::default()
+    }
 }
 
 enum FieldOutcome {
@@ -220,7 +286,7 @@ fn resolve_key(
         if invalid_xmp {
             return FieldOutcome::Conflict(incoming.cloned());
         }
-        if local.is_none() || local == base_val {
+        if local == base_val {
             return FieldOutcome::Write(incoming.cloned());
         }
         return FieldOutcome::Conflict(incoming.cloned());
@@ -323,13 +389,21 @@ pub(super) async fn prepare(
                         contested: BTreeMap::new(),
                         local_contested: BTreeMap::new(),
                         base_contested: BTreeMap::new(),
+                        held: IptcFields::new(),
+                        unwritten: IptcFields::new(),
                         adopt_only: true,
                         baseline: IptcFields::new(),
                     });
                     continue;
                 }
 
-                let (local, write_to_xmp, invalid_xmp) = read_local_iptc(link);
+                let LocalIptc {
+                    fields: local,
+                    held,
+                    unwritten,
+                    write_to_xmp,
+                    invalid_xmp,
+                } = read_local_iptc(link);
                 let mut write = BTreeMap::new();
                 let mut contested = BTreeMap::new();
                 let mut local_contested = BTreeMap::new();
@@ -367,6 +441,8 @@ pub(super) async fn prepare(
                     contested,
                     local_contested,
                     base_contested,
+                    held,
+                    unwritten,
                     adopt_only,
                     baseline: incoming.clone(),
                 };
@@ -386,15 +462,16 @@ pub(super) fn summarize(
     changes: &[IptcChange],
     conflicts: &[LrcatSyncConflict],
     hash: String,
-) -> IptcSummary {
-    IptcSummary {
+) -> Result<IptcSummary> {
+    Ok(IptcSummary {
         changed: changes.iter().filter(|change| !change.adopt_only).count(),
         conflicts: conflicts
             .iter()
             .map(|conflict| conflict.id.clone())
             .collect(),
         hash,
-    }
+        local_hash: hash_local(changes)?,
+    })
 }
 
 pub(super) fn verify_summary(fresh: &IptcSummary, reviewed: &IptcSummary) -> Result<()> {
@@ -403,13 +480,19 @@ pub(super) fn verify_summary(fresh: &IptcSummary, reviewed: &IptcSummary) -> Res
             "Lightroom IPTC changed after the sync review; prepare the sync again".to_string(),
         ));
     }
-    if fresh.changed != reviewed.changed || fresh.conflicts != reviewed.conflicts {
-        return Err(CatalogError::Invalid(
-            "RedLnx IPTC metadata changed after the sync review; prepare the sync again"
-                .to_string(),
-        ));
+    if fresh.changed != reviewed.changed
+        || fresh.conflicts != reviewed.conflicts
+        || fresh.local_hash != reviewed.local_hash
+    {
+        return Err(changed_since_review());
     }
     Ok(())
+}
+
+fn changed_since_review() -> CatalogError {
+    CatalogError::Invalid(
+        "RedLnx IPTC metadata changed after the sync review; prepare the sync again".to_string(),
+    )
 }
 
 fn conflict_id(external_global_id: &str) -> String {
@@ -448,6 +531,13 @@ pub(super) struct IptcDecision<'a> {
 impl IptcDecision<'_> {
     fn touches_iptc(&self) -> bool {
         !self.patch.is_empty()
+    }
+
+    /// Whether `now` still holds what the patch was reviewed over, in every field
+    /// the update writes.
+    fn still_over(&self, now: &IptcFields) -> bool {
+        let same = |key: &String| now.get(key) == self.change.held.get(key);
+        self.patch.keys().all(same) && self.change.unwritten.keys().all(same)
     }
 }
 
@@ -500,23 +590,34 @@ pub(super) fn write_sidecars(
         if !decision.change.write_to_xmp || !decision.touches_iptc() {
             continue;
         }
-        backup_once(backups, &decision.change.path)?;
         let raw_path = Path::new(&decision.change.path);
-        let sidecar = redlnx_xmp::resolve_sidecar_path(raw_path);
+        let sidecar = redlnx_xmp::writable_sidecar_path(raw_path);
         let guard = redlnx_common::canonical_io::lock_canonical_path(&sidecar)?;
-        let original = match std::fs::read_to_string(guard.path()) {
-            Ok(content) => Some(content),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(CatalogError::Io(error)),
+        // The one the photo reads now: shared with a namesake until the write.
+        let original = redlnx_xmp::existing_sidecar_path(raw_path)
+            .map(std::fs::read_to_string)
+            .transpose()?;
+        let now = match &original {
+            Some(content) => redlnx_xmp::read_iptc(content).map_err(CatalogError::Invalid)?,
+            None => embedded_iptc(raw_path),
         };
-        let xmp_patch: IptcFields = decision
-            .patch
-            .iter()
-            .map(|(key, value)| (key.clone(), value.clone().unwrap_or_default()))
-            .collect();
+        if !decision.still_over(&sanitize_fields(&now)) {
+            return Err(changed_since_review());
+        }
+        backup_file_once(backups, &sidecar)?;
+        redlnx_xmp::claim_locked(raw_path, &guard)?;
+        backups.wrote(&sidecar)?;
+        let mut xmp_patch = decision.change.unwritten.clone();
+        xmp_patch.extend(
+            decision
+                .patch
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone().unwrap_or_default())),
+        );
         redlnx_xmp::XmpWriter::new()
             .write_iptc_locked(&guard, raw_path, original, &xmp_patch)
             .map_err(xmp_write_error)?;
+        backups.wrote(&sidecar)?;
         let written = std::fs::read_to_string(guard.path())?;
         let parsed = redlnx_xmp::read_iptc(&written).map_err(CatalogError::Invalid)?;
         decision.written_xmp_fields = Some(sanitize_fields(&parsed));
@@ -551,11 +652,19 @@ pub(super) async fn apply_db(
     let mut prior_rows: HashMap<Uuid, (IptcFields, bool)> =
         HashMap::with_capacity(touched_assets.len());
     for chunk in touched_assets.chunks(CHUNK) {
-        let rows: Vec<(Uuid, Json<IptcFields>, bool)> =
-            sqlx::query_as("SELECT asset_id, fields, in_xmp FROM iptc WHERE asset_id = ANY($1)")
-                .bind(chunk)
-                .fetch_all(&mut *tx)
-                .await?;
+        // Held to the commit, with the photos themselves: a row not there yet can
+        // then not be added by an edit between the comparison and the update.
+        sqlx::query("SELECT id FROM asset WHERE id = ANY($1) ORDER BY id FOR UPDATE")
+            .bind(chunk)
+            .execute(&mut *tx)
+            .await?;
+        let rows: Vec<(Uuid, Json<IptcFields>, bool)> = sqlx::query_as(
+            "SELECT asset_id, fields, in_xmp FROM iptc WHERE asset_id = ANY($1) \
+             ORDER BY asset_id FOR UPDATE",
+        )
+        .bind(chunk)
+        .fetch_all(&mut *tx)
+        .await?;
         prior_rows.extend(
             rows.into_iter()
                 .map(|(id, Json(fields), in_xmp)| (id, (fields, in_xmp))),
@@ -595,6 +704,12 @@ pub(super) async fn apply_db(
         }
         let touched = decision.touches_iptc();
         let prior = prior_rows.get(&decision.change.asset_id);
+        if touched && !decision.change.write_to_xmp {
+            let (fields, in_xmp) = prior.cloned().unwrap_or_default();
+            if in_xmp || !decision.still_over(&sanitize_fields(&fields)) {
+                return Err(changed_since_review());
+            }
+        }
         undo.push(IptcUndo {
             external_image_id: decision.change.external_image_id,
             asset_id: decision.change.asset_id,

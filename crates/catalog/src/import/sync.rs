@@ -288,6 +288,21 @@ pub(super) struct FileBackup {
     existed: bool,
     #[serde(deserialize_with = "prior_bytes::deserialize")]
     prior: Option<Vec<u8>>,
+    /// What the apply left there last, which tells it from an edit made since;
+    /// `None` while it has written nothing.
+    #[serde(skip)]
+    left: Option<Contents>,
+}
+
+/// The hash of a file, `None` for one that is not there.
+type Contents = Option<blake3::Hash>;
+
+fn contents_of(path: &Path) -> std::io::Result<Contents> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(Some(blake3::hash(&bytes))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 mod prior_bytes {
@@ -315,7 +330,27 @@ mod prior_bytes {
 #[derive(Default)]
 pub(super) struct FileBackups {
     files: Vec<FileBackup>,
-    paths: HashSet<String>,
+    /// The place of each in `files`.
+    paths: HashMap<String, usize>,
+}
+
+impl FileBackups {
+    /// Called after every write of a file backed up here.
+    pub(super) fn wrote(&mut self, path: &Path) -> Result<()> {
+        if let Some(index) = self.paths.get(&*path.to_string_lossy()) {
+            self.files[*index].left = Some(contents_of(path)?);
+        }
+        Ok(())
+    }
+
+    /// The files the apply did write.
+    fn written(&self) -> Vec<FileBackup> {
+        self.files
+            .iter()
+            .filter(|backup| backup.left.is_some())
+            .cloned()
+            .collect()
+    }
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -519,7 +554,7 @@ impl Store {
         counts.conflicts += exif_conflicts.len();
         conflicts.extend(exif_conflicts);
         drop(exif_changes);
-        let iptc_summary = sync_iptc::summarize(&iptc_changes, &iptc_conflicts, iptc_hash);
+        let iptc_summary = sync_iptc::summarize(&iptc_changes, &iptc_conflicts, iptc_hash)?;
         counts.metadata_changes += iptc_summary.changed;
         counts.conflicts += iptc_conflicts.len();
         conflicts.extend(iptc_conflicts);
@@ -644,11 +679,13 @@ impl Store {
                 cancelled()?;
                 if let Some(incoming) = applied_metadata(selection, change) {
                     backup_once(&mut backups, &change.path)?;
-                    write_metadata(&change.path, incoming)?;
+                    let sidecar = write_metadata(&change.path, incoming)?;
+                    backups.wrote(&sidecar)?;
                 }
                 if let Some(written) = applied_develop(selection, change) {
                     backup_once(&mut backups, &change.path)?;
-                    write_develop(&change.path, written, change.exif_orientation)?;
+                    let sidecar = write_develop(&change.path, written, change.exif_orientation)?;
+                    backups.wrote(&sidecar)?;
                 }
             }
             let mut iptc_decisions = sync_iptc::decide(&iptc_changes, selection);
@@ -779,7 +816,7 @@ impl Store {
                 exif: exif_undo,
                 iptc: iptc_undo,
             };
-            insert_file_backups(&mut tx, run_id, &backups.files).await?;
+            insert_file_backups(&mut tx, run_id, &backups.written()).await?;
             sqlx::query(
                 "UPDATE lrcat_sync_run SET status = 'applied', applied_ts = now(), result = $2 \
                  WHERE id = $1 AND status = 'prepared'",
@@ -808,10 +845,10 @@ impl Store {
                 } else {
                     "failed"
                 };
-                let error = match restore_files(&backups.files) {
+                let error = match restore_files(&backups.written()) {
                     Ok(()) => error,
                     Err(restore_error) => CatalogError::Invalid(format!(
-                        "{error}; canonical file rollback also failed: {restore_error}"
+                        "{error}; files not rolled back: {restore_error}"
                     )),
                 };
                 let _ = close_run(&self.pool, run_id, status, &error).await;
@@ -858,6 +895,7 @@ impl Store {
                 path,
                 existed: prior.is_some(),
                 prior,
+                left: None,
             }));
         for asset in &undo.assets {
             restore_optional_flags(&mut tx, asset.asset_id, asset.prior_flags).await?;
@@ -1671,7 +1709,7 @@ async fn ensure_local_plan_is_fresh(
             sync_iptc::prepare(pool, plan.source_id, Path::new(&plan.source_path), snapshot)
                 .await?;
         sync_iptc::verify_summary(
-            &sync_iptc::summarize(&changes, &conflicts, hash),
+            &sync_iptc::summarize(&changes, &conflicts, hash)?,
             &plan.iptc_summary,
         )?;
         changes
@@ -1838,22 +1876,25 @@ async fn load_asset_undo(
 }
 
 pub(super) fn backup_once(backups: &mut FileBackups, raw_path: &str) -> Result<()> {
-    let path = redlnx_xmp::resolve_sidecar_path(Path::new(raw_path));
-    backup_file_once(backups, &path)
+    let path = redlnx_xmp::writable_sidecar_path(Path::new(raw_path));
+    backup_file_once(backups, &path)?;
+    redlnx_xmp::claim_sidecar(Path::new(raw_path))?;
+    backups.wrote(&path)
 }
 
 pub(super) fn backup_file_once(backups: &mut FileBackups, path: &Path) -> Result<()> {
     let path_text = path.to_string_lossy().into_owned();
-    if backups.paths.contains(&path_text) {
+    if backups.paths.contains_key(&path_text) {
         return Ok(());
     }
     let existed = path.exists();
     let prior = existed.then(|| std::fs::read(path)).transpose()?;
-    backups.paths.insert(path_text.clone());
+    backups.paths.insert(path_text.clone(), backups.files.len());
     backups.files.push(FileBackup {
         path: path_text,
         existed,
         prior,
+        left: None,
     });
     Ok(())
 }
@@ -1891,15 +1932,17 @@ async fn insert_file_backups(
     Ok(())
 }
 
-fn write_metadata(raw_path: &str, state: &LrcatMetadataState) -> Result<()> {
+fn write_metadata(raw_path: &str, state: &LrcatMetadataState) -> Result<PathBuf> {
+    let sidecar = redlnx_xmp::claim_sidecar(Path::new(raw_path))?;
     redlnx_xmp::XmpWriter::new()
         .write_rating_label_pick(
-            &redlnx_xmp::resolve_sidecar_path(Path::new(raw_path)),
+            &sidecar,
             state.rating.unwrap_or_default(),
             state.label.as_deref(),
             Some(state.pick_status.unwrap_or_default()),
         )
-        .map_err(xmp_write_error)
+        .map_err(xmp_write_error)?;
+    Ok(sidecar)
 }
 
 pub(super) fn xmp_write_error(error: redlnx_common::PhotoStyleError) -> CatalogError {
@@ -1913,7 +1956,7 @@ fn write_develop(
     raw_path: &str,
     value: Option<&serde_json::Value>,
     exif_orientation: Option<u16>,
-) -> Result<()> {
+) -> Result<PathBuf> {
     let adjustments = match value {
         Some(value) => serde_json::from_value::<DevelopSettings>(
             value.get("adjustments").cloned().ok_or_else(|| {
@@ -1922,14 +1965,13 @@ fn write_develop(
         )?,
         None => DevelopSettings::default(),
     };
+    let sidecar = redlnx_xmp::claim_sidecar(Path::new(raw_path))?;
     redlnx_xmp::XmpWriter::new()
         .with_render_version(None)
         .with_orientation(exif_orientation)
-        .write(
-            &redlnx_xmp::resolve_sidecar_path(Path::new(raw_path)),
-            &adjustments,
-        )
-        .map_err(xmp_write_error)
+        .write(&sidecar, &adjustments)
+        .map_err(xmp_write_error)?;
+    Ok(sidecar)
 }
 
 async fn upsert_flags(tx: &mut PgConnection, asset_id: Uuid, flags: i32) -> Result<()> {
@@ -2041,10 +2083,21 @@ async fn restore_optional_develop(
     upsert_develop(tx, variant_id, value).await
 }
 
+/// Puts the files back. One that is no longer as the apply left it was edited
+/// since: it stays, and is named.
 fn restore_files(backups: &[FileBackup]) -> Result<()> {
     let mut failures = Vec::new();
     for backup in backups.iter().rev() {
         let path = Path::new(&backup.path);
+        if let Some(left) = backup.left
+            && contents_of(path).ok() != Some(left)
+        {
+            failures.push(format!(
+                "{}: edited while the sync ran, kept as it is",
+                path.display()
+            ));
+            continue;
+        }
         if backup.existed {
             if let Some(bytes) = &backup.prior
                 && let Err(error) = redlnx_common::canonical_io::atomic_write_canonical(path, bytes)

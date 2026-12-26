@@ -555,6 +555,7 @@ pub(super) async fn apply(
                         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                         Err(error) => return Err(error.into()),
                     }
+                    backups.wrote(&path)?;
                 }
                 sqlx::query("UPDATE collection SET parent_id = NULL WHERE parent_id = $1")
                     .bind(change.collection_id)
@@ -675,7 +676,8 @@ async fn write_desired_file(
             sort_index: previous.as_ref().map_or(0, |file| file.sort_index),
             style: previous.map(|file| file.style).unwrap_or_default(),
         },
-    )
+    )?;
+    backups.wrote(&path)
 }
 
 async fn members_for_assets(
