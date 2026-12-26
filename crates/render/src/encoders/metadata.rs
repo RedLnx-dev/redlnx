@@ -119,10 +119,26 @@ pub(crate) fn credit_from_packet(exif: &mut ExifMetadata, packet: Option<&[u8]>)
     }
 }
 
-/// Assemble export EXIF and XMP metadata from the source file, its sidecar
-/// (when present) and optional catalog-only IPTC fields (`in_xmp = false`).
+/// Most a JPEG holds of a packet, less what an edit adds: it takes one segment.
+const LARGEST_PACKET: usize = 60 * 1024;
+
+/// The packet inside `photo`, for one that has no sidecar. An editor can leave in
+/// it a history too long for an export to carry: of such a one go the IPTC fields.
+fn embedded_xmp(photo: &std::path::Path) -> Option<String> {
+    let packet = redlnx_xmp::embedded_packet(photo)?;
+    if packet.len() <= LARGEST_PACKET {
+        return Some(packet);
+    }
+    let fields = redlnx_xmp::read_iptc(&packet).ok()?;
+    redlnx_xmp::apply_iptc_to_packet(None, &fields).ok()
+}
+
+/// Assemble export EXIF and XMP metadata from the source file, its sidecar (the
+/// packet inside the file without one) and optional catalog-only IPTC fields
+/// (`in_xmp = false`).
 ///
-/// A field the sidecar holds wins; the catalog's fill in the ones it does not.
+/// A field the sidecar holds wins; the catalog's fill in the ones it does not,
+/// and stand over the packet inside the file, which the catalog has read.
 /// Location privacy stripping runs downstream in [`xmp_packet`] and
 /// [`exif_fields`], identically for sidecar and catalog-sourced fields.
 pub fn build_export_metadata(
@@ -133,9 +149,11 @@ pub fn build_export_metadata(
     let sidecar =
         redlnx_xmp::existing_sidecar_path(raw_path).and_then(|path| std::fs::read(path).ok());
     let xmp = match (sidecar, catalog_iptc.filter(|fields| !fields.is_empty())) {
-        (None, Some(fields)) => redlnx_xmp::apply_iptc_to_packet(None, fields)
-            .map(String::into_bytes)
-            .ok(),
+        (None, None) => embedded_xmp(raw_path).map(String::into_bytes),
+        (None, Some(fields)) => embedded_xmp(raw_path)
+            .and_then(|packet| redlnx_xmp::apply_iptc_to_packet(Some(&packet), fields).ok())
+            .or_else(|| redlnx_xmp::apply_iptc_to_packet(None, fields).ok())
+            .map(String::into_bytes),
         (Some(bytes), Some(fields)) => {
             let merged = std::str::from_utf8(&bytes).ok().and_then(|text| {
                 let mut missing = fields.clone();

@@ -269,8 +269,8 @@ pub(super) async fn run_request(
     let any_embed_metadata = targets
         .iter()
         .any(|target| target.embed_metadata.unwrap_or(true));
-    let catalog_iptc = if any_embed_metadata {
-        match super::raster_export::catalog_iptc_for_paths(&photos).await {
+    let stored_iptc = if any_embed_metadata || watermark_name.is_some() {
+        match super::raster_export::stored_iptc_for_paths(&photos).await {
             Ok(iptc) => iptc,
             Err(error) => {
                 control().set_running(false);
@@ -335,7 +335,7 @@ pub(super) async fn run_request(
                     catalog: catalog_develops,
                     variants: variant_develops,
                 },
-                catalog_iptc,
+                stored_iptc,
                 denoise,
                 existing_files,
                 collision_suffix,
@@ -520,7 +520,7 @@ fn run_multi(
     seam: SeamVersion,
     watermark_name: Option<String>,
     develops: Develops,
-    catalog_iptc: HashMap<String, redlnx_xmp::IptcFields>,
+    stored_iptc: HashMap<String, redlnx_catalog::StoredIptc>,
     denoise: bool,
     existing_files: ExistingFilesPolicy,
     collision_suffix: Option<String>,
@@ -666,15 +666,13 @@ fn run_multi(
         let xmp_arg: Option<&Path> = variant.is_none().then_some(xmp.as_path());
         let catalog_develop = variant.or_else(|| catalog_develops.get(raw_str));
         let date = capture_date(exif.date_taken.as_deref());
-        let any_embed = plans.iter().any(|plan| plan.metadata.is_none());
-        let built_metadata = any_embed.then(|| {
-            redlnx_render::encoders::metadata::build_export_metadata(
-                raw,
-                exif.clone(),
-                catalog_iptc.get(raw_str),
-            )
+        let quoted = plans.iter().any(|plan| {
+            plan.metadata.is_none() || plan.watermark_request(selected.as_ref()).wants_mark()
         });
-        let embed_exif = built_metadata
+        let built_metadata = quoted.then(|| {
+            super::raster_export::photo_metadata(raw, exif.clone(), stored_iptc.get(raw_str))
+        });
+        let credited_exif = built_metadata
             .as_ref()
             .and_then(|metadata| metadata.exif.as_ref())
             .unwrap_or(&exif);
@@ -700,12 +698,7 @@ fn run_multi(
             };
             wait_while_paused();
             let photo_ctx = WatermarkContext {
-                photo: Some(raw),
-                exif: if plan.metadata.is_none() {
-                    embed_exif
-                } else {
-                    &exif
-                },
+                exif: credited_exif,
                 source_stem: stem,
                 date: &date,
             };

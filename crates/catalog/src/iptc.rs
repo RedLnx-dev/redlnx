@@ -473,29 +473,31 @@ impl Store {
         Ok(out)
     }
 
-    /// Catalog-only IPTC fields (`in_xmp = false`) for every requested path, in
-    /// one batch query for an export run. Keyed by the caller's path strings.
-    pub async fn catalog_only_iptc_for_paths(
+    /// What the catalog holds of every requested path, in one batch query for an
+    /// export run. Keyed by the caller's path strings.
+    pub async fn stored_iptc_for_paths(
         &self,
         paths: &[String],
-    ) -> Result<HashMap<String, IptcFields>> {
+    ) -> Result<HashMap<String, StoredIptc>> {
         if paths.is_empty() {
             return Ok(HashMap::new());
         }
         let canonical: Vec<String> = paths.iter().map(|path| canonical_path_text(path)).collect();
-        let rows: Vec<(String, Json<IptcFields>)> = sqlx::query_as(
-            "SELECT f.path, i.fields \
+        let rows: Vec<(String, Json<IptcFields>, bool)> = sqlx::query_as(
+            "SELECT f.path, i.fields, i.in_xmp \
              FROM file f \
              JOIN iptc i ON i.asset_id = f.asset_id \
-             WHERE f.path = ANY($1) AND NOT i.in_xmp AND i.fields <> '{}'::jsonb",
+             WHERE f.path = ANY($1) AND i.fields <> '{}'::jsonb",
         )
         .bind(&canonical)
         .fetch_all(&self.pool)
         .await?;
-        let by_canonical: HashMap<String, IptcFields> = rows
-            .into_iter()
-            .map(|(path, Json(fields))| (path, fields))
-            .collect();
+        let keyed = |rows: Vec<(String, Json<IptcFields>, bool)>| -> HashMap<String, StoredIptc> {
+            rows.into_iter()
+                .map(|(path, Json(fields), in_xmp)| (path, StoredIptc { fields, in_xmp }))
+                .collect()
+        };
+        let by_canonical = keyed(rows);
         let mut resolved = HashMap::with_capacity(by_canonical.len());
         let mut unmatched_non_ascii = Vec::new();
         for (requested, canon) in paths.iter().zip(&canonical) {
@@ -512,20 +514,17 @@ impl Store {
                 .iter()
                 .map(|(_, canon)| (*canon).clone())
                 .collect();
-            let nfc_rows: Vec<(String, Json<IptcFields>)> = sqlx::query_as(
-                "SELECT u.requested, i.fields \
+            let nfc_rows: Vec<(String, Json<IptcFields>, bool)> = sqlx::query_as(
+                "SELECT u.requested, i.fields, i.in_xmp \
                  FROM unnest($1::text[]) AS u(requested) \
                  JOIN file f ON normalize(f.path, NFC) = normalize(u.requested, NFC) \
                  JOIN iptc i ON i.asset_id = f.asset_id \
-                 WHERE NOT i.in_xmp AND i.fields <> '{}'::jsonb",
+                 WHERE i.fields <> '{}'::jsonb",
             )
             .bind(&needles)
             .fetch_all(&self.pool)
             .await?;
-            let by_canon: HashMap<String, IptcFields> = nfc_rows
-                .into_iter()
-                .map(|(canon, Json(fields))| (canon, fields))
-                .collect();
+            let by_canon = keyed(nfc_rows);
             for (requested, canon) in unmatched_non_ascii {
                 if let Some(fields) = by_canon.get(canon) {
                     resolved.insert(requested.clone(), fields.clone());

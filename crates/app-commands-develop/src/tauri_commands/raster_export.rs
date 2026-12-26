@@ -95,8 +95,8 @@ pub async fn export_processed_photos(
     let _plugin_run = redlnx_app::plugins::begin_export(!plugins.is_empty());
     let denoise = denoise.unwrap_or(false);
     let catalog_develops = catalog_develops_for_paths(&photos).await?;
-    let catalog_iptc = if embed_metadata.unwrap_or(true) {
-        catalog_iptc_for_paths(&photos).await?
+    let stored_iptc = if embed_metadata.unwrap_or(true) || watermark_name.is_some() {
+        stored_iptc_for_paths(&photos).await?
     } else {
         HashMap::new()
     };
@@ -138,7 +138,7 @@ pub async fn export_processed_photos(
                 existing_files.unwrap_or_default(),
                 collision_suffix,
                 catalog_develops,
-                catalog_iptc,
+                stored_iptc,
             )
         },
     )
@@ -179,7 +179,7 @@ pub async fn render_for_editor(app: AppHandle, photo: String) -> Result<String, 
     redlnx_app::plugins::reset_cancel();
     let catalog_develops = catalog_develops_for_paths(std::slice::from_ref(&photo)).await?;
     // The copy takes its place in the library by the date it carries.
-    let catalog_iptc = catalog_iptc_for_paths(std::slice::from_ref(&photo)).await?;
+    let stored_iptc = stored_iptc_for_paths(std::slice::from_ref(&photo)).await?;
     let cache_dir = app
         .path()
         .app_cache_dir()
@@ -212,7 +212,7 @@ pub async fn render_for_editor(app: AppHandle, photo: String) -> Result<String, 
                 ExistingFilesPolicy::Overwrite,
                 None,
                 catalog_develops,
-                catalog_iptc,
+                stored_iptc,
             )
         },
     )
@@ -274,19 +274,34 @@ pub fn cancel_raster_export() -> bool {
     true
 }
 
-/// Load catalog-only IPTC fields (`in_xmp = false`) for every photo of an
-/// export run in one batch query.
-pub(super) async fn catalog_iptc_for_paths(
+/// What the catalog holds of the IPTC of every photo of an export run, in one
+/// batch query.
+pub(super) async fn stored_iptc_for_paths(
     photos: &[String],
-) -> Result<HashMap<String, redlnx_xmp::IptcFields>, String> {
+) -> Result<HashMap<String, redlnx_catalog::StoredIptc>, String> {
     if photos.is_empty() {
         return Ok(HashMap::new());
     }
     let pool = super::library::library_pool().await?;
     redlnx_catalog::Store::new(pool)
-        .catalog_only_iptc_for_paths(photos)
+        .stored_iptc_for_paths(photos)
         .await
         .map_err(|error| format!("failed to resolve catalog IPTC for export: {error}"))
+}
+
+/// The metadata an export of `photo` carries, which are also what its mark
+/// quotes: the photo's files and what the catalog holds beside them, with the
+/// precedence the IPTC panel shows them in.
+pub(super) fn photo_metadata(
+    photo: &Path,
+    exif: redlnx_common::ExifMetadata,
+    stored: Option<&redlnx_catalog::StoredIptc>,
+) -> ExportMetadata {
+    redlnx_render::encoders::metadata::build_export_metadata(
+        photo,
+        exif,
+        redlnx_app::iptc_authoring::standing(photo, stored),
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -309,7 +324,7 @@ pub(super) fn run_export(
     existing_files: ExistingFilesPolicy,
     collision_suffix: Option<String>,
     catalog_develops: HashMap<String, redlnx_catalog::ImportedDevelop>,
-    catalog_iptc: HashMap<String, redlnx_xmp::IptcFields>,
+    stored_iptc: HashMap<String, redlnx_catalog::StoredIptc>,
 ) -> Result<(ExportResult, Vec<(String, DenoisePlaneOutcome)>), String> {
     if let Some(missing) = photos.iter().map(Path::new).find(|path| !path.is_file()) {
         return Err(super::library_file_ops::source_missing_error(missing));
@@ -467,22 +482,14 @@ pub(super) fn run_export(
         photo_options.lens_profile =
             redlnx_engine::lens_profile::resolve_for_source(raw, &exif, 3.0 / 2.0, None)
                 .map(|(_, correction)| correction);
-        if photo_options.metadata.is_none() {
-            photo_options.metadata =
-                Some(redlnx_render::encoders::metadata::build_export_metadata(
-                    raw,
-                    exif.clone(),
-                    catalog_iptc.get(raw_str),
-                ));
-        }
-        let watermark_exif = photo_options
-            .metadata
+        let own_metadata = (photo_options.metadata.is_none() || watermark_request.wants_mark())
+            .then(|| photo_metadata(raw, exif.clone(), stored_iptc.get(raw_str)));
+        let watermark_exif = own_metadata
             .as_ref()
             .and_then(|metadata| metadata.exif.as_ref())
             .unwrap_or(&exif);
         let date = super::watermark::capture_date(exif.date_taken.as_deref());
         let photo_ctx = WatermarkContext {
-            photo: Some(raw),
             exif: watermark_exif,
             source_stem: raw.file_stem().and_then(|name| name.to_str()).unwrap_or(""),
             date: &date,
@@ -506,6 +513,9 @@ pub(super) fn run_export(
                     .map(|(_, correction)| correction);
                 }
                 photo_options.watermark = spec;
+                if photo_options.metadata.is_none() {
+                    photo_options.metadata.clone_from(&own_metadata);
+                }
                 // Write via a partial file so overwrite is atomic across OSes
                 // and a mid-export cancel never deletes a pre-existing file.
                 write_atomic(&out, |partial| {

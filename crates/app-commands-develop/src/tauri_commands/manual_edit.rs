@@ -1319,11 +1319,11 @@ impl ManualExportEncoding {
 }
 
 /// The mark this export carries, through the one gate every export path uses.
-/// EXIF is read only when a mark was actually selected.
 fn resolve_export_watermark(
     photo_path: &Path,
     watermark_name: Option<&str>,
     encoding: ManualExportEncoding,
+    metadata: &redlnx_render::ExportMetadata,
 ) -> Result<Option<redlnx_render::watermark::WatermarkSpec>, String> {
     use crate::tauri_commands::watermark::{WatermarkContext, WatermarkRequest};
 
@@ -1333,10 +1333,9 @@ fn resolve_export_watermark(
         return Ok(None);
     }
     crate::tauri_commands::watermark::gate_run(&request, "watermark")?;
-    let exif = RawProcessor::new().extract_exif_metadata(photo_path);
+    let exif = metadata.exif.clone().unwrap_or_default();
     let date = crate::tauri_commands::watermark::capture_date(exif.date_taken.as_deref());
     let ctx = WatermarkContext {
-        photo: Some(photo_path),
         exif: &exif,
         source_stem: photo_path
             .file_stem()
@@ -1515,6 +1514,9 @@ pub async fn export_current_jpg(
     let nr_plan = state.nr_plan();
     let mask_placement = state.collateral_placement().ok();
     let claim_cancel = cancel.clone();
+    let photo_key = photo_path.to_string_lossy().into_owned();
+    let stored_iptc =
+        super::raster_export::stored_iptc_for_paths(std::slice::from_ref(&photo_key)).await?;
 
     let (written, bytes) = tauri::async_runtime::spawn_blocking(move || {
         redlnx_render::export_cancel::scope(cancel, move || {
@@ -1566,8 +1568,17 @@ pub async fn export_current_jpg(
                 post_luts.push(pack.post_lut());
             }
 
-            let watermark =
-                resolve_export_watermark(&photo_path, watermark_name.as_deref(), encoding)?;
+            let own_metadata = super::raster_export::photo_metadata(
+                &photo_path,
+                RawProcessor::new().extract_exif_metadata(&photo_path),
+                stored_iptc.get(&photo_key),
+            );
+            let watermark = resolve_export_watermark(
+                &photo_path,
+                watermark_name.as_deref(),
+                encoding,
+                &own_metadata,
+            )?;
             let mut options = RenderOptions {
                 format: OutputFormat::Jpeg,
                 quality: 92,
@@ -1589,6 +1600,9 @@ pub async fn export_current_jpg(
                 nr_plan: Some(nr_plan),
             };
             encoding.apply_to(&mut options);
+            if options.metadata.is_none() {
+                options.metadata = Some(own_metadata);
+            }
             // The photo's one reservation, as a batch photo takes it.
             let memory = redlnx_app::export_budget::estimate_photo_memory(
                 &photo_path,

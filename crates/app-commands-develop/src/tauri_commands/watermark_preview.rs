@@ -109,7 +109,6 @@ pub async fn watermark_preview(
         );
         let exif = sample_exif();
         let ctx = WatermarkContext {
-            photo: None,
             exif: &exif,
             source_stem: "DSCF1234",
             date: "2026-08-10",

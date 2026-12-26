@@ -169,9 +169,8 @@ pub fn watermark_library_import(source_path: String) -> Result<String, String> {
 }
 
 pub struct WatermarkContext<'a> {
-    /// The photo itself, whose sidecar may say its copyright; `None` for a
-    /// sample.
-    pub photo: Option<&'a Path>,
+    /// Credited as the export's own metadata are (`photo_metadata`), so that a
+    /// mark and the file it is on never name two owners.
     pub exif: &'a ExifMetadata,
     pub source_stem: &'a str,
     /// EXIF capture date already normalized to `YYYY-MM-DD`, or empty.
@@ -200,20 +199,12 @@ pub fn capture_date(date_taken: Option<&str>) -> String {
 /// Tokens: `{copyright}` `{date}` `{year}` `{name}`. An unknown token is left
 /// verbatim so a typo shows up in the export instead of eating the text.
 pub fn expand_template(template: &str, ctx: &WatermarkContext) -> String {
-    // Read only for a mark that shows it.
-    let own = ctx
-        .photo
-        .filter(|_| template.contains("{copyright}"))
-        .and_then(redlnx_app::iptc_authoring::sidecar_copyright);
-    let copyright = own
+    let copyright = ctx
+        .exif
+        .copyright
         .as_deref()
-        .or_else(|| {
-            ctx.exif
-                .copyright
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-        })
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
         .or_else(|| {
             ctx.exif
                 .raw_tags

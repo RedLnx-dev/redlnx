@@ -156,12 +156,16 @@ pub fn unread_fields(photo: &Path) -> Option<IptcFields> {
     Some(xmp_fields(photo).map_or_else(|_| IptcFields::new(), |(fields, _)| fields))
 }
 
-/// The copyright of the photo's sidecar, which stands over the one the camera
-/// wrote; `None` when no sidecar says one.
-pub fn sidecar_copyright(photo: &Path) -> Option<String> {
-    let sidecar = redlnx_xmp::existing_sidecar_path(photo)?;
-    let content = std::fs::read_to_string(sidecar).ok()?;
-    read_iptc(&content).ok()?.remove("copyright")
+/// The stored fields that count beside what the photo's files hold, as [`shown`]
+/// has them: the ones the catalog alone holds, and the ones an XMP held last of a
+/// photo with none left.
+pub fn standing<'a>(photo: &Path, stored: Option<&'a StoredIptc>) -> Option<&'a IptcFields> {
+    let stored = stored?;
+    let unheld = || {
+        redlnx_xmp::existing_sidecar_path(photo).is_none()
+            && xmp_fields(photo).is_ok_and(|(held, _)| held.is_empty())
+    };
+    (!stored.in_xmp || unheld()).then_some(&stored.fields)
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize)]
