@@ -29,7 +29,7 @@
   // layer, which is what makes a conflict visible before anything is pressed.
   import { onMount } from 'svelte';
   import KeyCap from '../atoms/KeyCap.svelte';
-  import { KEYBOARD_BLOCKS, KEY_BY_CODE } from '../lib/keyboard-layout.js';
+  import { KEYBOARD_BLOCKS } from '../lib/keyboard-layout.js';
   import { actionsForShortcut, formatShortcut, listActions, subscribeShortcuts } from '../lib/shortcut-bridge.js';
   import { t } from '../lib/i18n.js';
 
@@ -78,28 +78,24 @@
     return found;
   });
 
-  // The legend, never formatShortcut: the map claims physical positions, so a
-  // selected Slash under Shift reads "Shift + /" and not the layout's "?".
-  const selectedLegend = $derived.by(() => {
-    if (!selectedCode) return '';
-    const parts = LAYERS.filter((entry) => layer[entry.name]).map((entry) => entry.label);
-    parts.push(KEY_BY_CODE.get(selectedCode)?.label ?? selectedCode);
-    return parts.join(' + ');
+  // Everything on each physical key in this context, whatever its modifiers.
+  const onKey = $derived.by(() => {
+    const found = new Map();
+    for (const action of byId.values()) {
+      if (!action.shortcut || action.hidden || (action.context !== context && action.context !== 'global')) continue;
+      const code = action.shortcut.split('+').at(-1);
+      found.set(code, [...(found.get(code) ?? []), action]);
+    }
+    return found;
   });
-
-  const selectedActions = $derived(
-    selectedCode ? (occupancy.get(selectedCode) ?? []).map((id) => byId.get(id)).filter(Boolean) : [],
-  );
+  const selectedActions = $derived(onKey.get(selectedCode) ?? []);
 
   function stateOf(key) {
     if (capturedShortcut && capturedShortcut === shortcutOf(key.code)) return 'capturing';
     const ids = occupancy.get(key.code);
-    if (!ids) return 'free';
-    return ids.length > 1 ? 'conflict' : 'busy';
-  }
-
-  function isHold(key) {
-    return (occupancy.get(key.code) ?? []).some((id) => byId.get(id)?.kind === 'hold');
+    if (!ids) return onKey.has(key.code) ? 'other' : 'free';
+    // The brush in hand may share a key with what it does the rest of the time.
+    return ids.filter((id) => !byId.get(id)?.inHand).length > 1 ? 'conflict' : 'busy';
   }
 
   function layerName(modifier) {
@@ -131,7 +127,23 @@
         >{entry.label}</button>
       {/each}
     </div>
-    <span class="map-note">{t('shortcuts.mapPhysical')}</span>
+    <div class="map-active" aria-live="polite">
+      {#if !selectedCode}
+        <span class="map-hint">{t('shortcuts.mapSelectKey')}</span>
+      {:else}
+        {#each selectedActions as action (action.id)}
+          <span class="map-action">
+            <KeyCap label={formatShortcut(action.shortcut)} />
+            {t(action.labelKey)}
+            {#if onrebind}
+              <button type="button" class="map-rebind" onclick={() => onrebind(action)}>{t('shortcuts.mapRebind')}</button>
+            {/if}
+          </span>
+        {:else}
+          <span class="map-hint">{t('shortcuts.mapKeyFree')}</span>
+        {/each}
+      {/if}
+    </div>
   </header>
 
   <div class="map-blocks">
@@ -148,7 +160,6 @@
                   label={key.label}
                   width={key.width}
                   state={key.modifier ? 'free' : stateOf(key)}
-                  hold={!key.modifier && isHold(key)}
                   selected={key.modifier ? Boolean(layer[layerName(key.modifier)]) : selectedCode === key.code}
                   onclick={() => press(key)}
                 />
@@ -158,33 +169,6 @@
         {/each}
       </div>
     {/each}
-  </div>
-
-  <div class="map-active">
-    <h4>{t('shortcuts.mapActiveKey')}</h4>
-    {#if !selectedCode}
-      <p>{t('shortcuts.mapSelectKey')}</p>
-    {:else}
-      <p class="map-active-key">{selectedLegend}</p>
-      {#if !selectedActions.length}
-        <p>{t('shortcuts.mapKeyFree')}</p>
-      {:else}
-        <ul>
-          {#each selectedActions as action (action.id)}
-            <li>
-              <span>{t(action.labelKey)}</span>
-              <small>{t(`shortcuts.contexts.${action.context}`)}</small>
-              {#if action.kind === 'hold'}<small class="map-hold">{t('shortcuts.mapHold')}</small>{/if}
-              {#if onrebind}
-                <button type="button" class="map-rebind" onclick={() => onrebind(action.id)}>
-                  {t('shortcuts.mapRebind')}
-                </button>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    {/if}
   </div>
 </section>
 
@@ -222,10 +206,23 @@
   .map-layer:disabled {
     cursor: default;
   }
-  .map-note {
+  .map-active {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3xs) var(--space-sm);
+    min-height: var(--space-lg);
+    font-size: var(--fs-xs);
+  }
+  .map-action {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    color: var(--text);
+  }
+  .map-hint {
     color: var(--text-muted);
-    font-size: var(--fs-2xs);
-    text-align: right;
   }
   .map-blocks {
     display: flex;
@@ -245,61 +242,7 @@
   .map-gap {
     flex: var(--keycap-width) 1 0;
   }
-  .map-active {
-    display: grid;
-    gap: var(--space-2xs);
-    padding: var(--space-xs) var(--space-sm);
-    background: var(--bg-input);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-  h4 {
-    margin: 0;
-    color: var(--primary);
-    font: 700 var(--fs-2xs) var(--mono);
-    letter-spacing: var(--track-wide);
-    text-transform: uppercase;
-  }
-  .map-active p {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: var(--fs-xs);
-  }
-  .map-active-key {
-    color: var(--text-bright);
-    font: 700 var(--fs-sm) var(--mono);
-  }
-  ul {
-    display: grid;
-    gap: var(--space-3xs);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2xs);
-    color: var(--text);
-    font-size: var(--fs-xs);
-  }
-  li span {
-    color: var(--text-bright);
-  }
-  li small {
-    color: var(--text-muted);
-    font: 700 var(--fs-2xs) var(--mono);
-    letter-spacing: var(--track-wide);
-    text-transform: uppercase;
-  }
-  .map-hold {
-    padding: 0 var(--space-3xs);
-    color: var(--accent-teal);
-    border: 1px solid var(--accent-teal);
-    border-radius: var(--radius-sm);
-  }
   .map-rebind {
-    margin-left: auto;
     padding: 0 var(--space-2xs);
     color: var(--text-muted);
     background: transparent;

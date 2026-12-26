@@ -33,7 +33,6 @@
     tone = 'bright',
     state = 'free',
     width = 1,
-    hold = false,
     selected = false,
     onclick = null,
   } = $props();
@@ -43,7 +42,6 @@
   <button
     type="button"
     class="keycap keycap-key keycap-{state}"
-    class:is-hold={hold}
     class:is-selected={selected}
     style:--keycap-width={width}
     aria-pressed={selected}
@@ -89,9 +87,14 @@
     border-color: var(--border-strong);
   }
   .keycap-busy {
-    color: var(--primary);
-    background: var(--primary-bg);
-    border-color: var(--primary-border);
+    color: var(--text-bright);
+    background: color-mix(in srgb, var(--text-bright) 11%, var(--bg-input));
+    border-color: var(--border-light);
+  }
+  /* Used with other modifiers than the ones on. */
+  .keycap-other {
+    color: var(--text);
+    border-color: var(--border-light);
   }
   .keycap-conflict {
     color: var(--warning);
@@ -104,16 +107,8 @@
     outline: 1px solid var(--primary);
   }
   .keycap-key.is-selected {
-    color: var(--text-bright);
-    border-color: var(--text-bright);
-  }
-  .keycap-key.is-hold::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: var(--space-3xs);
-    background: var(--accent-teal);
+    color: var(--primary);
+    background: var(--primary-bg);
+    border-color: var(--primary);
   }
 </style>

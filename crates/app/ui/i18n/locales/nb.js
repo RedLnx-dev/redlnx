@@ -3297,11 +3297,35 @@ export const messages = {
     "groupsCount": "{count} grupper"
   },
   "shortcuts": {
+    "edit": "Rediger",
     "contexts": {
-      "develop": "Fremkalling",
       "global": "Global",
       "cull": "Utvalg",
-      "train": "Tren"
+      "develop": "Fremkalling"
+    },
+    "areas": {
+      "goTo": "Gå til",
+      "app": "Overalt",
+      "home": "Konsoll",
+      "train": "Tren",
+      "hold": "Hold inne og dra",
+      "edit": "Rediger",
+      "view": "Visning",
+      "rating": "Vurder",
+      "brush": "Pensel",
+      "masks": "Masker",
+      "crop": "Beskjær",
+      "photos": "Bilder",
+      "other": "Annet"
+    },
+    "rows": {
+      "stars": "1 til 5 stjerner",
+      "colors": "Fargeetiketter",
+      "previousNext": "Forrige, neste bilde",
+      "copies": "Forrige, neste kopi",
+      "brushSize": "Penselstørrelse",
+      "brushFeather": "Penselmykhet",
+      "gridSize": "Rutenettstørrelse"
     },
     "actions": {
       "pick": "Merk som valgt",
@@ -3372,6 +3396,7 @@ export const messages = {
       "autoStraighten": "Rett opp automatisk",
       "wbEyedropper": "Pipette for hvitbalanse",
       "cropGuide": "Bytt komposisjonshjelpelinje",
+      "brushResize": "Hold inne: dra sidelengs for penselstørrelse",
       "brushStraight": "Hold: pensel i rette linjer",
       "maskAdd": "Maskevelger: Legg til",
       "maskSubtract": "Maskevelger: Trekk fra",
@@ -3384,16 +3409,11 @@ export const messages = {
     "paletteResults": "Tilgjengelige kommandoer",
     "paletteEmpty": "Ingen matchende kommandoer.",
     "mapKicker": "Tastaturkart",
-    "mapHint": "Endre tilordninger i Oppsett → Tastatursnarveier.",
-    "mapPhysical": "Fysiske taster, uavhengig av tastaturspråk.",
-    "mapActiveKey": "Aktiv tast",
     "mapSelectKey": "Velg en tast for å se handlingen.",
     "mapKeyFree": "Ingen handling i denne konteksten eller laget.",
-    "mapHold": "Hold",
     "mapRebind": "Endre",
     "mapScope": "Kontekst",
     "mapSearch": "Filtrer handlinger",
-    "editSettings": "Rediger snarveier"
   },
   "secondWindow": {
     "toggle": "Andre vindu",

@@ -31,6 +31,24 @@ const svgFilled = (size, inner) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 20 20" fill="currentColor" stroke="none">${inner}</svg>`;
 
 export const ICONS = {
+  shift(size = 20) {
+    return svg(size, '<path d="M10 3 3.5 10H7v6h6v-6h3.5Z"/>');
+  },
+  enter(size = 20) {
+    return svg(size, '<path d="M16 4v5a3 3 0 0 1-3 3H4M8 8l-4 4 4 4"/>');
+  },
+  option(size = 20) {
+    return svg(size, '<path d="M3 4h4l6 12h4M12 4h5"/>');
+  },
+  star(size = 20) {
+    return svg(size, '<path d="M10 2.6l2.3 4.7 5.2.7-3.8 3.6.9 5.2L10 14.4l-4.6 2.4.9-5.2L2.5 8l5.2-.7Z"/>');
+  },
+  crop(size = 20) {
+    return svg(size, '<path d="M6 2v12h12M2 6h12v12"/>');
+  },
+  brush(size = 20) {
+    return svg(size, '<path d="M17 3 9.5 10.5M8 11.5c-2 0-3 1.3-3 2.9 0 1.2-.7 2.1-2 2.3 3.6 1.1 7.3 0 7.3-3a2.2 2.2 0 0 0-2.3-2.2Z"/>');
+  },
   contrast(size = 20) {
     return svg(size, '<circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14Z" fill="currentColor" stroke="none"/>');
   },

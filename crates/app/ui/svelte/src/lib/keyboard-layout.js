@@ -91,9 +91,3 @@ export const KEYBOARD_BLOCKS = [
   { id: 'main', units: 15, rows: MAIN_ROWS },
   { id: 'nav', units: 3, rows: NAV_ROWS },
 ];
-
-export const KEY_BY_CODE = new Map(
-  KEYBOARD_BLOCKS.flatMap((block) => block.rows.flat())
-    .filter((key) => key.code)
-    .map((key) => [key.code, key]),
-);

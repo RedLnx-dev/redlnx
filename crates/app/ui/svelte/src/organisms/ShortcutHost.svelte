@@ -26,10 +26,11 @@
 <script>
   import CommandPalette from '../molecules/CommandPalette.svelte';
   import ShortcutOverlay from '../molecules/ShortcutOverlay.svelte';
-  import { registerShortcutHandler } from '../lib/shortcut-bridge.js';
+  import { getShortcutContext, registerShortcutHandler } from '../lib/shortcut-bridge.js';
 
   let paletteOpen = $state(false);
   let overlayOpen = $state(false);
+  let overlayScope = $state('global');
 
   $effect(() => registerShortcutHandler('global.palette', {
     run: () => {
@@ -40,6 +41,7 @@
   $effect(() => registerShortcutHandler('global.overlay', {
     run: () => {
       paletteOpen = false;
+      overlayScope = getShortcutContext();
       overlayOpen = true;
     },
   }));
@@ -53,4 +55,4 @@
 </script>
 
 <CommandPalette open={paletteOpen} onclose={() => paletteOpen = false} />
-<ShortcutOverlay open={overlayOpen} onclose={() => overlayOpen = false} />
+<ShortcutOverlay open={overlayOpen} scope={overlayScope} onclose={() => overlayOpen = false} />

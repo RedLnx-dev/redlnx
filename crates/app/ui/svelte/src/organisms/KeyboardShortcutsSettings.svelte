@@ -24,17 +24,18 @@
 -->
 
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { on } from 'svelte/events';
   import AlertMark from '../atoms/AlertMark.svelte';
   import Button from '../atoms/Button.svelte';
   import KeyboardMap from '../molecules/KeyboardMap.svelte';
+  import ShortcutSheet from '../molecules/ShortcutSheet.svelte';
+  import { SHORTCUT_SCOPES, findShortcuts, scopeOf, shortcutAreas } from '../lib/shortcut-areas.js';
   import {
     activeShortcutPreset,
     applyShortcutPreset,
     captureShortcut,
     formatShortcut,
-    fuzzyScore,
     listActions,
     listShortcutPresets,
     resetAllShortcutOverrides,
@@ -45,15 +46,20 @@
     subscribeShortcuts,
   } from '../lib/shortcut-bridge.js';
 
-  const CONTEXTS = ['global', 'cull', 'develop', 'train'];
   const PRESETS = listShortcutPresets();
 
-  let { label } = $props();
+  // `embedded`: the panel inside the shortcuts window, which has its own title and
+  // height; it opens on the section in use (`initialScope`).
+  let { label, embedded = false, initialScope = 'global' } = $props();
+  let root = $state(null);
   let revision = $state(0);
   let capturing = $state(null);
   let conflict = $state(null);
   let overlap = $state(null);
-  let scope = $state('global');
+  let scope = $state(untrack(() => scopeOf(initialScope)));
+  // The panel reads as a sheet of keys; `editing` turns it into the keyboard and
+  // the list that rebinds them.
+  let editing = $state(false);
   let liveLayer = $state(null);
   let pending = $state(null);
   let loneShift = false;
@@ -63,30 +69,13 @@
 
   const needle = $derived(query.trim());
 
-  const groups = $derived.by(() => {
+  // The tabs drive the areas shown; a search looks in all of them.
+  const areas = $derived.by(() => {
     void revision;
-    const all = listActions();
-    const actions = needle
-      ? all
-          .map((action) => ({
-            ...action,
-            score: fuzzyScore(needle, `${label(action.labelKey)} ${formatShortcut(action.shortcut)} ${action.context}`),
-          }))
-          .filter((action) => Number.isFinite(action.score))
-          .sort((left, right) => left.score - right.score)
-      : all;
-    return CONTEXTS.map((context) => ({
-      context,
-      actions: actions.filter((action) => action.context === context),
-    })).filter((group) => group.actions.length || !needle);
-  });
-  // The section tabs drive the list as well as the map: one section at a
-  // time, every section only while searching.
-  const shownGroups = $derived(needle ? groups : groups.filter((group) => group.context === scope));
-  const contextCounts = $derived.by(() => {
-    void revision;
-    const all = listActions();
-    return Object.fromEntries(CONTEXTS.map((context) => [context, all.filter((action) => action.context === context).length]));
+    const actions = listActions();
+    const scopes = needle ? SHORTCUT_SCOPES.map(({ id }) => id) : [scope];
+    return scopes
+      .flatMap((id) => findShortcuts(shortcutAreas(id, actions), needle, label).map((area) => ({ ...area, scope: id, key: `${id}.${area.id}` })));
   });
 
   const conflictIds = $derived(new Set(conflict ? [conflict.id, ...conflict.ids] : []));
@@ -109,12 +98,20 @@
     overlap = null;
     liveLayer = { ctrl: false, alt: false, shift: false };
     pending = null;
-    if (context) scope = context;
+    if (context) scope = scopeOf(context);
   }
 
-  function beginFromMap(id) {
-    begin(id);
-    requestAnimationFrame(() => document.querySelector(`[data-shortcut-id="${id}"]`)?.focus());
+  function beginFromMap(action) {
+    query = '';
+    begin(action.id, action.context);
+    requestAnimationFrame(() => root?.querySelector(`[data-shortcut-id="${action.id}"]`)?.focus());
+  }
+
+  function toggleEditing() {
+    endCapture();
+    conflict = null;
+    overlap = null;
+    editing = !editing;
   }
 
   function endCapture() {
@@ -185,35 +182,43 @@
   }
 </script>
 
+{#snippet presets()}
+  <div class="shortcut-head-actions">
+    <label class="shortcut-preset-field">
+      <span>{label('settings.shortcutsPreset')}</span>
+      <select
+        class="kit-select shortcut-preset"
+        value={currentPreset}
+        onchange={(event) => choosePreset(event.currentTarget.value)}
+      >
+        {#each PRESETS as preset (preset.id)}
+          <option value={preset.id}>{label(preset.labelKey)}</option>
+        {/each}
+        {#if currentPreset === 'custom'}
+          <option value="custom">{label('settings.shortcutsPresetCustom')}</option>
+        {/if}
+      </select>
+    </label>
+    {#if currentPreset !== PRESETS[0].id}
+      <Button variant="secondary" size="sm" onclick={resetAll}>{label('settings.shortcutsResetAll')}</Button>
+    {/if}
+  </div>
+{/snippet}
+
 <article
-  id="keyboard-shortcuts-settings"
-  class="surface-panel top-accent panel-wide shortcut-settings"
+  bind:this={root}
+  id={embedded ? undefined : 'keyboard-shortcuts-settings'}
+  class={embedded ? 'shortcut-settings embedded' : 'surface-panel top-accent panel-wide shortcut-settings'}
   tabindex="-1"
 >
-  <header class="shortcut-settings-head">
-    <div>
-      <p class="panel-title">{label('settings.keyboardShortcuts')}</p>
-      <p>{label('settings.keyboardShortcutsDesc')}</p>
-    </div>
-    <div class="shortcut-head-actions">
-      <label class="shortcut-preset-field">
-        <span>{label('settings.shortcutsPreset')}</span>
-        <select
-          class="kit-select shortcut-preset"
-          value={currentPreset}
-          onchange={(event) => choosePreset(event.currentTarget.value)}
-        >
-          {#each PRESETS as preset (preset.id)}
-            <option value={preset.id}>{label(preset.labelKey)}</option>
-          {/each}
-          {#if currentPreset === 'custom'}
-            <option value="custom">{label('settings.shortcutsPresetCustom')}</option>
-          {/if}
-        </select>
-      </label>
-      <Button variant="secondary" size="sm" onclick={resetAll}>{label('settings.shortcutsResetAll')}</Button>
-    </div>
-  </header>
+  {#if !embedded}
+    <header class="shortcut-settings-head">
+      <div>
+        <p class="panel-title">{label('settings.keyboardShortcuts')}</p>
+        {#if editing}<p>{label('settings.keyboardShortcutsDesc')}</p>{/if}
+      </div>
+    </header>
+  {/if}
 
   {#if conflict}
     <p class="shortcut-conflict" role="alert">
@@ -231,23 +236,19 @@
     </p>
   {/if}
 
-  <div class="scope-tabs" role="tablist" aria-label={label('shortcuts.mapScope')}>
-    {#each CONTEXTS as context (context)}
-      <button
-        type="button"
-        role="tab"
-        class="scope-tab"
-        class:on={scope === context}
-        aria-selected={scope === context}
-        onclick={() => scope = context}
-      >
-        <span>{label(`shortcuts.contexts.${context}`)}</span>
-        <small>{contextCounts[context]}</small>
-      </button>
-    {/each}
-  </div>
-
   <div class="shortcut-scope">
+    <div class="scope-tabs" role="tablist" aria-label={label('shortcuts.mapScope')}>
+      {#each SHORTCUT_SCOPES as { id } (id)}
+        <button
+          type="button"
+          role="tab"
+          class="scope-tab"
+          class:on={scope === id && !needle}
+          aria-selected={scope === id && !needle}
+          onclick={() => { scope = id; query = ''; }}
+        >{label(`shortcuts.contexts.${id}`)}</button>
+      {/each}
+    </div>
     <input
       class="shortcut-search"
       type="search"
@@ -257,57 +258,69 @@
       aria-label={label('shortcuts.mapSearch')}
       bind:value={query}
     />
+    {#if editing}{@render presets()}{/if}
+    <Button variant={editing ? 'primary' : 'secondary'} size="sm" onclick={toggleEditing}>
+      {label(editing ? 'common.done' : 'shortcuts.edit')}
+    </Button>
   </div>
 
-  <KeyboardMap context={scope} {liveLayer} capturedShortcut={pending} onrebind={beginFromMap} />
+  {#if editing}
+    <KeyboardMap context={scope} {liveLayer} capturedShortcut={pending} onrebind={beginFromMap} />
+  {/if}
 
-  <div class="shortcut-contexts" class:searching={Boolean(needle)}>
-    {#each shownGroups as group (group.context)}
-      <section>
-        <h3>{label(`shortcuts.contexts.${group.context}`)}</h3>
-        <div class="shortcut-list">
-          {#each group.actions as action (action.id)}
-            <div class="shortcut-row" class:conflict={conflictIds.has(action.id)}>
-              <span>
-                <b>{label(action.labelKey)}</b>
-              </span>
-              <button
-                type="button"
-                class="shortcut-chip"
-                class:capturing={capturing === action.id}
-                data-shortcut-capture
-                data-shortcut-id={action.id}
-                use:captureWheel={action}
-                aria-label={label('settings.shortcutsRebind', { action: label(action.labelKey) })}
-                onclick={(event) => {
-                  // A click does not focus a button in every webview, and the keys come to the focus.
-                  event.currentTarget.focus();
-                  begin(action.id, action.context);
-                }}
-                onkeydown={(event) => capturing === action.id && capture(event, action)}
-                onpointerdown={(event) => capturing === action.id && event.button === 2 && capture(event, action)}
-                oncontextmenu={(event) => capturing === action.id && event.preventDefault()}
-                onkeyup={(event) => capturing === action.id && (loneShift && event.key === 'Shift' ? capture(event, action) : trackModifiers(event))}
-                onblur={() => capturing === action.id && endCapture()}
-              >
-                {capturing === action.id
-                  ? label('settings.shortcutsPressKey')
-                  : formatShortcut(action.shortcut) || label('settings.shortcutsUnassigned')}
-              </button>
-              <button
-                type="button"
-                class="shortcut-reset"
-                disabled={!action.rebound}
-                aria-label={label('settings.shortcutsResetAction', { action: label(action.labelKey) })}
-                onclick={() => reset(action)}
-              >
-                {label('settings.shortcutsReset')}
-              </button>
-            </div>
-          {/each}
-        </div>
-      </section>
-    {/each}
+  <div class="shortcut-areas">
+    {#if !editing}
+      <ShortcutSheet {areas} {label} />
+    {:else}
+      <div class="shortcut-list">
+        {#each areas as area (area.key)}
+          <section>
+            <h3>{label(`shortcuts.areas.${area.id}`)}</h3>
+            {#each area.rows.flatMap((row) => row.actions) as action (action.id)}
+              <div class="shortcut-row" class:conflict={conflictIds.has(action.id)}>
+                <span>
+                  <b>{label(action.labelKey)}</b>
+                </span>
+                <button
+                  type="button"
+                  class="shortcut-chip"
+                  class:capturing={capturing === action.id}
+                  class:unassigned={!action.shortcut && capturing !== action.id}
+                  data-shortcut-capture
+                  data-shortcut-id={action.id}
+                  use:captureWheel={action}
+                  aria-label={label('settings.shortcutsRebind', { action: label(action.labelKey) })}
+                  onclick={(event) => {
+                    // A click does not focus a button in every webview, and the keys come to the focus.
+                    event.currentTarget.focus();
+                    begin(action.id, action.context);
+                  }}
+                  onkeydown={(event) => capturing === action.id && capture(event, action)}
+                  onpointerdown={(event) => capturing === action.id && event.button === 2 && capture(event, action)}
+                  oncontextmenu={(event) => capturing === action.id && event.preventDefault()}
+                  onkeyup={(event) => capturing === action.id && (loneShift && event.key === 'Shift' ? capture(event, action) : trackModifiers(event))}
+                  onblur={() => capturing === action.id && endCapture()}
+                >
+                  {capturing === action.id
+                    ? label('settings.shortcutsPressKey')
+                    : formatShortcut(action.shortcut) || label('settings.shortcutsUnassigned')}
+                </button>
+                {#if action.rebound}
+                  <button
+                    type="button"
+                    class="shortcut-reset"
+                    aria-label={label('settings.shortcutsResetAction', { action: label(action.labelKey) })}
+                    onclick={() => reset(action)}
+                  >
+                    {label('settings.shortcutsReset')}
+                  </button>
+                {/if}
+              </div>
+            {/each}
+          </section>
+        {/each}
+      </div>
+    {/if}
   </div>
 </article>
 
@@ -388,9 +401,15 @@
     font-size: var(--fs-xs);
   }
   /* The section is the first choice on the panel: shortcuts are set per section. */
+  .shortcut-scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+  }
   .scope-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: flex;
+    flex: 1 1 auto;
     gap: var(--space-3xs);
     padding: var(--space-3xs);
     background: var(--bg-input);
@@ -399,40 +418,29 @@
   }
   .scope-tab {
     display: flex;
+    flex: 1 1 auto;
     align-items: baseline;
     justify-content: center;
-    gap: var(--space-xs);
-    min-height: calc(var(--space-xl) * 1.3);
-    padding: var(--space-xs) var(--space-sm);
+    gap: var(--space-2xs);
+    padding: var(--space-2xs) var(--space-sm);
     color: var(--text-muted);
     background: transparent;
     border: 0;
     border-radius: var(--radius-sm);
-    font: 700 var(--fs-sm) var(--mono);
-    letter-spacing: var(--track-wide);
-    text-transform: uppercase;
+    font: 700 var(--fs-xs) var(--mono);
     cursor: pointer;
     transition:
       color var(--dur-fast) var(--ease-hover),
       background-color var(--dur-fast) var(--ease-hover);
   }
-  .scope-tab small {
-    color: var(--text-muted);
-    font: 400 var(--fs-2xs) var(--mono);
-  }
   .scope-tab:hover:not(.on) {
     color: var(--text-bright);
   }
   .scope-tab.on {
-    color: var(--primary);
-    background: var(--primary-bg);
-  }
-  .shortcut-scope {
-    display: flex;
-    justify-content: flex-end;
+    color: var(--text-bright);
+    background: var(--bg-elevated);
   }
   .shortcut-search {
-    margin-left: auto;
     min-width: calc(var(--space-xl) * 6);
     padding: var(--space-3xs) var(--space-xs);
     color: var(--text);
@@ -445,55 +453,52 @@
     outline: none;
     border-color: var(--primary);
   }
-  /* The list scrolls inside itself, so the keyboard above stays in view. One
-     section in two columns; while searching, every matching section side by side. */
-  .shortcut-contexts {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-sm);
-    max-height: 45vh;
+  /* The areas scroll inside themselves, in as many columns as fit. */
+  .shortcut-areas {
+    padding-top: var(--space-xs);
+  }
+  .embedded .shortcut-areas {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
   }
-  .shortcut-contexts.searching {
-    grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-xl) * 11), 1fr));
-    align-items: start;
+  .shortcut-list {
+    columns: calc(var(--space-xl) * 8);
+    column-gap: var(--space-lg);
   }
-  .shortcut-contexts:not(.searching) .shortcut-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-md);
-  }
-  .shortcut-contexts section {
-    min-width: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+  .shortcut-list section {
+    break-inside: avoid;
+    padding-bottom: var(--space-md);
   }
   h3 {
     margin: 0;
-    padding: var(--space-xs) var(--space-sm);
-    color: var(--primary);
-    background: var(--bg-input);
-    border-bottom: 1px solid var(--border);
-    font: 700 var(--fs-xs) var(--mono);
-    letter-spacing: var(--track-wide);
-    text-transform: uppercase;
+    padding: var(--space-3xs) 0;
+    color: var(--text-bright);
+    font: 600 var(--fs-sm) var(--sans);
   }
-  .shortcut-list {
-    display: grid;
+  .shortcut-settings.embedded {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    outline: none;
+  }
+  .shortcut-settings.embedded::before {
+    content: none;
   }
   .shortcut-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: var(--space-2xs);
-    padding: var(--space-xs);
+    padding: var(--space-3xs) 0;
     border-bottom: 1px solid var(--border);
-  }
-  .shortcut-row:last-child {
-    border-bottom: 0;
   }
   .shortcut-row.conflict {
     background: var(--warning-bg);
-    box-shadow: inset var(--space-3xs) 0 0 var(--warning);
   }
   .shortcut-row > span {
     min-width: 0;
@@ -501,7 +506,8 @@
   .shortcut-row b {
     display: block;
     overflow: hidden;
-    color: var(--text-bright);
+    color: var(--text);
+    font-weight: 400;
     font-size: var(--fs-xs);
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -515,9 +521,18 @@
   }
   .shortcut-chip {
     min-width: calc(var(--space-xl) * 2.5);
-    color: var(--primary);
+    color: var(--text-bright);
     background: var(--bg-input);
     border: 1px solid var(--border-light);
+  }
+  .shortcut-chip:hover {
+    border-color: var(--text-muted);
+  }
+  .shortcut-chip.unassigned {
+    color: var(--text-muted);
+    background: none;
+    border-color: var(--border);
+    font-weight: 400;
   }
   .shortcut-chip.capturing {
     color: var(--text-bright);
@@ -529,17 +544,8 @@
     background: transparent;
     border: 1px solid transparent;
   }
-  .shortcut-reset:hover:not(:disabled) {
+  .shortcut-reset:hover {
     color: var(--text-bright);
     border-color: var(--border);
-  }
-  .shortcut-reset:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-  @media (max-width: 900px) {
-    .shortcut-contexts {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

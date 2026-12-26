@@ -647,6 +647,10 @@ export function formatShortcut(shortcut) {
   if (!shortcut) return '';
   const labels = {
     Ctrl: CTRL_LABEL,
+    ArrowLeft: '←',
+    ArrowRight: '→',
+    ArrowUp: '↑',
+    ArrowDown: '↓',
     Backslash: '\\',
     BracketLeft: '[',
     BracketRight: ']',
