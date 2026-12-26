@@ -308,6 +308,33 @@ fn fit_crop_window(
     if w == 0 || h == 0 {
         return None;
     }
+    type Asked = (usize, usize, Mat3, FitRect, Option<f32>);
+    // A brush maps every dab through the same geometry, and each asks again.
+    thread_local! {
+        static LAST: std::cell::RefCell<Vec<(Asked, Option<FitRect>)>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+    const KEPT: usize = 4;
+    let asked = (w, h, *hinv, window, aspect);
+    let known = LAST.with_borrow(|last| last.iter().find(|(key, _)| *key == asked).copied());
+    if let Some((_, fit)) = known {
+        return fit;
+    }
+    let fit = search_crop_window(w, h, hinv, window, aspect);
+    LAST.with_borrow_mut(|last| {
+        last.insert(0, (asked, fit));
+        last.truncate(KEPT);
+    });
+    fit
+}
+
+fn search_crop_window(
+    w: usize,
+    h: usize,
+    hinv: &Mat3,
+    window: FitRect,
+    aspect: Option<f32>,
+) -> Option<FitRect> {
     let in_source = source_bounds(w, h, hinv);
     let valid = |x: f32, y: f32| in_source(x + window.x0 as f32, y + window.y0 as f32);
     autofit::largest_valid_rect(window.width(), window.height(), aspect, &valid).map(|rect| {
