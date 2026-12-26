@@ -35,7 +35,7 @@
 //! not covered: one that hits a moved file records a transient failure and is
 //! retried ([`redlnx_catalog::retry`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
@@ -48,7 +48,7 @@ use redlnx_catalog::{
     discard_crossed_folder_source, discard_undone_folder_source, discard_undone_sources,
     folder_tree_totals, mark_phase, mark_undo_catalog_done, move_folder, move_folder_cross_volume,
     move_planned_pairs, read_journal, resume_folder_move, resume_move, room_for,
-    undo_crossed_folder_move, undo_folder_move, undo_moved_files,
+    undo_crossed_folder_move, undo_folder_move, undo_interrupted, undo_moved_files,
 };
 use tauri::Manager;
 use uuid::Uuid;
@@ -292,7 +292,7 @@ pub(crate) fn undo_repoint_of(
 ) -> MoveRepoint {
     let mut repoint = MoveRepoint::default();
     for record in &undone.photos {
-        if record.phase != FileOpPhase::UndoFilesDone {
+        if record.phase != FileOpPhase::UndoFilesDone || record.error.is_some() {
             continue;
         }
         if let Some(target) = targets
@@ -378,14 +378,15 @@ fn push_unique(values: &mut Vec<String>, value: &Path) {
 
 fn fileops_mutation(kind: &str, journal: &FileOpJournal) -> Option<LibraryMutationPayload> {
     let mut payload = LibraryMutationPayload::new(kind);
+    // What an undo could not put back is still where the move left it.
+    let undone = kind.ends_with("-undone");
+    let took_place = |phase| match phase {
+        FileOpPhase::UndoCatalogDone | FileOpPhase::RolledBack => true,
+        FileOpPhase::Committed | FileOpPhase::CatalogDone => !undone,
+        _ => false,
+    };
     for record in &journal.photos {
-        if !matches!(
-            record.phase,
-            FileOpPhase::Committed
-                | FileOpPhase::CatalogDone
-                | FileOpPhase::UndoCatalogDone
-                | FileOpPhase::RolledBack
-        ) {
+        if !took_place(record.phase) {
             continue;
         }
         payload.asset_ids.push(record.asset_id.to_string());
@@ -399,13 +400,7 @@ fn fileops_mutation(kind: &str, journal: &FileOpJournal) -> Option<LibraryMutati
         }
     }
     if let Some(record) = &journal.folder
-        && matches!(
-            record.phase,
-            FileOpPhase::Committed
-                | FileOpPhase::CatalogDone
-                | FileOpPhase::UndoCatalogDone
-                | FileOpPhase::RolledBack
-        )
+        && took_place(record.phase)
     {
         push_unique(&mut payload.paths, &record.from);
         push_unique(&mut payload.paths, &record.to);
@@ -425,6 +420,17 @@ fn fileops_mutation(kind: &str, journal: &FileOpJournal) -> Option<LibraryMutati
     payload.browse = true;
     payload.covers = true;
     Some(payload)
+}
+
+/// The photos already at `phase` before a command: it did not move them, and
+/// another photo can be at the path they left.
+fn settled_at(journal: &FileOpJournal, phase: FileOpPhase) -> HashSet<Uuid> {
+    journal
+        .photos
+        .iter()
+        .filter(|record| record.phase == phase)
+        .map(|record| record.asset_id)
+        .collect()
 }
 
 fn report_with_mutation(
@@ -831,20 +837,24 @@ pub async fn library_fileops_resume(
     let op_id = parse_op_id(&op_id)?;
     let dir = journal_dir();
     let journal = read_journal(&dir, op_id).map_err(|error| error.to_string())?;
+    // What an undo began is finished as one, whatever it left at the target.
+    let undone = |phase| {
+        matches!(
+            phase,
+            FileOpPhase::UndoFilesDone | FileOpPhase::UndoCatalogDone | FileOpPhase::RolledBack
+        )
+    };
     if journal
         .photos
         .iter()
         .map(|record| record.phase)
         .chain(journal.folder.iter().map(|record| record.phase))
-        .any(|phase| {
-            matches!(
-                phase,
-                FileOpPhase::UndoFilesDone | FileOpPhase::UndoCatalogDone
-            )
-        })
+        .any(undone)
+        || undo_interrupted(&dir, op_id)
     {
         return library_fileops_undo(app, op_id.to_string()).await;
     }
+    let settled = settled_at(&journal, FileOpPhase::Committed);
     let lease = foreground_lease()?;
 
     if journal.folder.is_some() {
@@ -878,7 +888,7 @@ pub async fn library_fileops_resume(
     .map_err(|error| format!("resume task failed: {error}"))??;
 
     let journal = outcome.journal;
-    let (journal, repointed, discarded) =
+    let (mut journal, repointed, discarded) =
         commit_carry(journal, &targets, &store, &dir, Default::default(), None).await?;
 
     let moved = journal
@@ -908,6 +918,9 @@ pub async fn library_fileops_resume(
         })
         .count();
     let folders = touched_folders(&journal);
+    journal
+        .photos
+        .retain(|record| !settled.contains(&record.asset_id));
     let payload = fileops_mutation("fileops-resumed", &journal);
     let report = report_with_mutation(
         &app,
@@ -1141,6 +1154,7 @@ pub async fn library_fileops_undo(
         .catalog_file_targets(&asset_ids)
         .await
         .map_err(|error| error.to_string())?;
+    let settled = settled_at(&journal, FileOpPhase::RolledBack);
     let undo_dir = dir.clone();
     let placement = tauri::Manager::state::<crate::state::AppState>(&app).collateral_placement()?;
     let mut undone = tauri::async_runtime::spawn_blocking(move || {
@@ -1160,7 +1174,7 @@ pub async fn library_fileops_undo(
 
     mark_undo_catalog_done(&mut undone, &dir).map_err(|error| error.to_string())?;
     let discard_dir = dir.clone();
-    let (undone, discarded) = tauri::async_runtime::spawn_blocking(move || {
+    let (mut undone, discarded) = tauri::async_runtime::spawn_blocking(move || {
         let discarded =
             with_carry_ops(|ops| discard_undone_sources(&mut undone, &discard_dir, ops))
                 .map_err(|error| error.to_string())?;
@@ -1169,6 +1183,9 @@ pub async fn library_fileops_undo(
     .await
     .map_err(|error| error.to_string())??;
     let folders = touched_folders(&undone);
+    undone
+        .photos
+        .retain(|record| !settled.contains(&record.asset_id));
     let payload = fileops_mutation("fileops-undone", &undone);
     let failed = undone
         .photos

@@ -155,7 +155,7 @@ pub use fileops_folder::{
 pub use fileops_journal::{
     FileOp, FileOpJournal, FileOpPhase, FolderRecord, MovedDir, MovedFile, OpCapability,
     OperationSummary, PhotoRecord, SourceDisposal, TransferMode, journal_path, operations_count,
-    read_journal, recent_operations, summarize_journal, write_journal,
+    read_journal, recent_operations, summarize_journal, undo_interrupted, write_journal,
 };
 pub use fileops_plan::{
     DestinationChoice, DestinationVolume, FileOpsPlan, MovePlanRequest, PhotoPlan, PlanConstraint,

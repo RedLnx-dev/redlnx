@@ -437,6 +437,11 @@ pub(crate) fn read_journal_with_meta(
     read_journal_file_with_meta(&journal_path(dir, op_id))
 }
 
+/// Whether an undo of `op_id` was cut short while it was moving files back.
+pub fn undo_interrupted(dir: &Path, op_id: Uuid) -> bool {
+    read_journal_with_meta(dir, op_id).is_ok_and(|(_, meta)| meta.undoing)
+}
+
 fn read_journal_file(path: &Path) -> Result<FileOpJournal> {
     read_journal_file_with_meta(path).map(|(journal, _)| journal)
 }

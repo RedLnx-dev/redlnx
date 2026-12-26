@@ -35,8 +35,7 @@ use redlnx_common::fingerprint::parse_fingerprint;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::collateral_path::CollateralPlacement;
-use crate::collateral_path::remove_emptied_beside_dir;
+use crate::collateral_path::{CollateralPlacement, mask_asset_dir, remove_emptied_beside_dir};
 use crate::collaterals::CollateralKind;
 use crate::collaterals::collaterals_of;
 use crate::error::{CatalogError, Result};
@@ -49,7 +48,8 @@ use crate::fileops_journal::{
     read_journal_with_meta, write_journal, write_journal_with_meta,
 };
 use crate::fileops_plan::{
-    FileOpsPlan, PhotoPlan, entry_of, path_occupied, renamed_collateral, same_directory_entry,
+    FileOpsPlan, PhotoPlan, entry_of, landing_xmp, path_occupied, renamed_collateral,
+    same_directory_entry,
 };
 
 /// A photo the apply will not touch, named so the refusal is traceable.
@@ -718,8 +718,11 @@ fn create_parent(path: &Path) -> Result<()> {
 }
 
 /// Adds to each carried photo what it got under its new name since (its XMP, its
-/// develop, a denoised plane, Remove fills), for an undo to take back with it.
-/// One whose old name another file has taken stays.
+/// develop, a denoised plane, Remove fills, masks), for an undo to take back with
+/// it, and has each XMP go back under the name the photo reads where it returns: a
+/// namesake can have come there meanwhile. An edit whose place another file has
+/// taken stops the undo of its photo, which never goes back without it; a plane is
+/// made again.
 pub fn adopt_later_collaterals(
     journal: &mut FileOpJournal,
     journal_dir: &Path,
@@ -733,22 +736,69 @@ pub fn adopt_later_collaterals(
         if !carried(record.phase) || !path_occupied(&record.target) {
             continue;
         }
-        for found in collaterals_of(&record.target, placement)? {
+        let there = collaterals_of(&record.target, placement)?;
+        // The one the photo reads: a plain one beside it is what it left behind.
+        let own_there = there.iter().any(|found| {
+            found.kind == CollateralKind::Xmp
+                && found.exists
+                && found.path.file_stem() == record.target.file_name()
+        });
+        for file_index in 0..record.files.len() {
+            let file = &record.files[file_index];
+            if own_there
+                || file.kind != CollateralKind::Xmp
+                || meta.file_state(photo_index, file_index).stage == FileStage::Restored
+            {
+                continue;
+            }
+            let landing = landing_xmp(
+                &record.source,
+                file.source.clone(),
+                &file.target,
+                &record.files,
+            );
+            if landing != file.source {
+                record.files[file_index].source = landing;
+                adopted = true;
+            }
+        }
+        for found in there {
             let known = record.files.iter().any(|file| {
                 file.target == found.path || same_directory_entry(&file.target, &found.path)
             });
-            if known || !found.exists || found.kind == CollateralKind::MaskRaster {
+            if known || !found.exists {
                 continue;
             }
             let source = match found.kind {
-                CollateralKind::Xmp => record.source.with_file_name(
-                    crate::fileops_plan::renamed_xmp(&found.path, &record.target, &record.source)
+                CollateralKind::MaskRaster => {
+                    let folder = mask_asset_dir(&record.target, placement)?;
+                    let Ok(name) = found.path.strip_prefix(&folder) else {
+                        continue;
+                    };
+                    mask_asset_dir(&record.source, placement)?.join(name)
+                }
+                CollateralKind::Xmp => {
+                    let named = record.source.with_file_name(
+                        crate::fileops_plan::renamed_xmp(
+                            &found.path,
+                            &record.target,
+                            &record.source,
+                        )
                         .file_name()
                         .unwrap_or_default(),
-                ),
+                    );
+                    landing_xmp(&record.source, named, &found.path, &record.files)
+                }
                 _ => renamed_collateral(&found, &record.target, &record.source, placement)?,
             };
-            if path_occupied(&source) {
+            let left_behind = own_there
+                && found.kind == CollateralKind::Xmp
+                && found.path.file_stem() != record.target.file_name();
+            let made_again = matches!(
+                found.kind,
+                CollateralKind::MaskRaster | CollateralKind::DenoisePlane
+            );
+            if (made_again || left_behind) && path_occupied(&source) {
                 continue;
             }
             let state = FileStepState {
@@ -787,6 +837,29 @@ pub fn undo_moved_files(
     let mut meta = read_journal_with_meta(journal_dir, undone.op_id)
         .map(|(_, meta)| meta)
         .unwrap_or_default();
+    // Files an earlier run put back, cut short before the catalog followed them:
+    // another photo can have taken the place since.
+    for (photo_index, record) in undone.photos.iter_mut().enumerate() {
+        if record.phase != FileOpPhase::UndoFilesDone {
+            continue;
+        }
+        let identity = record
+            .files
+            .iter()
+            .position(|file| file.kind == CollateralKind::Photo)
+            .and_then(|file_index| meta.file_identity(photo_index, file_index));
+        let fingerprint = record
+            .content_fingerprint
+            .as_deref()
+            .and_then(parse_blake3_256);
+        record.error = match verify_file_identity(&record.source, identity, fingerprint.as_ref()) {
+            IdentityCheck::Mismatch(reason) => Some(format!(
+                "{} is not the photo that was put back: {reason}",
+                record.source.display()
+            )),
+            IdentityCheck::Verified | IdentityCheck::Unrecorded => None,
+        };
+    }
     let has_carried = undone.photos.iter().any(|record| carried(record.phase));
     if !has_carried {
         return Ok(undone);
@@ -812,7 +885,8 @@ pub fn undo_moved_files(
             let file_count = undone.photos[photo_index].files.len();
             let mut moved_back = Vec::new();
             let mut photo_error = None;
-            for file_index in (0..file_count).rev() {
+            // The photo first: when it cannot go back, nothing of it moves.
+            for file_index in 0..file_count {
                 match undo_single_file(
                     photo_index,
                     file_index,
@@ -852,29 +926,43 @@ pub fn undo_moved_files(
             Some((failed_index, error)) => {
                 const PAIR_UNDO_FAILED: &str =
                     "the other file of its RAW + JPEG pair could not be restored";
-                // Compensate any same-volume files already moved back during this
-                // attempt so neither the failing photo nor its pair partner is left
-                // split across source and target.
+                // Take away again what this attempt put back, so neither the
+                // failing photo nor its pair partner is left split across source
+                // and target.
                 let mut compensation_errors: Vec<(usize, Vec<String>)> = Vec::new();
                 for (photo_index, moved_files) in restored_steps.into_iter().rev() {
-                    if undone.photos[photo_index].crossed_volume || moved_files.is_empty() {
-                        continue;
-                    }
                     let mut errs = Vec::new();
                     for file_index in moved_files.into_iter().rev() {
-                        let file = &undone.photos[photo_index].files[file_index];
-                        if let Err(comp_err) = create_parent(&file.target).and_then(|()| {
-                            rename_same_volume(
-                                &file.source,
-                                &file.target,
-                                photo_index,
-                                file_index,
-                                &undone,
-                                journal_dir,
-                                &mut meta,
-                                FileStage::AtTarget,
-                            )
-                        }) {
+                        let record = &undone.photos[photo_index];
+                        let file = &record.files[file_index];
+                        let copied =
+                            record.crossed_volume || file.kind == CollateralKind::MaskRaster;
+                        let taken_back = if copied {
+                            drop_restored_copy(file).and_then(|()| {
+                                record_file_stage(
+                                    journal_dir,
+                                    &undone,
+                                    &mut meta,
+                                    photo_index,
+                                    file_index,
+                                    FileStage::AtTarget,
+                                )
+                            })
+                        } else {
+                            create_parent(&file.target).and_then(|()| {
+                                rename_same_volume(
+                                    &file.source,
+                                    &file.target,
+                                    photo_index,
+                                    file_index,
+                                    &undone,
+                                    journal_dir,
+                                    &mut meta,
+                                    FileStage::AtTarget,
+                                )
+                            })
+                        };
+                        if let Err(comp_err) = taken_back {
                             let failed_state = FileStepState {
                                 stage: FileStage::RollbackFailed,
                                 temp_path: meta.file_state(photo_index, file_index).temp_path,
@@ -923,6 +1011,28 @@ pub fn undo_moved_files(
     Ok(undone)
 }
 
+/// Removes the copy of `file` an undo put at its source, while the one it was made
+/// from still holds the same bytes: either can have been written since.
+fn drop_restored_copy(file: &MovedFile) -> Result<()> {
+    let (copy, original) = (
+        hash_regular_file(&file.source)?,
+        hash_regular_file(&file.target)?,
+    );
+    if copy != original {
+        return Err(CatalogError::FileOp(format!(
+            "{} was changed since and stays",
+            file.source.display()
+        )));
+    }
+    std::fs::remove_file(&file.source)?;
+    drop_emptied_collateral_dir(&MovedFile {
+        kind: file.kind,
+        source: file.target.clone(),
+        target: file.source.clone(),
+    });
+    Ok(())
+}
+
 fn photo_groups(journal: &FileOpJournal, pairs: &[(Uuid, Uuid)]) -> Vec<Vec<usize>> {
     let mut visited = vec![false; journal.photos.len()];
     let mut groups = Vec::new();
@@ -947,9 +1057,9 @@ fn photo_groups(journal: &FileOpJournal, pairs: &[(Uuid, Uuid)]) -> Vec<Vec<usiz
     groups
 }
 
-/// Restore one file during [`undo_moved_files`]. Returns `Ok(true)` when a
-/// same-volume file was physically moved back in this call, `Ok(false)` when
-/// already restored or copied on a crossing.
+/// Restore one file during [`undo_moved_files`]. Returns whether this call put it
+/// at its source, by a rename or, for a mask and on a crossing, by a copy: what
+/// was there already is not the attempt's to take away again.
 fn undo_single_file(
     photo_index: usize,
     file_index: usize,
@@ -973,9 +1083,15 @@ fn undo_single_file(
         .flatten();
 
     if file.kind == CollateralKind::MaskRaster {
+        let was_there = path_occupied(&file.source);
         if crossed {
             create_parent(&file.source)?;
             (ops.copy)(&file.target, &file.source, None).map_err(CatalogError::FileOp)?;
+        } else if path_occupied(&file.target) {
+            // Copied, as on the way there: another photo of the folder may
+            // point at the same raster.
+            create_parent(&file.source)?;
+            copy_raster_no_replace(&file.target, &file.source)?;
         }
         record_file_stage(
             journal_dir,
@@ -985,7 +1101,7 @@ fn undo_single_file(
             file_index,
             FileStage::Restored,
         )?;
-        return Ok(false);
+        return Ok(!was_there && path_occupied(&file.source));
     }
 
     // Resume an interrupted temp-hop from an earlier undo attempt.
@@ -1043,9 +1159,11 @@ fn undo_single_file(
     let target_present = path_occupied(&file.target);
     let source_present = path_occupied(&file.source);
 
-    // Already restored on an earlier interrupted undo pass.
+    // Already restored on an earlier interrupted undo pass. The XMP and the
+    // develop may have been edited since; the photo must still be the photo.
+    let restored = step.stage == FileStage::Restored;
     if !target_present && source_present {
-        if step.stage == FileStage::Restored {
+        if restored && file.kind != CollateralKind::Photo {
             return Ok(false);
         }
         return match verify_file_identity(&file.source, expected_id.as_ref(), catalog_fp.as_ref()) {
@@ -1060,6 +1178,7 @@ fn undo_single_file(
                 )?;
                 Ok(false)
             }
+            IdentityCheck::Unrecorded if restored => Ok(false),
             IdentityCheck::Unrecorded => Err(CatalogError::FileOp(format!(
                 "target missing and source identity cannot be verified: {}",
                 file.source.display()
@@ -1089,9 +1208,26 @@ fn undo_single_file(
         )));
     }
 
+    // Another photo can have taken this one's place since: it stays there. A
+    // crossing reads the whole file as it copies, and checks it then. The XMP and
+    // the develop may well have changed, and go back as they are.
+    if file.kind == CollateralKind::Photo
+        && !crossed
+        && let IdentityCheck::Mismatch(reason) =
+            verify_file_identity(&file.target, expected_id.as_ref(), catalog_fp.as_ref())
+    {
+        return Err(CatalogError::FileOp(format!(
+            "{} is not the photo that was moved: {reason}",
+            file.target.display()
+        )));
+    }
+
     create_parent(&file.source)?;
     if crossed {
-        (ops.copy)(&file.target, &file.source, None).map_err(CatalogError::FileOp)?;
+        let expected = catalog_fp
+            .as_ref()
+            .map(|fingerprint| fingerprint.as_slice());
+        (ops.copy)(&file.target, &file.source, expected).map_err(CatalogError::FileOp)?;
         record_file_stage(
             journal_dir,
             journal,
@@ -1100,7 +1236,7 @@ fn undo_single_file(
             file_index,
             FileStage::Restored,
         )?;
-        return Ok(false);
+        return Ok(!source_present);
     }
 
     rename_same_volume(
@@ -1228,9 +1364,11 @@ pub fn discard_undone_sources(
     Ok(outcome)
 }
 
+/// Stamps the photos whose files are back and whose catalog rows follow them; one
+/// that kept an error was not pointed back.
 pub fn mark_undo_catalog_done(journal: &mut FileOpJournal, journal_dir: &Path) -> Result<()> {
     for record in &mut journal.photos {
-        if record.phase == FileOpPhase::UndoFilesDone {
+        if record.phase == FileOpPhase::UndoFilesDone && record.error.is_none() {
             record.phase = FileOpPhase::UndoCatalogDone;
             record.ts = Utc::now();
         }
