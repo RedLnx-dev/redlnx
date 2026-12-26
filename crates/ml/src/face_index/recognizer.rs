@@ -26,6 +26,7 @@
 //! (WebFace600K) reads (x - 127.5) / 127.5; SFace reads 0-255, its graph
 //! normalizing.
 
+use crate::inference_session::finite_output;
 use crate::runtime::{InferenceSession, load_session_with_preference};
 use image::RgbImage;
 use ndarray::Array4;
@@ -128,7 +129,7 @@ impl FaceRecognizer {
                 let tensor = TensorRef::from_array_view(&input)?;
                 let outputs = ort_session.run(ort::inputs![tensor])?;
                 let (_, values) = outputs[0].try_extract_tensor::<f32>()?;
-                Ok(values.to_vec())
+                Ok(finite_output(values)?.to_vec())
             })?;
             if values.is_empty() || !values.len().is_multiple_of(self.batch) {
                 return Err(PhotoStyleError::Inference(format!(

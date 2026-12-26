@@ -26,6 +26,7 @@
 //! over 255. Its three heads give per cell 64 box-distance bins (four sides of
 //! 16), the face logit and five points (x, y, visibility).
 
+use crate::inference_session::finite_output;
 use crate::runtime::{InferenceSession, load_session_with_preference};
 use image::RgbImage;
 use ort::session::SessionOutputs;
@@ -193,6 +194,9 @@ impl FaceIndexDetector {
             let tensor = TensorRef::from_array_view((shape, input.as_slice()))?;
             let outputs = ort_session.run(ort::inputs![tensor])?;
             let heads = heads(&outputs)?;
+            for head in &heads {
+                finite_output(head.values)?;
+            }
             Ok(photos
                 .iter()
                 .enumerate()

@@ -745,6 +745,18 @@ fn run_with_one_cpu_downgrade<S, T, RunError, LoadError>(
     }
 }
 
+/// A Run's output, refused as the provider's failure when a value is not finite:
+/// some GPU drivers end the Run without an error and return NaN.
+pub(crate) fn finite_output(values: &[f32]) -> ort::Result<&[f32]> {
+    if values.iter().all(|value| value.is_finite()) {
+        return Ok(values);
+    }
+    Err(ort::Error::new_with_code(
+        ErrorCode::ExecutionProviderFailure,
+        "the execution provider returned values that are not finite",
+    ))
+}
+
 pub fn is_provider_run_failure(error: &ort::Error) -> bool {
     is_provider_run_failure_parts(error.code(), error.message())
 }
