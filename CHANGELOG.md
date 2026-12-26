@@ -4,8 +4,6 @@ What changed in RedLnx, release by release.
 
 ## [0.43.0] — XMAS PATCH!
 
-**RedLnx now runs on Intel Macs and on Linux ARM64!** Official installers for both: a signed and notarized app for macOS Intel, and `.deb`, `.rpm` and Flatpak packages for Linux ARM64.
-
     ⁠                   ▄▄▄▄▄▄▄                                                ⁠
     ⁠                 ▄█████████▄                                              ⁠
     ⁠                █████████████▄      ░░                                    ⁠
@@ -27,33 +25,51 @@ What changed in RedLnx, release by release.
     ⁠                  ░░░░░░░░░░░                                             ⁠
     ⁠                     ░░░░░                                                ⁠
 
+**RedLnx now runs on Intel Macs and on Linux ARM64!** Official installers for both: a signed and notarized app for macOS Intel, and `.deb`, `.rpm` and Flatpak packages for Linux ARM64.
+
 We have a new version of the retouch tool, with no AI or other devilry: good old content-aware removal, patching every patch on the worn-out clothes of you bad comrades who don’t want anyone spending money on outrageously expensive software. And while you’re here, have the changelog rant that nobody ever reads (:
 
-| Before | After |
-|:-:|:-:|
-| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/remove-before.webp" alt="Retouch, before Remove" /> | <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/remove-after.webp" alt="Retouch, after Remove" /> |
+| Before |
+|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/remove-before.webp" alt="Retouch, before Remove" /> |
+
+| After |
+|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/remove-after.webp" alt="Retouch, after Remove" /> |
 
 Now, how many times have you said “I really ought to print this one”? And how many times have you actually printed it? I know. Me too.
 
 Well, with the **XMAS PATCH!** you can **PRINT IT STRAIGHT FROM REDLNX!** Pick the ICC profile for your paper and see how the photo will look. Put one big print and a few small ones on the same sheet. Keep one for yourself and give the others to the people in the photo. :)
 
-| Print | Contact sheet |
-|:-:|:-:|
-| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/print.webp" alt="The Print window" /> | <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/print-contact-sheet.webp" alt="A contact sheet in the Print window" /> |
+| Print |
+|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/print.webp" alt="The Print window" /> |
+
+| Contact sheet |
+|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/print-contact-sheet.webp" alt="A contact sheet in the Print window" /> |
 
 There’s also IPTC, a second window, named versions of your edits, batch renaming and a round trip to your favourite editor. We’ve fixed the false colours in fine detail on Bayer RAW photos too.
 
-| Batch rename | IPTC |
-|:-:|:-:|
-| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/rename.webp" alt="Batch rename" /> | <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/iptc.webp" alt="IPTC fields" /> |
+| Batch rename |
+|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/rename.webp" alt="Batch rename" /> |
 
-| Clipping warnings | Keyboard shortcuts |
-|:-:|:-:|
-| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/clipping.webp" alt="Clipping warnings on the photo" /> | <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/shortcuts.webp" alt="The Keyboard Shortcuts panel" /> |
+| IPTC |
+|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/iptc.webp" alt="IPTC fields" /> |
+
+| Clipping warnings |
+|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/clipping.webp" alt="Clipping warnings on the photo" /> |
+
+| Keyboard shortcuts |
+|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/shortcuts.webp" alt="The Keyboard Shortcuts panel" /> |
 
 | Workspaces |
 |:-:|
-| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/workspaces.webp" alt="Workspaces in the Library sidebar" width="420" /> |
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/workspaces.webp" alt="Workspaces in the Library sidebar" /> |
 
 And I had the nerve to call all this a patch. ;)
 
