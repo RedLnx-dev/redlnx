@@ -822,6 +822,8 @@
     }
     sendToMain({
       type: 'key',
+      shown: photo && { path: photo.path, assetId: photo.assetId, variantId: photo.variantId },
+      locked,
       event: {
         code: event.code,
         key: event.key,

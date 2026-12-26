@@ -41,6 +41,7 @@ import { librarySelection, selectionAnchor } from './library/library-selection.s
 import { onPhotosMoved } from './moved-photos.js';
 import { EDIT_SECTIONS, onSectionChanged } from './shell-bridge.js';
 import { core, manualEdit } from './store-bridge.js';
+import { traySelectionAssets } from './tray-selection.svelte.js';
 
 const TO_SECOND = 'second-window://to-second';
 const TO_MAIN = 'second-window://to-main';
@@ -57,10 +58,18 @@ const LOOK = [
   'style',
 ];
 
-const FORWARDED_ACTIONS = new Set([
+// The keys the second window passes on when a grade would land on a photo it does
+// not show.
+const STEPPING_ACTIONS = new Set([
   'global.secondWindow',
   'cull.previous',
   'cull.next',
+  'develop.previous',
+  'develop.next',
+]);
+
+const FORWARDED_ACTIONS = new Set([
+  ...STEPPING_ACTIONS,
   'cull.rating0',
   'cull.rating1',
   'cull.rating2',
@@ -74,8 +83,6 @@ const FORWARDED_ACTIONS = new Set([
   'cull.colorYellow',
   'cull.colorGreen',
   'cull.colorBlue',
-  'develop.previous',
-  'develop.next',
   'develop.rating0',
   'develop.rating1',
   'develop.rating2',
@@ -197,12 +204,27 @@ function connect() {
     );
   });
 
+  // Whether a grade from the second window lands on what it shows, asked when the
+  // key arrives: the focus here can have moved on since the window was told. A
+  // locked window stands for its photo alone, not for the others marked with it.
+  function gradesShown({ shown, locked }) {
+    if (!shown || !photo) return false;
+    const isShown = (asset) => {
+      const { assetId, variantId, path } = describe(asset, false);
+      return variantId === shown.variantId && (assetId ? assetId === shown.assetId : path === shown.path);
+    };
+    if (!isShown(photo)) return false;
+    if (!locked) return true;
+    const develop = DEVELOP_SECTIONS.includes(section);
+    return (develop ? traySelectionAssets() : Object.values(librarySelection.assets)).every(isShown);
+  }
+
   void listen?.(TO_MAIN, ({ payload }) => {
     if (disposed || !payload) return;
     if (payload.type === 'hello') watching += 1;
     else if (payload.type === 'away') watching = 0;
     else if (payload.type === 'key' && payload.event) {
-      dispatchForwardedShortcut(payload.event, FORWARDED_ACTIONS);
+      dispatchForwardedShortcut(payload.event, gradesShown(payload) ? FORWARDED_ACTIONS : STEPPING_ACTIONS);
     }
   })?.then((off) => {
     if (disposed) off?.();
