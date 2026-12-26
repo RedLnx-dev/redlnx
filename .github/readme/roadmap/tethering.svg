@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="332" viewBox="0 0 200 166">
+<title>Tethering: shoot, see it big</title>
+<style>@keyframes f{to{stroke-dashoffset:-14}}.flow{animation:f 1.2s linear infinite}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<path fill="#2a2420" fill-rule="evenodd" d="M0 0h200v166H0zM8 12h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM33 12h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM58 12h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM83 12h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM108 12h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM133 12h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM158 12h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM183 12h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM8 146h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM33 146h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM58 146h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM83 146h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM108 146h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM133 146h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM158 146h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM183 146h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z"/>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="6.5" fill="#b98a3e"><text x="8" y="8.5">REDLNX 400</text><text x="108" y="8.5">5</text><text x="8" y="162.5">5</text><text x="108" y="162.5">5A</text></g>
+<path fill="#b98a3e" d="M116 157h2v6h-2zm4 0h1v6h-1zm3 0h3v6h-3zm5 0h1v6h-1zm3 0h2v6h-2z" transform="translate(4 0)"/>
+<svg x="6" y="24" width="188" height="76" viewBox="0 0 188 76">
+<path fill="#19191b" d="M0 0h188v76H0z"/><path fill="#2b2b2e" d="M0 62h188v14H0z"/><path fill="none" stroke="#f0eeea" stroke-width="1.6" stroke-dasharray="3 4" class="flow" d="M62 52c16 14 26 12 38 4"/>
+<path fill="#48484d" d="M22 30h8l4-6h14l4 6h12v28H22z"/><circle cx="42" cy="44" r="10.5" fill="#0b0b0c" stroke="#b5b4b1" stroke-width="2"/><circle cx="42" cy="44" r="5" fill="#48484d"/><path fill="#f0eeea" d="M56 33h4v3h-4z"/>
+<path fill="#0b0b0c" stroke="#7c7c82" d="M100 14h66v44h-66z"/><g transform="translate(103 17) scale(0.6 0.6333)"><path fill="#48484d" d="M0 0h100v60H0z"/><ellipse cx="70" cy="18" rx="8" ry="7.58" fill="#b5b4b1"/><path fill="#2b2b2e" d="M0 44 24 20l14 14 16-20 26 28 20-12v30H0z"/><path fill="#19191b" d="M0 52 30 38l22 12 24-10 24 12v8H0z"/></g><path fill="#7c7c82" d="M92 58h82l-4 5H96z"/>
+</svg>
+<path fill="#0f0f10" d="M6 100h188v42H6z"/>
+<text x="14" y="118" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif" font-size="14" font-weight="600" fill="#f0eeea">Tethering</text>
+<text x="14" y="133" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="9.5" fill="#a3a19d">shoot, see it big</text>
+</svg>

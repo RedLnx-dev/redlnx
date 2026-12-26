@@ -17,6 +17,8 @@
 > [!NOTE]
 > **This repository is older than it looks.**
 > RedLnx started as a personal project in a private repository, and some of my personal keys and files ended up in its history. So this repository starts from a clean export. The log of those months, 3,816 commits from April to December 2026, is in [HISTORY.md](HISTORY.md). Before that first commit there were experiments and pieces I recycled: they stayed on GitLab and are a different thing from RedLnx. From here on, development happens in the open.
+>
+> **PLEASE DON'T CONTACT ME PRIVATELY! I LOVE YOU ALL, BUT USE [GITHUB ISSUES](https://github.com/RedLnx-dev/redlnx/issues) OR MAIL ME AT [INFO@REDLNX.DEV](mailto:info@redlnx.dev).**
 
 ---
 
@@ -154,6 +156,12 @@ Subject, person, sky or background from a local model. Then brush, linear and ra
 
 <p align="center"><img src=".github/readme/clips/masks-landscape.webp" alt="Linear mask minus sky" width="100%" /></p>
 
+### <img src=".github/readme/icons/print.svg" width="24" height="24" align="absmiddle" alt="" /> Print your photos
+
+Print your photos, lay them out, make a photo book, use the presets and bring your creativity to life. Remember to support your local photo shops, which need us photographers to keep going: let's bring them our memories and give our shots the dignity they deserve, on paper! RedLnx now supports the common print profiles, enjoy!
+
+<p align="center"><img src=".github/readme/screens/print.webp" alt="Print" width="100%" /></p>
+
 ### <img src=".github/readme/icons/retouch.svg" width="24" height="24" align="absmiddle" alt="" /> Retouch on the RAW
 
 Heal and content-aware remove, straight on the RAW. Every spot stays editable.
@@ -210,15 +218,16 @@ For now RedLnx covers JPEG, WebP, AVIF, PNG and TIFF. But there are also feature
 
 ## Roadmap
 
-- [ ] Tethering
-- [ ] Highlight and shadow clipping indicators, and Alt while you drag a slider to see the clipped areas
-- [ ] A better mask system
-- [ ] A sharper Alter-Ego
-- [ ] Mobile app
-- [ ] The plugin system, finished
-- [ ] A sharper cull algorithm
-- [ ] Updates from inside the app
-- [ ] Catalog migration from other programs
+Are you enjoying RedLnx? It can become the definitive suite, even if for many of you it already is! (thank you, folks)
+
+If you write Rust, WGSL or Svelte, pull a piece off the roll and give me a hand. If you don't have a programming background but want to put your agentic compute to work, go right ahead: I'll try to look at the PRs and get the best out of them. For everything else, it's all in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+<p align="center"><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+print"><img src=".github/readme/roadmap/print.svg" width="200" height="166" alt="Print: on real paper (done)" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+clipping"><img src=".github/readme/roadmap/warnings.svg" width="200" height="166" alt="Clipping warnings: see what is burnt (done)" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+notarization"><img src=".github/readme/roadmap/notary.svg" width="200" height="166" alt="Stay notarized: signed builds, every release" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+%22camera+support%22"><img src=".github/readme/roadmap/cameras.svg" width="200" height="166" alt="Cameras and lenses: keep up with the new ones" /></a></p>
+<p align="center"><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+tethering"><img src=".github/readme/roadmap/tethering.svg" width="200" height="166" alt="Tethering: shoot, see it big" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+mobile"><img src=".github/readme/roadmap/mobile.svg" width="200" height="166" alt="Tablets and mobile: away from the desk" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+negatives"><img src=".github/readme/roadmap/negatives.svg" width="200" height="166" alt="Film negatives: scan, invert, develop" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+offline"><img src=".github/readme/roadmap/offline.svg" width="200" height="166" alt="Offline editing: keep it outside the web" /></a></p>
+<p align="center"><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+relight"><img src=".github/readme/roadmap/relight.svg" width="200" height="166" alt="Relight: move the light afterwards" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+%22focus+stacking%22"><img src=".github/readme/roadmap/stacking.svg" width="200" height="166" alt="Focus stacking: sharp from front to back" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+masks"><img src=".github/readme/roadmap/masks.svg" width="200" height="166" alt="Definitive mask experience: less brushing afterwards" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+%22camera+profiles%22"><img src=".github/readme/roadmap/profiles.svg" width="200" height="166" alt="Better camera profiles: from your colour checker" /></a></p>
+<p align="center"><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+%22noise+reduction%22"><img src=".github/readme/roadmap/noise.svg" width="200" height="166" alt="Improve the noise reduction: new shots from the community" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+%22alter-ego%22"><img src=".github/readme/roadmap/alterego.svg" width="200" height="166" alt="A sharper Alter-Ego: closer to your hand" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+cull"><img src=".github/readme/roadmap/cull.svg" width="200" height="166" alt="A sharper cull: keepers from rejects" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+clipping"><img src=".github/readme/roadmap/clipping.svg" width="200" height="166" alt="Clipping while you drag: hold Alt on a slider" /></a></p>
+<p align="center"><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+%22multi-crop%22"><img src=".github/readme/roadmap/crops.svg" width="200" height="166" alt="Multi-crop export: 1:1, 4:5, 9:16 in one go" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+%22HDR+export%22"><img src=".github/readme/roadmap/hdr.svg" width="200" height="166" alt="HDR export: the real one" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+%22web+gallery%22"><img src=".github/readme/roadmap/gallery.svg" width="200" height="166" alt="Web gallery: one link for your client" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+%22control+surfaces%22"><img src=".github/readme/roadmap/controls.svg" width="200" height="166" alt="Control surfaces: MIDI, knobs and faders" /></a></p>
+<p align="center"><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+migration"><img src=".github/readme/roadmap/migration.svg" width="200" height="166" alt="Catalog migration: beyond Lightroom" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+updates"><img src=".github/readme/roadmap/updates.svg" width="200" height="166" alt="Updates in the app: no more manual downloads" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues?q=is%3Aissue+plugins"><img src=".github/readme/roadmap/plugins.svg" width="200" height="166" alt="Better plugins: out of beta" /></a><a href="https://github.com/RedLnx-dev/redlnx/issues/new"><img src=".github/readme/roadmap/yours.svg" width="200" height="166" alt="Yours?: open an issue, send a PR" /></a></p>
 
 ## Support
 

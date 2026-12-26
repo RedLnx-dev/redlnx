@@ -4,6 +4,8 @@ What changed in RedLnx, release by release.
 
 ## [0.43.0] — XMAS PATCH!
 
+**RedLnx now runs on Intel Macs and on Linux ARM64!** Official installers for both: a signed and notarized app for macOS Intel, and `.deb`, `.rpm` and Flatpak packages for Linux ARM64.
+
     ⁠                   ▄▄▄▄▄▄▄                                                ⁠
     ⁠                 ▄█████████▄                                              ⁠
     ⁠                █████████████▄      ░░                                    ⁠
@@ -25,21 +27,68 @@ What changed in RedLnx, release by release.
     ⁠                  ░░░░░░░░░░░                                             ⁠
     ⁠                     ░░░░░                                                ⁠
 
-Happy holidays! The **XMAS PATCH!** brings a major fix for Bayer RAW demosaicing (eliminating color aliasing and fringing), official macOS Intel and Linux ARM64 builds, a reworked Workspaces sidebar, full preset saving & strength, Skin Guard improvements, and a huge sweep of library, sidecar and preview fixes.
+We have a new version of the retouch tool, with no AI or other devilry: good old content-aware removal, patching every patch on the worn-out clothes of you bad comrades who don’t want anyone spending money on outrageously expensive software. And while you’re here, have the changelog rant that nobody ever reads (:
+
+| Before | After |
+|:-:|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/remove-before.webp" alt="Retouch, before Remove" /> | <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/remove-after.webp" alt="Retouch, after Remove" /> |
+
+Now, how many times have you said “I really ought to print this one”? And how many times have you actually printed it? I know. Me too.
+
+Well, with the **XMAS PATCH!** you can **PRINT IT STRAIGHT FROM REDLNX!** Pick the ICC profile for your paper and see how the photo will look. Put one big print and a few small ones on the same sheet. Keep one for yourself and give the others to the people in the photo. :)
+
+| Print | Contact sheet |
+|:-:|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/print.webp" alt="The Print window" /> | <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/print-contact-sheet.webp" alt="A contact sheet in the Print window" /> |
+
+There’s also IPTC, a second window, named versions of your edits, batch renaming and a round trip to your favourite editor. We’ve fixed the false colours in fine detail on Bayer RAW photos too.
+
+| Batch rename | IPTC |
+|:-:|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/rename.webp" alt="Batch rename" /> | <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/iptc.webp" alt="IPTC fields" /> |
+
+| Clipping warnings | Keyboard shortcuts |
+|:-:|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/clipping.webp" alt="Clipping warnings on the photo" /> | <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/shortcuts.webp" alt="The Keyboard Shortcuts panel" /> |
+
+| Workspaces |
+|:-:|
+| <img src="https://raw.githubusercontent.com/RedLnx-dev/redlnx/v0.43.0/.github/readme/screens/workspaces.webp" alt="Workspaces in the Library sidebar" width="420" /> |
+
+And I had the nerve to call all this a patch. ;)
 
 ### Added
 
 - Official **macOS Intel (x86-64)** and **Linux ARM64 (aarch64)** installers and AI runtime bundles.
-- Reorderable **Workspaces** section in the Library sidebar, with live search, drag-and-drop folder and collection assignment, and quick creation or import of `.redlnxworkspace` and Lightroom `.lrcat` catalogs.
-- Full preset workflow in Develop: save custom presets (`+ Save preset`), adjust **Preset Strength**, apply XMP presets to multiple photos at once with undo, rename/delete presets, and drag-and-drop multiple LUT/preset files together.
+- **Print** a single photo, lay out a contact sheet or make a picture package with the same photo in different sizes. Add frames and captions, choose print sharpening and an ICC profile, then send it to the printer or save a PDF or JPEG.
+- **Soft proofing** with ICC profiles. Preview the print, see which colours your printer and paper can’t reproduce, and make a copy to adjust for that paper.
+- **IPTC** for one photo or a whole job. Save a template and apply it on import. RedLnx brings IPTC fields over from Lightroom, lets you search them in the Library and includes them in your exports.
+- **Batch rename** photos in the catalog using a name template. The sidecars follow.
+- **Edit in another app** opens a 16-bit TIFF in your editor. When you save it, the edited photo comes back stacked with the original.
+- Save **named versions** of an edit in History. “The one before I decided to try black and white” is a perfectly good name.
+- Press `J` or use the histogram to see **clipping warnings** for blown highlights and blocked shadows right on the photo.
+- Open a **second window** that follows the selected photo. Zoom in or lock one photo there while you look at another in the main window.
+- Choose a **keyboard shortcut preset** to start with, then change individual shortcuts to suit you.
+- Search and reorder **Workspaces** in the Library sidebar. Drag folders and collections into a workspace, create a new one or import a `.redlnxworkspace` file or a Lightroom `.lrcat` catalog.
+- Save your own **Develop presets** and choose exactly which settings each one carries. Adjust **Preset Strength**, rename or delete presets, and drag in several LUTs or preset files at once. Apply an XMP preset to a whole selection and undo it in one go.
 - **Boring Grey** theme with a classic neutral dark grey palette.
-- `≥`, `=`, and `≤` comparison operators on all star rating filters across Library, Smart Collections, and Search.
-- **Skip existing** policy in Export (both the Export dialog and Export page) so interrupted large batches can resume by exporting only the missing files without re-rendering existing ones.
-- Days offset field and timezone offset validation in the Capture Time Shift dialog.
+- Filter by star rating with `≥`, `=` or `≤` in the Library, Smart Collections and Search.
+- Export interrupted halfway through a wedding? Choose **Skip existing** in the Export dialog or on the Export page. RedLnx only renders the missing photos.
+- **Capture Time Shift** now lets you shift dates by whole days and checks the time zone offset you enter.
 - GitHub star link (`★ GIMME A STAR`) in Console.
+- **Any feedback?** in Console tells you where to write.
 
 ### Changed
 
+- **Crop** shows straightened photos with their real corners and keeps them at the same size while you turn them. What’s outside the crop fades out.
+- Sliders are lighter on slower computers.
+- The catalog timeline loads photos while you scroll instead of waiting for you to stop.
+- `Ctrl+F` takes you to the catalog search.
+- Previews are much faster on photos you’ve straightened and retouched with the brush.
+- **Retouch** now blends the edges of a removal more softly where the fill matches the surrounding photo. Where the original subject would show through, the edge stays narrow.
+- After a brush stroke, the controls are ready for the next one. To adjust an earlier correction, select it in **Retouch**.
+- Scroll or pinch to zoom. With the default brush shortcuts, hold `Shift` and drag left or right to resize the brush, or use `[` and `]`. Add `Shift` to the bracket keys to adjust feather. Hold `V` to paint in straight lines.
+- The **Keyboard Shortcuts** panel is now grouped by area, with one view to read them and one to edit them. The info button opens the same panel you’ll find in Settings.
 - Redesigned the Library **Catalog** drawer as a compact single-open accordion and restored the **People** and **Map** labels in the Library header.
 - Lightroom catalog (`.lrcat`) import dialog now opens immediately with a loading indicator instead of waiting silently while scanning large catalogs.
 - Improved **Skin Guard** calibration and UI in both Classic and Smart panels, and extended Skin Guard to protect skin tones during Color Grading as well.
@@ -48,6 +97,20 @@ Happy holidays! The **XMAS PATCH!** brings a major fix for Bayer RAW demosaicing
 
 ### Fixed
 
+- The crop frame and guides could disappear after you closed and reopened the crop tool.
+- **Straighten** showed 0 for photos straightened in Lightroom, and pasting settings left the angle behind.
+- Clicking a month in the catalog timeline could send you back to the last photo.
+- `F5` reloaded the app.
+- Window buttons could disappear on macOS and Linux.
+- Face recognition could stop when a GPU returned invalid numbers. RedLnx now switches to the CPU and carries on.
+- Output sharpening had almost no effect when you exported a photo at a smaller size than the original.
+- If you exported a photo before ever opening it in Edit, the result could look different from what you’d see in Edit.
+- RedLnx could close after ten seconds even if it was still saving your edit.
+- Two photos with the same name could write their edits to the same XMP file. Undoing a move could leave behind edits you’d made since the move.
+- Lightroom sync could stay off after a failed import or overwrite metadata you changed while the sync was running.
+- Settings could keep showing the preview sizes from your first visit. Missing interface text has been restored in 21 languages.
+- Large **Remove** strokes could leave an outline or a bright patch of colour when you zoomed in or moved a slider. Once the full preview is ready, zooming reuses the same fill.
+- Overlapping corrections could give different results depending on which edits you’d turned off and back on. This also affected removals over areas touched up with **Heal** or **Clone**.
 - **Bayer sensor demosaicing:** fixed color aliasing and fringing on Bayer RAW files by white-balancing the CFA inside RCD demosaicing (`RENDER_VERSION` 5), plus IEEE-compliant Metal shader math on macOS.
 - Startup GPU crashes and blank windows on broken Vulkan drivers (isolated GPU probe with automatic DirectX 12 fallback on Windows, software fallback on Linux, and NVIDIA Wayland `< 555` DMA-BUF gating).
 - Virtual copies sharing the master preview in the filmstrip, library grid, viewer, and compare view, and edited photos keeping stale previews after navigating away, renaming, or zooming in the Viewer.
