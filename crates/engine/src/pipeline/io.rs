@@ -80,6 +80,10 @@ fn candidate_model_roots() -> Vec<PathBuf> {
         push_unique_root(&mut roots, parent.join("resources"));
         push_unique_root(&mut roots, parent.join("resources").join("models"));
 
+        // A Linux package installs the resources in `<prefix>/lib/<productName>`.
+        #[cfg(target_os = "linux")]
+        push_unique_root(&mut roots, parent.join("../lib/RedLnx"));
+
         #[cfg(target_os = "macos")]
         {
             push_unique_root(&mut roots, parent.join("../Resources"));
