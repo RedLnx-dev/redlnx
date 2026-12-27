@@ -2,7 +2,7 @@
 
 What changed in RedLnx, release by release.
 
-## [0.43.0] — XMAS PATCH!
+## [0.43.1] — XMAS PATCH!
 
     ⁠                   ▄▄▄▄▄▄▄                                                ⁠
     ⁠                 ▄█████████▄                                              ⁠
@@ -75,6 +75,7 @@ And I had the nerve to call all this a patch. ;)
 
 ### Added
 
+- **EXPERIMENTAL (almost finished) — Film negative development:** film photographers can now handle their scanned TIFFs (and RAWs) with the best algorithms from RawTherapee, darktable and NegPy. It’s an experimental feature for now — try it out and let me know!
 - Official **macOS Intel (x86-64)** and **Linux ARM64 (aarch64)** installers and AI runtime bundles.
 - **Print** a single photo, lay out a contact sheet or make a picture package with the same photo in different sizes. Add frames and captions, choose print sharpening and an ICC profile, then send it to the printer or save a PDF or JPEG.
 - **Soft proofing** with ICC profiles. Preview the print, see which colours your printer and paper can’t reproduce, and make a copy to adjust for that paper.
@@ -113,6 +114,9 @@ And I had the nerve to call all this a patch. ;)
 
 ### Fixed
 
+- **0.43.1 (Linux):** fixed a crash on KDE when switching windows in Develop.
+- **0.43.1 (Linux):** fixed the catalog not reopening after a crash, including inside the Flatpak sandbox.
+- **0.43.1 (Linux):** fixed Auto not finding the face model in Linux packages.
 - The crop frame and guides could disappear after you closed and reopened the crop tool.
 - **Straighten** showed 0 for photos straightened in Lightroom, and pasting settings left the angle behind.
 - Clicking a month in the catalog timeline could send you back to the last photo.
