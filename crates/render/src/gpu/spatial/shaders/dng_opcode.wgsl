@@ -22,7 +22,7 @@
 //
 
 // SPDX-License-Identifier: AGPL-3.0-only
-// Mirrors the DNG List3 CPU oracle, including its headroom and warp clamp.
+// Mirrors the DNG List3 CPU oracle, preserving highlight headroom above 1.
 struct Params {
     src: vec4<u32>, dst: vec4<u32>, bounds: vec4<u32>, planes: vec4<u32>,
     map: vec4<u32>, grid: vec4<f32>, geometry: vec4<f32>,
@@ -81,7 +81,7 @@ fn sample_channel(pos: vec2<f32>, plane: u32) -> f32 {
     let t = xy - vec2<f32>(lo);
     let top = source[lo.y * p.src.x + lo.x][plane] * (1.0 - t.x) + source[lo.y * p.src.x + hi.x][plane] * t.x;
     let bottom = source[hi.y * p.src.x + lo.x][plane] * (1.0 - t.x) + source[hi.y * p.src.x + hi.x][plane] * t.x;
-    return clamp(top * (1.0 - t.y) + bottom * t.y, 0.0, 1.0);
+    return max(top * (1.0 - t.y) + bottom * t.y, 0.0);
 }
 
 @compute @workgroup_size(16, 16)

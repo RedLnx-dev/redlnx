@@ -114,6 +114,7 @@ And I had the nerve to call all this a patch. ;)
 
 ### Fixed
 
+- **0.43.1:** fixed blown highlights turning magenta on DNG files with embedded lens distortion correction (such as Leica Q).
 - **0.43.1 (Linux):** fixed a crash on KDE when switching windows in Develop.
 - **0.43.1 (Linux):** fixed the catalog not reopening after a crash, including inside the Flatpak sandbox.
 - **0.43.1 (Linux):** fixed Auto not finding the face model in Linux packages.

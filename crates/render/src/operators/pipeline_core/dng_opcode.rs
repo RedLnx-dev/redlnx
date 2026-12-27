@@ -270,8 +270,10 @@ fn apply_warp_to_image(image: &mut LinearImage, warp: &DngWarpRectilinear, const
                     height as u32,
                     plane as u32,
                 );
-                *value = sample_channel(&source, width, height, source_x, source_y, plane)
-                    .clamp(0.0, 1.0);
+                // List3 runs after highlight recovery folded its headroom into
+                // the buffer: values above 1 are recovered light, so clamp the
+                // lower bound only.
+                *value = sample_channel(&source, width, height, source_x, source_y, plane).max(0.0);
             }
             pixel
         },
