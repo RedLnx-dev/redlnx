@@ -5660,6 +5660,7 @@ dependencies = [
  "chrono",
  "hex",
  "image",
+ "libc",
  "postgresql_embedded",
  "rayon",
  "redlnx-common",

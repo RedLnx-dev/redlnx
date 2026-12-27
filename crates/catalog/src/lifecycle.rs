@@ -39,6 +39,9 @@ use std::time::Duration;
 mod cluster_recovery;
 #[path = "migration_repair.rs"]
 mod migration_repair;
+#[cfg(target_os = "linux")]
+#[path = "server_guard.rs"]
+mod server_guard;
 #[path = "test_cluster.rs"]
 mod test_cluster;
 
@@ -57,6 +60,8 @@ use sqlx::{Connection, PgPool};
 
 use crate::error::{CatalogError, Result};
 use crate::fileops_plan::DestinationVolume;
+#[cfg(target_os = "linux")]
+pub use server_guard::{keep_server_through_restart, take_over_server};
 
 const APP_DATABASE: &str = "redlnx";
 /// The copy of the catalog database kept from before its last schema upgrade.
@@ -126,6 +131,8 @@ pub struct Catalog {
     url: String,
     // Fields drop in declaration order: close connections, stop PostgreSQL, release ownership.
     _postgres: Option<PostgreSQL>,
+    #[cfg(target_os = "linux")]
+    _guard: Option<server_guard::ServerGuard>,
     _ownership: Option<std::fs::File>,
     _test_database: Option<test_cluster::TestDatabase>,
 }
@@ -139,7 +146,7 @@ impl Catalog {
     ///
     /// For a persistent cluster the order matters:
     /// 1. `initdb` makes a new cluster with the PostgreSQL shipped with the app.
-    /// 2. `start` brings the server up.
+    /// 2. `start` brings the server up, unless a restart of the app kept it.
     /// 3. the `redlnx` database is created if missing (idempotent reopen).
     /// 4. a database made by an earlier build is prepared for its upgrade
     ///    ([`prepare_schema_upgrade`]).
@@ -152,34 +159,40 @@ impl Catalog {
                 pool,
                 url: database.url(),
                 _postgres: None,
+                #[cfg(target_os = "linux")]
+                _guard: None,
                 _ownership: None,
                 _test_database: Some(database),
             });
         };
+        #[cfg(target_os = "linux")]
+        let (ownership, handed_over) = server_guard::claim(&root).await?;
+        #[cfg(not(target_os = "linux"))]
         let ownership = cluster_recovery::claim(&root)?;
         refuse_foreign_cluster(&root)?;
         let installation_dir = postgres_path(&bundled_postgresql_dir()?)?;
-        let mut settings = persistent_settings(&postgres_path(&root)?, installation_dir)?;
-        settings.port = reserve_loopback_port()?;
-        if !settings.data_dir.join("postgresql.conf").exists() {
-            initialize_cluster(&settings).await?;
-        }
-        let mut postgres = PostgreSQL::new(settings);
-
-        let started = async {
-            reclaim_orphaned_cluster(&postgres)?;
-            cluster_recovery::prepare(&postgres)?;
-            start_postgres(&mut postgres).await
-        }
-        .await;
-        if let Err(error) = started {
-            // `Drop` takes any pid file for its own server and stops the one it
-            // names: a value that started nothing must not be dropped then.
-            if holds_copied_pid_file(&postgres.settings().data_dir) {
-                std::mem::forget(postgres);
+        let settings = persistent_settings(&postgres_path(&root)?, installation_dir)?;
+        #[cfg(target_os = "linux")]
+        let running = if handed_over {
+            server_guard::live_server(&settings).await?
+        } else {
+            None
+        };
+        #[cfg(target_os = "linux")]
+        let (postgres, guard) = match running {
+            // The guard started with this server still waits for the lock.
+            Some((settings, _)) => {
+                tracing::info!("catalog server kept through the restart");
+                (PostgreSQL::new(settings), None)
             }
-            return Err(error);
-        }
+            None => {
+                let postgres = start_cluster(settings).await?;
+                let guard = server_guard::ServerGuard::start(&root, postgres.settings());
+                (postgres, guard)
+            }
+        };
+        #[cfg(not(target_os = "linux"))]
+        let postgres = start_cluster(settings).await?;
 
         let existed = postgres.database_exists(APP_DATABASE).await?;
         if !existed {
@@ -202,6 +215,8 @@ impl Catalog {
             pool,
             url,
             _postgres: Some(postgres),
+            #[cfg(target_os = "linux")]
+            _guard: guard,
             _ownership: Some(ownership),
             _test_database: None,
         })
@@ -312,21 +327,56 @@ fn reserve_loopback_port() -> Result<u16> {
     Ok(listener.local_addr()?.port())
 }
 
+/// Starts the server of the persistent cluster in `settings`, for its owner.
+async fn start_cluster(mut settings: Settings) -> Result<PostgreSQL> {
+    settings.port = reserve_loopback_port()?;
+    if !settings.data_dir.join("postgresql.conf").exists() {
+        initialize_cluster(&settings).await?;
+    }
+    #[cfg(target_os = "linux")]
+    if server_guard::in_flatpak() {
+        server_guard::reclaim_across_sandboxes(&settings).await?;
+    }
+    let mut postgres = PostgreSQL::new(settings);
+    let started = async {
+        reclaim_orphaned_cluster(&postgres)?;
+        cluster_recovery::prepare(&postgres)?;
+        start_postgres(&mut postgres).await
+    }
+    .await;
+    if let Err(error) = started {
+        // `Drop` takes any pid file for its own server and stops the one it
+        // names: a value that started nothing must not be dropped then.
+        if holds_copied_pid_file(&postgres.settings().data_dir) {
+            std::mem::forget(postgres);
+        }
+        return Err(error);
+    }
+    Ok(postgres)
+}
+
+/// The text of `postmaster.pid`, when there is one and it is of `data_dir`. One
+/// copied with the data dir names another cluster's server; it is left alone:
+/// the start overwrites a dead pid and refuses a live one.
+fn own_pid_file(data_dir: &Path) -> Result<Option<String>> {
+    match std::fs::read(data_dir.join("postmaster.pid")) {
+        Ok(bytes) => {
+            Ok(Some(pid_file_text(&bytes)).filter(|text| pid_file_names_data_dir(text, data_dir)))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
 /// Stop a postmaster still holding our data dir: `pg_ctl start` detaches it, so
-/// a killed app leaves it running. The app is single-instance (`main.rs`), so
-/// such a server is orphaned. Keyed on our data dir, never on process name.
-/// Offline preparation requires a successful stop.
+/// a killed app leaves it running where no guard (`server_guard.rs`) stops it.
+/// The app is single-instance (`main.rs`), so such a server is orphaned. Keyed
+/// on our data dir, never on process name. Offline preparation requires a
+/// successful stop.
 fn reclaim_orphaned_cluster(postgres: &PostgreSQL) -> Result<()> {
     let settings = postgres.settings();
     let data_dir = &settings.data_dir;
-    let pid_file = match std::fs::read(data_dir.join("postmaster.pid")) {
-        Ok(bytes) => pid_file_text(&bytes),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(error.into()),
-    };
-    // A pid file copied with the data dir names another cluster's server; it is
-    // left alone: the start overwrites a dead pid and refuses a live one.
-    if !pid_file_names_data_dir(&pid_file, data_dir) {
+    if own_pid_file(data_dir)?.is_none() {
         return Ok(());
     }
     let pg_ctl = settings.binary_dir().join(PG_CTL_BIN);
@@ -372,10 +422,14 @@ fn pid_file_names_data_dir(pid_file: &str, data_dir: &Path) -> bool {
         }
     };
     let data_dir = std::path::absolute(data_dir).unwrap_or_else(|_| data_dir.to_path_buf());
-    pid_file
-        .lines()
-        .nth(1)
-        .is_some_and(|line| normalize(line) == normalize(&data_dir.to_string_lossy()))
+    pid_file.lines().nth(1).is_some_and(|line| {
+        normalize(line) == normalize(&data_dir.to_string_lossy())
+            // The same folder by another path: `/home` links to `/var/home` on some
+            // systems.
+            || cfg!(target_os = "linux")
+                && std::fs::canonicalize(line)
+                    .is_ok_and(|named| std::fs::canonicalize(&data_dir).is_ok_and(|own| own == named))
+    })
 }
 
 /// A `postmaster.pid` copied with the data directory from another cluster.

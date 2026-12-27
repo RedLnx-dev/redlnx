@@ -36,6 +36,9 @@ use crate::error::{CatalogError, Result};
 // PostgreSQL 16, src/backend/replication/logical/origin.c; stored in native byte order.
 const REPLICATION_STATE_MAGIC: u32 = 0x1257_DADE;
 
+/// Its lock is held by the owner of the cluster.
+pub(super) const LOCK_FILE: &str = "catalog.lock";
+
 pub(super) fn claim(root: &Path) -> Result<File> {
     std::fs::create_dir_all(root)?;
     let file = OpenOptions::new()
@@ -43,7 +46,7 @@ pub(super) fn claim(root: &Path) -> Result<File> {
         .truncate(false)
         .read(true)
         .write(true)
-        .open(root.join("catalog.lock"))?;
+        .open(root.join(LOCK_FILE))?;
     file.try_lock()
         .map_err(|error| CatalogError::Busy(error.to_string()))?;
     Ok(file)

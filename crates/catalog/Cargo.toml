@@ -38,6 +38,10 @@ hex = "0.4"
 sysinfo = "0.40"
 tempfile = "3"
 
+# The catalog lock stays open through a restart of the app (server_guard.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
 # PostgreSQL reads paths in the ANSI code page on Windows (lifecycle.rs).
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Storage_FileSystem"] }

@@ -35,6 +35,6 @@ pub fn repair_library_and_restart(app: tauri::AppHandle) -> Result<(), String> {
         return Err("catalog has no cached opening failure".into());
     }
     // Offline recovery belongs to the next startup, after normal exit cleanup.
-    super::app_control::restart_app(app);
+    super::app_control::relaunch(app);
     Ok(())
 }

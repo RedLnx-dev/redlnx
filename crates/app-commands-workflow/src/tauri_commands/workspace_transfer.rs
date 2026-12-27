@@ -127,7 +127,7 @@ pub async fn catalog_from_workspace(
     .await
     .map_err(|error| format!("catalog create task: {error}"))?;
     made?;
-    redlnx_app_commands_catalog::tauri_commands::app_control::restart_app(app);
+    redlnx_app_commands_catalog::tauri_commands::app_control::relaunch(app);
     Ok(())
 }
 

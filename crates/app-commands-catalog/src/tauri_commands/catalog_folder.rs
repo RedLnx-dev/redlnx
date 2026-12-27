@@ -89,7 +89,7 @@ pub fn catalog_open(app: tauri::AppHandle, path: String) -> Result<(), String> {
         return Ok(());
     }
     catalog_dir::open(path)?;
-    super::app_control::restart_app(app);
+    super::app_control::relaunch(app);
     Ok(())
 }
 
@@ -106,7 +106,7 @@ pub async fn catalog_create(
     })
     .await
     .map_err(|error| format!("catalog create task: {error}"))??;
-    super::app_control::restart_app(app);
+    super::app_control::relaunch(app);
     Ok(())
 }
 
@@ -145,6 +145,6 @@ pub async fn catalog_move(app: tauri::AppHandle, parent: String) -> Result<(), S
     })
     .await
     .map_err(|error| format!("catalog move task: {error}"))??;
-    super::app_control::restart_app(app);
+    super::app_control::relaunch(app);
     Ok(())
 }

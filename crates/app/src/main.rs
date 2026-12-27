@@ -638,6 +638,8 @@ fn isolate_stores_from_arguments() -> Result<(), String> {
 fn main() -> std::process::ExitCode {
     if !is_helper_process() {
         drop_inherited_overrides();
+        #[cfg(target_os = "linux")]
+        redlnx_catalog::lifecycle::take_over_server();
     }
     #[cfg(target_os = "linux")]
     let webkit_dmabuf = (!is_helper_process())
