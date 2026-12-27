@@ -92,6 +92,7 @@ fn window_icon<'a>(app: &'a tauri::AppHandle, variant: &str) -> Result<Option<Im
 }
 
 fn apply(app: &tauri::AppHandle, variant: &str) -> Result<(), String> {
+    #[cfg(any(windows, target_os = "macos"))]
     let png = variant_png(variant);
     if let Some(icon) = window_icon(app, variant)? {
         for window in app.webview_windows().into_values() {
