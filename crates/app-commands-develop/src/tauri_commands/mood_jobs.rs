@@ -380,7 +380,9 @@ fn thumb_base(
     let dcp = redlnx_app::camera_looks::resolve_imported_dcp(&adjustments.camera_profile);
     let key = BaseKey {
         dcp,
-        temperature: adjustments.temperature,
+        temperature: redlnx_render::operators::basic::film_negative::camera_temperature(
+            adjustments,
+        ),
         hl_recon_mode: adjustments.hl_recon_mode,
     };
     let cached = base_cache().lock().ok().and_then(|cache| {
@@ -497,6 +499,22 @@ fn develop_base(
         started.elapsed().as_millis() as u64
     );
     Ok(base)
+}
+
+/// The base of a photo that is not open, prepared again as often as the open
+/// photo's renders interrupt it.
+pub(super) fn closed_base(
+    env: &MoodEnv,
+    path: &str,
+    adjustments: &DevelopSettings,
+    max_dim: u32,
+) -> Result<PreviewBase, String> {
+    loop {
+        match develop_base(env, path, adjustments, max_dim) {
+            Err(error) if error == STEPPED_ASIDE => governor().yield_to_render(|| false),
+            base => return base,
+        };
+    }
 }
 
 /// The develop of `adjustments` on `base` as Manual develops the open photo:

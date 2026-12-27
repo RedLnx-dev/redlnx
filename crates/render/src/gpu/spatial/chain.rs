@@ -44,6 +44,7 @@ use crate::color::OutputProfile;
 use crate::frame_context::FrameRegion;
 use crate::op_table::Cut;
 use crate::operators::basic::dehaze::DehazeParams;
+use crate::operators::basic::film_negative;
 use crate::operators::basic::local_contrast_bands::LocalContrastBandsParams;
 use crate::operators::colour::camera_profile::baseline_from_profile;
 use crate::operators::colour::chroma_lever::ChromaScaleParams;
@@ -141,6 +142,7 @@ pub enum ChainOpKind {
     LensProfile,
     LensManualVignette,
     LensCa,
+    FilmNegative,
     WhiteBalance,
     CameraProfile,
     StarvedChroma,
@@ -222,6 +224,7 @@ pub(super) enum OpPayload {
         /// The canvas window of a regional run (the terms are the canvas's).
         window: super::plumbing::CanvasWindow,
     },
+    FilmNegative(film_negative::Kernel),
     WhiteBalance(white_balance_gpu::Payload),
     CameraProfile(Box<camera_profile_gpu::Payload>),
     /// Admission is a property of the pixels and is resolved before the plan
@@ -338,6 +341,7 @@ impl OpPayload {
             OpPayload::LensProfile { .. } => ChainOpKind::LensProfile,
             OpPayload::LensManualVignette(_) => ChainOpKind::LensManualVignette,
             OpPayload::LensCa { .. } => ChainOpKind::LensCa,
+            OpPayload::FilmNegative(_) => ChainOpKind::FilmNegative,
             OpPayload::WhiteBalance(_) => ChainOpKind::WhiteBalance,
             OpPayload::CameraProfile(_) => ChainOpKind::CameraProfile,
             OpPayload::StarvedChroma { .. } => ChainOpKind::StarvedChroma,
@@ -604,6 +608,7 @@ impl ChainRun {
                 OpPayload::DemosaicSharpen(_)
                 | OpPayload::CaptureSharpen { .. }
                 | OpPayload::Nr { .. }
+                | OpPayload::FilmNegative(_)
                 | OpPayload::WhiteBalance(_)
                 | OpPayload::CameraProfile(_)
                 | OpPayload::StarvedChroma { .. }
@@ -739,6 +744,7 @@ fn op_scratch_bytes(op: &OpPayload, width: u32, height: u32) -> Option<u64> {
         | OpPayload::LensProfile { .. }
         | OpPayload::LensManualVignette(_)
         | OpPayload::LensCa { .. }
+        | OpPayload::FilmNegative(_)
         | OpPayload::WhiteBalance(_)
         | OpPayload::CameraProfile(_)
         | OpPayload::StarvedChroma { .. }
@@ -792,6 +798,7 @@ fn op_fixed_bytes(op: &OpPayload) -> u64 {
         | OpPayload::LensProfile { .. }
         | OpPayload::LensManualVignette(_)
         | OpPayload::LensCa { .. }
+        | OpPayload::FilmNegative(_)
         | OpPayload::WhiteBalance(_)
         | OpPayload::CameraProfile(_)
         | OpPayload::StarvedChroma { .. }
@@ -1174,6 +1181,7 @@ pub(crate) fn economic_region_support(runs: &[ChainRun], canvas: (u32, u32)) -> 
             OpPayload::Defringe { scale, .. } => (defringe_gpu::auto_region_halo(*scale), 1),
             OpPayload::StarvedChroma { scale, .. } => starved_chroma_gpu::region_support(*scale),
             OpPayload::LensManualVignette(_)
+            | OpPayload::FilmNegative(_)
             | OpPayload::WhiteBalance(_)
             | OpPayload::CameraProfile(_) => (0, 1),
             OpPayload::Masks(_)
@@ -1300,6 +1308,7 @@ fn op_band_support(op: &OpPayload, canvas: (u32, u32)) -> Option<(u32, u32)> {
             output_sharpen_gpu::region_support(params, *scale)
         }
         OpPayload::LensManualVignette(_)
+        | OpPayload::FilmNegative(_)
         | OpPayload::WhiteBalance(_)
         | OpPayload::CameraProfile(_)
         | OpPayload::ProfileLightness(_)
@@ -1510,6 +1519,11 @@ fn economic_row(
                 }
             }
         }
+        "film_negative" => {
+            if let Some(kernel) = film_negative::resolve(&adj.film_negative) {
+                return Some(RowPlan::Op(OpPayload::FilmNegative(kernel)));
+            }
+        }
         "white_balance" => {
             if let Some(payload) = white_balance_gpu::resolve_with_white(
                 adj.temperature,
@@ -1517,7 +1531,7 @@ fn economic_row(
                 ctx.as_shot_cct,
                 ctx.as_shot_tint,
                 ctx.capture_white,
-                ctx.camera_hue_sat,
+                crate::op_table::camera_hue_sat(adj, ctx.camera_hue_sat),
             ) {
                 return Some(RowPlan::Op(OpPayload::WhiteBalance(payload)));
             }
@@ -2581,6 +2595,9 @@ fn apply_run_ops_inner(
                 lens_gpu::apply_terms_resident(
                     ctx, gpu_img, cx, cy, half, distortion, lateral_ca, None, *window,
                 )?;
+            }
+            OpPayload::FilmNegative(kernel) => {
+                super::ops::film_negative::apply_resident(ctx, gpu_img, kernel)?;
             }
             OpPayload::WhiteBalance(payload) => {
                 white_balance_gpu::apply_resident(ctx, gpu_img, payload)?;

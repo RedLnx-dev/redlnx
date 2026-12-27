@@ -163,14 +163,14 @@ pub fn fixed_preset(
 }
 
 /// An imported `crs:` preset changes the settings it carries and leaves the rest of
-/// the photo's develop as it was; styles without that record replace it whole. A
-/// preset imported before its fields were recorded reads them again from its
-/// `.xmp` source; one whose fields cannot be read falls back to its controls, and
-/// one with neither is refused rather than replacing the develop. The film look
-/// becomes the preset's, off for one without unless it was saved leaving the film
-/// out, and the capture's own facts stay, whichever way the preset lands.
-/// `intensity` (`0..=100`) is how much of the way from the photo's develop it
-/// goes, a film's amount included.
+/// the photo's develop as it was; styles without that record replace it whole but
+/// for the inversion of a film negative. A preset imported before its fields were
+/// recorded reads them again from its `.xmp` source; one whose fields cannot be
+/// read falls back to its controls, and one with neither is refused rather than
+/// replacing the develop. The film look becomes the preset's, off for one without
+/// unless it was saved leaving the film out, and the capture's own facts stay,
+/// whichever way the preset lands. `intensity` (`0..=100`) is how much of the
+/// way from the photo's develop it goes, a film's amount included.
 pub fn preset_onto(
     manifest: &StyleManifest,
     preset: DevelopSettings,
@@ -224,7 +224,10 @@ pub fn preset_onto(
             "Imported preset '{}' does not record which settings it carries: import it again",
             manifest.name
         )),
-        (None, None) => Ok(preset),
+        (None, None) => Ok(DevelopSettings {
+            film_negative: current.film_negative,
+            ..preset
+        }),
     }?;
     let mut merged = redlnx_engine::pipeline::preset_at_strength(&current, merged, strength)?;
     // A preset's levers are a paste's on the develop's record.

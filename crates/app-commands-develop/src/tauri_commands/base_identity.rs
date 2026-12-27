@@ -32,6 +32,7 @@
 use redlnx_common::{DevelopSettings, HlReconMode};
 use redlnx_core::raw_processor::RawLinearFrame;
 use redlnx_render::PreviewBase;
+use redlnx_render::operators::basic::film_negative::camera_temperature;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BakedIdentity {
@@ -62,7 +63,7 @@ impl BakedIdentity {
             ),
             denoise_strength: denoise_strength.to_bits(),
             denoise_model: (denoise_strength > 0.0).then_some(adjustments.ai_denoise.model),
-            dcp_temperature: frame.dcp_temperature_for(adjustments.temperature),
+            dcp_temperature: frame.dcp_temperature_for(camera_temperature(adjustments)),
         }
     }
 

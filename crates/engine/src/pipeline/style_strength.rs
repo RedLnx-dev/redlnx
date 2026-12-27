@@ -29,9 +29,9 @@
 //! grading, tone curve, grain, film simulation, vignette, calibration, the
 //! Perceptual and Colorist sets, lens blur and masks are blended toward the
 //! baseline when strength < 1.0. The baseline is the develop the style starts
-//! from: the cold start with the photo's own geometry, lens, spots and masks
-//! (`predict_style`), or the neutral develop for a photo with none. The tone
-//! corrections (exposure, contrast, highlights, shadows, whites, blacks) stay
+//! from: the cold start with the photo's own inversion, geometry, lens, spots
+//! and masks (`predict_style`), or the neutral develop for a photo with none.
+//! The tone corrections (exposure, contrast, highlights, shadows, whites, blacks) stay
 //! whole, so the image always looks developed. `land_style_colour` then
 //! carries the scaled Classic colour into the photo's colour mode.
 

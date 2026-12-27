@@ -30,6 +30,7 @@
   import { setCropMode } from '../lib/crop-mode.svelte.js';
   import { requestAutoCrop } from '../lib/auto-crop-bridge.js';
   import { autoCropState, resetAutoCropState } from '../lib/auto-crop-state.svelte.js';
+  import { frameTransform } from '../lib/film-negative.svelte.js';
   import { t } from '../lib/i18n.js';
 
   const photoPath = $derived(photoEdit.photoPath ?? null);
@@ -63,6 +64,14 @@
     autoCropState.error = null;
     const requestedPath = photoPath;
     try {
+      // On an inverted negative the crop is the picture inside the film border.
+      if (manualEdit.getState().adjustments?.film_negative?.enabled) {
+        const framed = await frameTransform(manualEdit.getState());
+        if (photoPath !== requestedPath) return;
+        if (framed) manualEdit.setAdjustmentsPath('transform', framed, { glide: true });
+        setCropMode(true);
+        return;
+      }
       const [suggestion, leveled] = await Promise.all([
         autoCropState.suggestion ?? requestAutoCrop(requestedPath),
         levelTransform(transform).catch(() => null),

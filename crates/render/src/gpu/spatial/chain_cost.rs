@@ -119,6 +119,7 @@ fn cpu_ms_per_mp(kind: ChainOpKind) -> f32 {
         ChainOpKind::Nr => 11.11,
         ChainOpKind::LensProfile | ChainOpKind::LensCa => 4.74,
         ChainOpKind::LensManualVignette
+        | ChainOpKind::FilmNegative
         | ChainOpKind::WhiteBalance
         | ChainOpKind::CameraProfile
         | ChainOpKind::ProfileLightness

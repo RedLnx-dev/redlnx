@@ -22,6 +22,11 @@
 //
 
 use image::DynamicImage;
+use redlnx_common::sensor_geometry::sensor_to_oriented;
+use redlnx_common::{CropSettings, TransformSettings};
+use redlnx_render::operators::basic::film_negative::FilmFrame;
+use redlnx_render::operators::geometry::transform::pre_geometry_to_display_normalized_unclamped;
+use redlnx_render::operators::orientation::display_dimensions;
 use serde::{Deserialize, Serialize};
 
 pub const AUTO_CROP_ALGORITHM_VERSION: &str = "auto-crop-v3";
@@ -597,4 +602,75 @@ impl SubjectMap {
             - self.integral[y1 * stride + x0];
         sum.max(0.0) as f32
     }
+}
+
+/// The crop of a film scan: the picture inside the film border, in the units a
+/// develop keeps it in.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct FilmCrop {
+    /// Of the photo as displayed uncropped, straightened by `angle`.
+    #[serde(flatten)]
+    pub rect: CropRect,
+    /// The straighten that levels the picture (`TransformSettings::rotation`).
+    pub angle: f32,
+}
+
+/// `frame`, sides turned by its angle about their own centre, found on a
+/// `width` x `height` frame as the camera or the scanner wrote it, as the crop
+/// of the photo displayed under `orientation` with the flips and the
+/// perspective of `edit`. The rect stays inside the picture on every side.
+/// `None` when nothing is left of it.
+pub fn film_crop(
+    frame: &FilmFrame,
+    (width, height): (u32, u32),
+    orientation: u16,
+    edit: &TransformSettings,
+) -> Option<FilmCrop> {
+    let mirrored = matches!(orientation, 2 | 4 | 5 | 7) ^ edit.flip_horizontal ^ edit.flip_vertical;
+    let angle = if mirrored { frame.angle } else { -frame.angle };
+    let levelled = TransformSettings {
+        rotation: angle,
+        crop: CropSettings {
+            constrain_to_image: false,
+            ..CropSettings::default()
+        },
+        ..*edit
+    };
+    let (w, h) = (width as f32, height as f32);
+    let center = (
+        (frame.left + frame.right) * 0.5 * w,
+        (frame.top + frame.bottom) * 0.5 * h,
+    );
+    let half = (
+        (frame.right - frame.left) * 0.5 * w,
+        (frame.bottom - frame.top) * 0.5 * h,
+    );
+    let (sin, cos) = frame.angle.to_radians().sin_cos();
+    let (canvas_w, canvas_h) = display_dimensions(width, height, orientation);
+    let (mut xs, mut ys) = ([0.0; 4], [0.0; 4]);
+    for (corner, (x, y)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let (dx, dy) = (x * half.0, y * half.1);
+        // Rows grow downward: a positive turn is clockwise.
+        let (x, y) = sensor_to_oriented(
+            (center.0 + dx * cos - dy * sin) / w,
+            (center.1 + dx * sin + dy * cos) / h,
+            orientation,
+        );
+        (xs[corner], ys[corner]) =
+            pre_geometry_to_display_normalized_unclamped(x, y, canvas_w, canvas_h, &levelled)?;
+    }
+    xs.sort_by(f32::total_cmp);
+    ys.sort_by(f32::total_cmp);
+    let [left, right] = [xs[1], xs[2]].map(|x| x.clamp(0.0, 1.0));
+    let [top, bottom] = [ys[1], ys[2]].map(|y| y.clamp(0.0, 1.0));
+    let rect = CropRect {
+        left,
+        top,
+        right,
+        bottom,
+    };
+    (rect.width() > 0.0 && rect.height() > 0.0).then_some(FilmCrop { rect, angle })
 }

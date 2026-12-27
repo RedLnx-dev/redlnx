@@ -35,6 +35,7 @@
   import { manualEdit, selectReadable } from './lib/store-bridge.js';
   import { BASIC_SPECS, COLOR_SPECS } from './lib/basic-specs.js';
   import { COLORIZE_DEFAULT } from './lib/effects-state.js';
+  import { sceneLight } from './lib/film-negative.svelte.js';
 
   // Structure is the local-laplacian engine. Every other engine shows on the
   // Clarity slider, and moving it lands on the halo-gated one.
@@ -62,7 +63,7 @@
     { field: 'dehaze', labelKey: 'manualEdit.basic.dehaze', min: -100, max: 100, step: 1, defaultValue: 0 },
   ];
 
-  const renderedSlice = selectReadable((state) => !!state?.renderedSource);
+  const renderedSlice = selectReadable((state) => !sceneLight(state));
   const treatmentSlice = selectReadable((state) =>
     !state?.adjustments?.convert_to_grayscale ? 'color' : state.adjustments.colorize_grayscale ? 'toned' : 'bw',
   );

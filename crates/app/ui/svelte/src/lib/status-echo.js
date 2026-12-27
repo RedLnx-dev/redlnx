@@ -47,7 +47,7 @@ export function pasteSummaryText(selection, controls) {
   const groups = pasteSelectionGroups(selection, controls);
   return {
     count: groups.length,
-    total: pasteGroupKeys().length,
+    total: pasteGroupKeys().filter((key) => key !== 'negative' || groups.includes(key)).length,
     labels: groups.map((key) => t(`manualEdit.pasteSettings.groups.${key}`)),
   };
 }

@@ -162,10 +162,12 @@ pub fn apply_row(
 }
 
 /// Automatic fringe removal has its own switch, apart from lateral CA, and
-/// runs on camera renders only.
+/// runs on camera renders only: the inversion of a film negative turns the
+/// lens fringes it looks for into their complements.
 pub(crate) fn auto_enabled(adj: &redlnx_common::DevelopSettings) -> bool {
     !crate::op_table::CHROMATIC_ABERRATION_DISABLED
         && !adj.rendered_source
+        && crate::operators::basic::film_negative::is_identity(&adj.film_negative)
         && adj.lens_corrections.defringe.automatic
 }
 

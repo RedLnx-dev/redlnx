@@ -23,8 +23,12 @@
 
 //! Full-resolution rendered containers. Color conversion belongs to render.
 
-use image::{DynamicImage, ImageDecoder};
-use std::{fs::File, io::BufReader, path::Path};
+use image::{DynamicImage, ImageDecoder, ImageError};
+use std::fs::File;
+use std::io::{BufReader, ErrorKind, Read, Seek, SeekFrom};
+use std::path::Path;
+
+use crate::exif_native::makernote::find_entry;
 
 pub struct DecodedNonRaw {
     pub image: DynamicImage,
@@ -38,12 +42,65 @@ pub fn supports_extension(extension: &str) -> bool {
     redlnx_common::media::RENDERED_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
 }
 
+/// Most a TIFF may decode to. A 4x5 inch frame at 4000 dpi in 16-bit colour is
+/// 1.9 GB, and scanners write it as one strip.
+const MAX_TIFF_BYTES: u64 = 2 << 30;
+
+fn unreadable(error: ImageError) -> String {
+    match error {
+        ImageError::IoError(error) if error.kind() == ErrorKind::UnexpectedEof => {
+            "the file is truncated: it ends before its last pixels".into()
+        }
+        error => error.to_string(),
+    }
+}
+
+/// A TIFF whose first image is a reduced copy (`NewSubfileType` 1) of one
+/// further on: a camera RAW under a TIFF name, not a photo this reader opens.
+fn starts_with_preview<R: Read + Seek>(reader: &mut R) -> std::io::Result<bool> {
+    let end = reader.seek(SeekFrom::End(0))?;
+    reader.rewind()?;
+    let mut header = [0_u8; 8];
+    reader.read_exact(&mut header)?;
+    reader.rewind()?;
+    let little_endian = header[0] == b'I';
+    let word = |bytes: [u8; 4]| {
+        if little_endian {
+            u32::from_le_bytes(bytes)
+        } else {
+            u32::from_be_bytes(bytes)
+        }
+    };
+    let ifd = word([header[4], header[5], header[6], header[7]]);
+    let subfile = find_entry(reader, 0..end, u64::from(ifd), little_endian, 0x00fe, 4, 1);
+    reader.rewind()?;
+    Ok(subfile.is_some_and(|value| word(value) & 1 != 0))
+}
+
+fn decode_tiff(mut reader: BufReader<File>) -> Result<DecodedNonRaw, String> {
+    if starts_with_preview(&mut reader).map_err(|e| unreadable(e.into()))? {
+        return Err("the first image of this TIFF is only a preview of another one".into());
+    }
+    let mut decoder = image::codecs::tiff::TiffDecoder::new(reader).map_err(unreadable)?;
+    if decoder.total_bytes() > MAX_TIFF_BYTES {
+        let (width, height) = decoder.dimensions();
+        return Err(format!(
+            "a {width}x{height} TIFF is larger than this reader opens"
+        ));
+    }
+    // The strip counts beside the picture it is unpacked into.
+    let mut limits = image::Limits::no_limits();
+    limits.max_alloc = Some(2 * MAX_TIFF_BYTES);
+    decoder.set_limits(limits).map_err(unreadable)?;
+    decode(decoder)
+}
+
 fn decode<D: ImageDecoder>(mut decoder: D) -> Result<DecodedNonRaw, String> {
     let (icc, icc_error) = match decoder.icc_profile() {
         Ok(icc) => (icc.filter(|bytes| !bytes.is_empty()), None),
         Err(error) => (None, Some(error.to_string())),
     };
-    let image = DynamicImage::from_decoder(decoder).map_err(|e| e.to_string())?;
+    let image = DynamicImage::from_decoder(decoder).map_err(unreadable)?;
     Ok(DecodedNonRaw {
         image,
         icc,
@@ -113,9 +170,7 @@ pub fn decode_file(path: &Path) -> Result<DecodedNonRaw, String> {
             decode(image::codecs::jpeg::JpegDecoder::new(reader).map_err(|e| e.to_string())?)
         }
         "png" => decode(image::codecs::png::PngDecoder::new(reader).map_err(|e| e.to_string())?),
-        "tif" | "tiff" => {
-            decode(image::codecs::tiff::TiffDecoder::new(reader).map_err(|e| e.to_string())?)
-        }
+        "tif" | "tiff" => decode_tiff(reader),
         "webp" => decode(image::codecs::webp::WebPDecoder::new(reader).map_err(|e| e.to_string())?),
         _ => Err(format!("unsupported non-raw extension '{extension}'")),
     }

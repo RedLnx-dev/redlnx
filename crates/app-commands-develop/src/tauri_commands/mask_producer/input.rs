@@ -52,6 +52,7 @@ pub(crate) struct InputSource {
     pub(crate) base: Weak<PreviewBase>,
     pub(crate) lens_profile: Option<ResolvedLensCorrection>,
     pub(crate) lens_corrections: redlnx_common::LensCorrections,
+    pub(crate) film_negative: redlnx_common::FilmNegativeSettings,
     /// The mask geometry of the lens correction: with the base, the key the
     /// input's sRGB8 is shared under.
     pub(crate) geometry: String,
@@ -62,12 +63,14 @@ impl InputSource {
         session: &EditSession,
         base: &Arc<PreviewBase>,
         lens_corrections: &redlnx_common::LensCorrections,
+        film_negative: &redlnx_common::FilmNegativeSettings,
         geometry: String,
     ) -> Self {
         Self {
             base: Arc::downgrade(base),
             lens_profile: session.lens_profile,
             lens_corrections: lens_corrections.clone(),
+            film_negative: *film_negative,
             geometry,
         }
     }
@@ -81,6 +84,7 @@ impl InputSource {
             PLACEMENT_LONG_SIDE,
             self.lens_profile.as_ref(),
             &self.lens_corrections,
+            &self.film_negative,
         )?;
         input.shared = Some((self.base.clone(), self.shared_key()));
         Ok(input)
@@ -96,6 +100,7 @@ impl InputSource {
                 PLACEMENT_LONG_SIDE,
                 self.lens_profile.as_ref(),
                 &self.lens_corrections,
+                &self.film_negative,
             )
             .map(SubjectInput::into_model_rgb)
         })
@@ -118,15 +123,19 @@ impl InputSource {
             u32::MAX,
             self.lens_profile.as_ref(),
             &self.lens_corrections,
+            &self.film_negative,
             is_cancelled,
         )
         .map(SubjectInput::into_model_rgb)
     }
 
-    /// The geometry ignores the lateral CA controls, which the input still
-    /// applies: the key carries every lens setting.
+    /// The geometry ignores the lateral CA controls and how a film negative is
+    /// printed, which the input still applies: the key carries every setting.
     fn shared_key(&self) -> String {
-        format!("{}|{:?}", self.geometry, self.lens_corrections)
+        format!(
+            "{}|{:?}|{:?}",
+            self.geometry, self.lens_corrections, self.film_negative
+        )
     }
 }
 
@@ -192,6 +201,8 @@ fn shared_rgb<E>(
 pub(crate) struct SubjectInput {
     pub(crate) image: redlnx_render::LinearImage,
     pub(crate) rendered_source: bool,
+    /// The inversion that turns `image` into the picture the models see.
+    film_negative: redlnx_common::FilmNegativeSettings,
     rgb: std::sync::OnceLock<Arc<image::RgbImage>>,
     /// The base and key its sRGB8 is shared under ([`InputSource::model_input`]).
     shared: Option<(Weak<PreviewBase>, String)>,
@@ -207,6 +218,7 @@ impl SubjectInput {
                     redlnx_render::preview::neutral_model_input_srgb8(
                         &self.image,
                         self.rendered_source,
+                        &self.film_negative,
                     )
                 };
                 match &self.shared {
@@ -223,11 +235,18 @@ impl SubjectInput {
         let Self {
             image,
             rendered_source,
+            film_negative,
             rgb,
             ..
         } = self;
         rgb.into_inner().map_or_else(
-            || redlnx_render::preview::neutral_model_input_srgb8(&image, rendered_source),
+            || {
+                redlnx_render::preview::neutral_model_input_srgb8(
+                    &image,
+                    rendered_source,
+                    &film_negative,
+                )
+            },
             Arc::unwrap_or_clone,
         )
     }
@@ -259,8 +278,16 @@ pub(crate) fn fitted_subject_input(
     long_side: u32,
     lens_profile: Option<&ResolvedLensCorrection>,
     lens_corrections: &redlnx_common::LensCorrections,
+    film_negative: &redlnx_common::FilmNegativeSettings,
 ) -> Result<SubjectInput, String> {
-    fitted_input(base, long_side, lens_profile, lens_corrections, || false)
+    fitted_input(
+        base,
+        long_side,
+        lens_profile,
+        lens_corrections,
+        film_negative,
+        || false,
+    )
 }
 
 /// [`fitted_subject_input`], its wait for device room ended by `should_abort`.
@@ -269,6 +296,7 @@ fn fitted_input(
     long_side: u32,
     lens_profile: Option<&ResolvedLensCorrection>,
     lens_corrections: &redlnx_common::LensCorrections,
+    film_negative: &redlnx_common::FilmNegativeSettings,
     should_abort: impl Fn() -> bool,
 ) -> Result<SubjectInput, String> {
     let profile = input_lens_profile(base, lens_profile, lens_corrections);
@@ -280,6 +308,7 @@ fn fitted_input(
         return Ok(SubjectInput {
             image,
             rendered_source: base.rendered_source,
+            film_negative: *film_negative,
             rgb: std::sync::OnceLock::new(),
             shared: None,
         });
@@ -293,6 +322,7 @@ fn fitted_input(
         base,
         lens_profile,
         lens_corrections,
+        film_negative,
     ))
 }
 
@@ -320,6 +350,7 @@ pub(crate) fn prepare_subject_input(
     base: &PreviewBase,
     lens_profile: Option<&ResolvedLensCorrection>,
     lens_corrections: &redlnx_common::LensCorrections,
+    film_negative: &redlnx_common::FilmNegativeSettings,
 ) -> SubjectInput {
     let lens_profile = input_lens_profile(base, lens_profile, lens_corrections);
     if let Some(profile) = &lens_profile {
@@ -337,6 +368,7 @@ pub(crate) fn prepare_subject_input(
     SubjectInput {
         image,
         rendered_source: base.rendered_source,
+        film_negative: *film_negative,
         rgb: std::sync::OnceLock::new(),
         shared: None,
     }

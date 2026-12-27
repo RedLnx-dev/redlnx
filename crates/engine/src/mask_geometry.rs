@@ -23,14 +23,18 @@
 
 //! Geometric provenance of the un-oriented, pre-crop mask producer frame.
 
-use redlnx_common::{ChromaticAberrationSettings, LensCorrections};
+use redlnx_common::{ChromaticAberrationSettings, FilmNegativeSettings, LensCorrections};
+use redlnx_render::operators::basic::film_negative;
 use redlnx_render::operators::geometry::lens::ResolvedLensCorrection;
 
-/// Tier-independent provenance: color edits preserve the chosen selection.
-/// `source_tag` is the full tagged content fingerprint, never a thumbnail key.
+/// Tier-independent provenance: color edits preserve the chosen selection. The
+/// inversion of a film negative does not, on or off: the models read another
+/// picture. `source_tag` is the full tagged content fingerprint, never a
+/// thumbnail key.
 pub fn geometry_key(
     source_tag: &str,
     lens: &LensCorrections,
+    negative: &FilmNegativeSettings,
     resolved: Option<&ResolvedLensCorrection>,
 ) -> String {
     // Lateral CA moves no scene content: every CA control is read at a fixed
@@ -70,6 +74,10 @@ pub fn geometry_key(
             .geometry_fingerprint(lens)
             .as_bytes(),
     );
+    // Hashed only when on: the keys saved without an inversion stand.
+    if !film_negative::is_identity(negative) {
+        hash.update(b"film-negative-positive\0");
+    }
     format!("blake3:{}", hash.finalize().to_hex())
 }
 

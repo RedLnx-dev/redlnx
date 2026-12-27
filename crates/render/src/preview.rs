@@ -48,6 +48,7 @@ use redlnx_common::DevelopSettings;
 use redlnx_core::RawLinearFrame;
 
 use crate::Result;
+use crate::operators::basic::film_negative;
 use crate::operators::colour;
 use crate::operators::curve;
 use crate::operators::detail;
@@ -315,7 +316,7 @@ pub fn prepare_preview_base_adjusted_with_denoise_cancellable(
     should_abort: &(dyn Fn() -> bool + Sync),
     denoise_should_abort: &(dyn Fn() -> bool + Sync),
 ) -> Result<Option<PreviewBase>> {
-    let resolved_frame = frame.for_dcp_temperature(adjustments.temperature);
+    let resolved_frame = frame.for_dcp_temperature(film_negative::camera_temperature(adjustments));
     let frame = resolved_frame.as_ref();
     prepare_preview_base_with_intent(
         frame,
@@ -339,7 +340,7 @@ pub fn prepare_fast_preview_base_adjusted_cancellable(
     adjustments: &DevelopSettings,
     should_abort: &(dyn Fn() -> bool + Sync),
 ) -> Result<Option<PreviewBase>> {
-    let resolved_frame = frame.for_dcp_temperature(adjustments.temperature);
+    let resolved_frame = frame.for_dcp_temperature(film_negative::camera_temperature(adjustments));
     let frame = resolved_frame.as_ref();
     prepare_preview_base_with_intent(
         frame,
@@ -1972,7 +1973,8 @@ fn economic_cut_in(
     // As in `render_core`, the row's admission is resolved once on the base
     // buffer, so preview and export decide alike. On the device it is only
     // submitted: the planner plans the row and the passes read the decision.
-    let starved_chroma = if base.rendered_source {
+    let row_off = base.rendered_source || !crate::op_table::row_enabled("starved_chroma", adj);
+    let starved_chroma = if row_off {
         None
     } else {
         match timed!(
@@ -2007,10 +2009,10 @@ fn economic_cut_in(
         selection_colours: None,
     };
     // GPU chain residency: the planner mirrors the rows' engagement and groups
-    // contiguous engaged GPU-able ops (NR, lens, WB, camera profile, cacorrect,
-    // defringe); `advance_frame` runs a supported run on the device and leaves
-    // its frame there. A failed run falls back to the CPU rows on host pixels it
-    // never touched.
+    // contiguous engaged GPU-able ops (NR, lens, film negative, WB, camera
+    // profile, cacorrect, defringe); `advance_frame` runs a supported run on the
+    // device and leaves its frame there. A failed run falls back to the CPU rows
+    // on host pixels it never touched.
     #[cfg(feature = "gpu")]
     let (economic_runs, economic_breaks) = crate::gpu::spatial::chain::plan_economic_with_breaks(
         adj,
@@ -2255,6 +2257,17 @@ fn economic_cut_in(
     let lens_ca_gpu_done = false;
     if !lens_ca_gpu_done {
         row!(Kind::LensCa, "lens_distortion_ca");
+    }
+    #[cfg(feature = "gpu")]
+    let film_negative_gpu_done = timed!(
+        timings,
+        "film_negative_gpu",
+        advance_economic!(Kind::FilmNegative)
+    );
+    #[cfg(not(feature = "gpu"))]
+    let film_negative_gpu_done = false;
+    if !film_negative_gpu_done {
+        row!(Kind::FilmNegative, "film_negative");
     }
     #[cfg(feature = "gpu")]
     let white_balance_gpu_done = timed!(
@@ -2989,7 +3002,8 @@ fn middle_tail_region_plan(
         }
         let row = |mut support: RegionSupport| -> Option<RegionSupport> {
             match kind {
-                ChainOpKind::WhiteBalance
+                ChainOpKind::FilmNegative
+                | ChainOpKind::WhiteBalance
                 | ChainOpKind::CameraProfile
                 | ChainOpKind::ProfileLightness
                 | ChainOpKind::VibranceSaturation
@@ -3335,7 +3349,8 @@ fn economic_region_support(
     canvas: (u32, u32),
     should_abort: &(dyn Fn() -> bool + Sync),
 ) -> Option<(u32, u32)> {
-    let starved_chroma = if base.rendered_source {
+    let row_off = base.rendered_source || !crate::op_table::row_enabled("starved_chroma", adj);
+    let starved_chroma = if row_off {
         None
     } else {
         match base.image.starved_chroma_admission(should_abort).ok()? {
@@ -4366,16 +4381,23 @@ pub fn render_tonescale_tail(image: &mut LinearImage, adj: &DevelopSettings) {
 ///
 /// A `rendered_source` base (JPEG, TIFF, HEIF) takes its develop's tail
 /// (`nonraw::bind_source_adjustments`): a second scene-referred shoulder greys
-/// a JPEG's sky enough for the sky model to reject it.
-pub fn neutral_model_input_srgb8(image: &LinearImage, rendered_source: bool) -> image::RgbImage {
+/// a JPEG's sky enough for the sky model to reject it. A film negative goes in
+/// as its positive.
+pub fn neutral_model_input_srgb8(
+    image: &LinearImage,
+    rendered_source: bool,
+    film_negative: &redlnx_common::FilmNegativeSettings,
+) -> image::RgbImage {
     let mut display = image.clone();
     // The models' input stays on RedLnx Standard: `default()` names the
     // imported generic profile, whose base is Standard Compatible.
     let neutral = DevelopSettings {
         camera_profile: redlnx_common::CameraProfile::CanonStandard,
+        film_negative: *film_negative,
         ..DevelopSettings::default()
     };
     let adjustments = crate::nonraw::bind_source_adjustments(&neutral, rendered_source);
+    film_negative::apply(&mut display, &adjustments.film_negative);
     render_tonescale_tail(&mut display, &adjustments);
     crate::pipeline::to_srgb_u8(&display)
 }

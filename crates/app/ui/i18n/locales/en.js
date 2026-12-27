@@ -1547,6 +1547,7 @@ export const messages = {
     "colorCorrection": "Color correction",
     "curves": "Tone curves",
     "resize": "Drag to resize, double-click to reset",
+    "negative": "Negative",
     "sharpen": {
       "label": "Sharpen",
       "optical": "Optical",
@@ -1797,6 +1798,7 @@ export const messages = {
     },
     "panels": {
       "scopes": "Scopes",
+      "filmNegative": "Film negative",
       "basic": "Basic",
       "toneCurve": "Tone Curve",
       "hsl": "HSL",
@@ -2012,6 +2014,7 @@ export const messages = {
         "film_sharpness": "Film sharpness", "film_noise_reduction": "Film noise reduction", "monochrome_settings": "Monochrome mix",
         "convert_to_grayscale": "Treatment", "crop": "Crop", "rotation": "Rotation", "perspective": "Perspective",
         "upright": "Upright", "flip": "Flip", "constrainCrop": "Constrain crop", "spots": "Retouch strokes",
+        "film_negative": "Film negative",
         "masks": "Local masks", "subject_masks": "Subject masks", "sky_mask": "Sky mask", "background_mask": "Background mask"
       },
       "copy": "Copy settings",
@@ -2037,6 +2040,7 @@ export const messages = {
       "photoFailed": "could not be updated",
       "photoSkipped": "skipped, these settings do not apply to it",
       "groups": {
+        "negative": "Film Negative",
         "basic": "Basic",
         "toneCurve": "Tone Curve",
         "hsl": "Color Mixer, Perceptual, Colorist & Point Color",
@@ -2062,6 +2066,7 @@ export const messages = {
       "aspect_ratio": "Aspect Ratio",
       "auto_iso": "Auto ISO",
       "automatic": "Automatic",
+      "base": "Film Base",
       "blacks": "Blacks",
       "bloom": "Bloom",
       "blue": "Blue",
@@ -2123,6 +2128,7 @@ export const messages = {
       "exposure_time": "Exposure Time",
       "feather": "Feather",
       "film_color": "Film Color",
+      "film_negative": "Film Negative",
       "film_noise_reduction": "Film Noise Reduction",
       "film_sharpness": "Film Sharpness",
       "film_simulation": "Film Simulation",
@@ -2988,6 +2994,15 @@ export const messages = {
       "focus": "Focus",
       "aperture": "Aperture"
     },
+    "filmNegative": {
+      "pickBase": "Pick the clear film",
+      "measure": "Measure the film",
+      "black": "Clear film",
+      "grey": "Midtones",
+      "white": "White",
+      "loupeUnavailable": "Sample failed. Film base unchanged.",
+      "loupeCropTool": "Close the crop tool to pick the film base."
+    },
     "lensBlur": {
       "useDepth": "Depth",
       "focus": "Focus",
@@ -3395,6 +3410,7 @@ export const messages = {
       "export": "Export photo",
       "resetXmp": "Reset to XMP",
       "resetPhoto": "Reset photo",
+      "filmNegative": "Toggle film negative",
       "photoInfo": "Toggle photo arrival information",
       "cropTool": "Toggle crop tool",
       "cropConfirm": "Apply crop",

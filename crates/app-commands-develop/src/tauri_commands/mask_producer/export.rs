@@ -146,6 +146,7 @@ pub(crate) fn resolve_export_masks(
     let geometry = redlnx_engine::mask_geometry::geometry_key(
         &source_tag,
         &adjustments.lens_corrections,
+        &adjustments.film_negative,
         ctx.lens_profile.as_ref(),
     );
     if restore_collateral {
@@ -235,6 +236,7 @@ pub(crate) fn resolve_export_masks(
         u32::MAX,
         ctx.lens_profile.as_ref(),
         &adjustments.lens_corrections,
+        &adjustments.film_negative,
     )?;
     if subject {
         super::subject::run_subject_producer(
@@ -295,6 +297,7 @@ pub(crate) fn resolve_export_masks(
         base: &preview,
         lens_profile: ctx.lens_profile.as_ref(),
         lens: &adjustments.lens_corrections,
+        film_negative: &adjustments.film_negative,
     };
     for subject in &selections {
         let staging = RasterStore::new();

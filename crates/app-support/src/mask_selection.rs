@@ -88,7 +88,8 @@ mod tree;
 pub use tree::{click_selection_ids, regenerable_selection_ids, selection_geometry_key};
 
 /// Shown on a selection whose geometry differs from the open photo's.
-pub const GEOMETRY_CHANGED: &str = "lens or source geometry changed since this selection was made";
+pub const GEOMETRY_CHANGED: &str =
+    "lens, film inversion or source geometry changed since this selection was made";
 
 #[cfg(test)]
 use redlnx_catalog::collateral_path::{CollateralPlacement, mask_asset_dir, photo_sidecar_path};

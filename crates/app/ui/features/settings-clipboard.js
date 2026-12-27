@@ -24,8 +24,8 @@
 // Shared application clipboard: Rust owns immutable snapshots and durable history.
 import { invoke } from '../core/tauri.js';
 
-const GROUP_KEYS = ['basic', 'toneCurve', 'hsl', 'colorGrading', 'detail', 'effects', 'lens', 'calibration', 'geometry', 'retouch', 'masks'];
-const DEFAULT_EXCLUDED = new Set(['geometry', 'retouch', 'masks']);
+const GROUP_KEYS = ['negative', 'basic', 'toneCurve', 'hsl', 'colorGrading', 'detail', 'effects', 'lens', 'calibration', 'geometry', 'retouch', 'masks'];
+const DEFAULT_EXCLUDED = new Set(['negative', 'geometry', 'retouch', 'masks']);
 const STORAGE_GROUPS = 'redlnx.pasteSettings.groups';
 const STORAGE_PRESET = 'redlnx.presetSettings.controls';
 let state = { entries: [], activeId: null, controls: [], error: '', loading: false };
@@ -84,7 +84,12 @@ export function getClipboard() {
 
 export function copySettings(adjustments, sourcePath) {
   if (!adjustments) return Promise.resolve(null);
-  return request({ kind: 'copy', adjustments: JSON.parse(JSON.stringify(adjustments)), sourcePath: sourcePath || '', selection: loadPasteGroups() });
+  // The inversion follows the copied photo, not the last answer: a roll takes
+  // it from an inverted frame, any other copy leaves it out.
+  let selection = loadPasteGroups().filter((key) => key.split('/')[0] !== 'negative');
+  if (adjustments.film_negative?.enabled) selection.push('negative');
+  if (!selection.length) selection = defaultPasteGroups();
+  return request({ kind: 'copy', adjustments: JSON.parse(JSON.stringify(adjustments)), sourcePath: sourcePath || '', selection });
 }
 
 export const selectClipboard = (id) => request({ kind: 'select', id });
@@ -94,9 +99,14 @@ export const deleteClipboard = (id) => request({ kind: 'delete', id });
 export const pasteGroupKeys = () => [...GROUP_KEYS];
 export const defaultPasteGroups = () => GROUP_KEYS.filter((key) => !DEFAULT_EXCLUDED.has(key));
 
+/// The key of a paste control the copied `adjustments` have something for: only
+/// an inverted frame gives its inversion, any other copy leaves it alone.
+export const pastes = (key, adjustments) =>
+  key.split('/')[0] !== 'negative' || Boolean(adjustments?.film_negative?.enabled);
+
 export function loadPasteGroups() {
   const entry = getClipboard();
-  if (entry) return [...entry.selection];
+  if (entry) return entry.selection.filter((key) => pastes(key, entry.adjustments));
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_GROUPS));
     if (Array.isArray(stored)) return stored.filter((key) => GROUP_KEYS.includes(key));

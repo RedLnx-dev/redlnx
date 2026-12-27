@@ -38,7 +38,11 @@ pub(crate) fn maybe_start_depth_producer(
         return;
     }
     let state = app.state::<AppState>();
-    let lens_corrections = adjustments.lens_corrections.clone();
+    let source_edit = (
+        adjustments.lens_corrections.clone(),
+        adjustments.film_negative,
+    );
+    let (lens, negative) = &source_edit;
     let (session_id, status) = {
         let Ok(guard) = state.manual_edit.0.lock() else {
             return;
@@ -53,7 +57,7 @@ pub(crate) fn maybe_start_depth_producer(
             return;
         };
         let geometry =
-            match super::super::mask_producer::session_geometry_key(session, &lens_corrections) {
+            match super::super::mask_producer::session_geometry_key(session, lens, negative) {
                 Ok(geometry) => geometry,
                 Err(error) if error == super::super::mask_producer::SOURCE_IDENTITY_PENDING => {
                     if matches!(*status, MaskProducerStatus::InFlight) {
@@ -87,8 +91,7 @@ pub(crate) fn maybe_start_depth_producer(
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let result =
-            prepare_for_session(app.clone(), Some(session_id), Some(lens_corrections)).await;
+        let result = prepare_for_session(app.clone(), Some(session_id), Some(source_edit)).await;
         let retry_latest = result.is_ok()
             || result
                 .as_ref()

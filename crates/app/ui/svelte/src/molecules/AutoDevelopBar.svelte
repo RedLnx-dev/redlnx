@@ -29,6 +29,7 @@
   import Spinner from '../atoms/Spinner.svelte';
   import { applyAutoDevelop } from '../lib/auto-develop.js';
   import { autoOptions, autoState, toggleAutoOption } from '../lib/auto-options.svelte.js';
+  import { isInverted, isScan } from '../lib/film-negative.svelte.js';
   import { t } from '../lib/i18n.js';
   import { registerShortcutHandler } from '../lib/shortcut-bridge.js';
   import { photoEdit } from '../lib/store-bridge.js';
@@ -76,7 +77,12 @@
 
   const hasPhoto = $derived(Boolean(photoEdit.photoPath && photoEdit.adjustments));
   const loading = $derived(Boolean(photoEdit.loading));
-  const rendered = $derived(Boolean(photoEdit.renderedSource));
+  // No white to balance in a finished picture, nor in silver film.
+  const rendered = $derived(
+    isInverted(photoEdit)
+      ? photoEdit.adjustments.film_negative.stock !== 'Color'
+      : Boolean(photoEdit.renderedSource) && !isScan(photoEdit),
+  );
   const locked = $derived(!hasPhoto || loading || autoState.busy);
 
   // Smart is the photographer's own hand: trained Alter Ego styles once built,

@@ -51,6 +51,7 @@ pub mod demosaic_rcd;
 pub mod demosaic_reduced;
 pub mod demosaic_sharpen;
 pub mod dng_opcode;
+pub(crate) mod film_negative;
 pub mod film_simulation;
 mod glow;
 pub mod grain;

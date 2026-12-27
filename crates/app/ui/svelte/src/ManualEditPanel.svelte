@@ -24,12 +24,14 @@
 -->
 
 <script>
-  import { onMount, setContext } from 'svelte';
+  import { onMount, setContext, untrack } from 'svelte';
   import Button from './atoms/Button.svelte';
   import ClippingFilter from './atoms/ClippingFilter.svelte';
   import { photoEdit, manualEdit } from './lib/store-bridge.js';
   import { listen } from '../../core/tauri.js';
   import BasicPanel from './BasicPanel.svelte';
+  import FilmNegativePanel from './FilmNegativePanel.svelte';
+  import { film, filmShown } from './lib/film-negative.svelte.js';
   import HslPanel from './HslPanel.svelte';
   import CalibrationPanel from './CalibrationPanel.svelte';
   import DetailPanel from './DetailPanel.svelte';
@@ -124,6 +126,7 @@
   import { onSectionChanged } from './lib/shell-bridge.js';
 
   const FAMILIES = [
+    { id: 'film-negative', labelKey: 'manualEdit.panels.filmNegative' },
     { id: 'basic', labelKey: 'manualEdit.panels.basic' },
     { id: 'tone-curve', labelKey: 'manualEdit.panels.toneCurve' },
     { id: 'hsl', labelKey: 'manualEdit.panels.hsl' },
@@ -240,11 +243,12 @@
   const isOpen = (id) => openFor(sideOf(id)).includes(id);
 
   // While customizing every section stays listed (hidden ones dimmed); outside
-  // it hidden ones are gone and edit panels follow the rail mode.
+  // it hidden ones are gone and edit panels follow the rail mode. Film negative
+  // comes up on the photos that need it.
   function railSections(side) {
     return sectionLayout[side].filter(
       (id) =>
-        (customizing || !hiddenSections.includes(id)) &&
+        (customizing || (!hiddenSections.includes(id) && (id !== 'film-negative' || filmShown(photoEdit)))) &&
         (railMode === 'edit' || TOOL_SECTIONS.has(id)),
     );
   }
@@ -342,8 +346,10 @@
     matchWasReady = canMatch;
   });
 
-  const leftSectionsOpen = $derived(leftOpen.length > 0);
-  const rightSectionsOpen = $derived(rightOpen.length > 0);
+  // Film negative left open on a scan does not count on a photo that hides it.
+  const anyOpen = (side) => openFor(side).some((id) => id !== 'film-negative' || filmShown(photoEdit));
+  const leftSectionsOpen = $derived(anyOpen('left'));
+  const rightSectionsOpen = $derived(anyOpen('right'));
 
   const railModeLabels = $derived({
     menu: t('manualEdit.railMode.label'),
@@ -454,6 +460,14 @@
     setSectionsOpen(side, next);
   }
 
+  // Called on a photo, Film negative comes up open.
+  $effect(() => {
+    if (!film.asked || film.asked !== photoEdit.photoPath) return;
+    untrack(() => {
+      if (!isOpen('film-negative')) setSection(sideOf('film-negative'), 'film-negative', true);
+    });
+  });
+
   function setSectionsOpen(side, next) {
     if (side === 'left') leftOpen = next;
     else rightOpen = next;
@@ -463,7 +477,7 @@
   function toggleCollapseAll(side) {
     const open = openFor(side);
     const sections = sectionLayout[side];
-    if (open.length > 0) {
+    if (anyOpen(side)) {
       saveLastOpen(side, open);
       setSectionsOpen(side, []);
       return;
@@ -666,6 +680,8 @@
         </div>
       {:else if id === 'metadata'}
         <div class="manual-edit-panel-body"><MetadataPanel /></div>
+      {:else if id === 'film-negative'}
+        <div class="manual-edit-panel-body"><FilmNegativePanel /></div>
       {:else if id === 'basic'}
         <div class="manual-edit-panel-body"><BasicPanel /></div>
       {:else if id === 'tone-curve'}

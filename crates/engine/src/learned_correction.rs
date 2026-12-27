@@ -52,6 +52,7 @@ use redlnx_common::{
     DevelopSettings, LearnedCorrection, LearnedLayer, LearnedLever, LearnedLight, RecordWrite,
     SliderSupport, StyleEdit, Writer,
 };
+use redlnx_render::operators::basic::film_negative;
 
 use crate::adaptive_model::features::LIGHT_OFFSET_COLUMNS;
 use crate::adaptive_model::training::{fit_huber_ridge_rows, light_step, weighted_quantile};
@@ -185,9 +186,11 @@ fn learns_from(write: &RecordWrite, pack_id: &str, model_id: &str, auto: bool, k
 
 /// Whether [`learn`] reads `photo` for `model_id`, a style of the pack
 /// `pack_id`: a develop with a lever of the photographer's and a write the
-/// style learns from ([`learns_from`]).
+/// style learns from ([`learns_from`]), not of a film negative, whose light
+/// the style misread.
 pub fn reads(photo: &WrittenPhoto<'_>, pack_id: &str, model_id: &str, auto: bool) -> bool {
     has_user_levers(photo.develop)
+        && film_negative::is_identity(&photo.develop.film_negative)
         && photo.develop.record.as_ref().is_some_and(|record| {
             record.writes.iter().any(|write| {
                 write

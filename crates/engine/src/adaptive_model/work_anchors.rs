@@ -40,6 +40,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use redlnx_common::DevelopSettings;
+use redlnx_render::operators::basic::film_negative;
 
 use super::provenance::is_adaptive_profile;
 use super::training::median;
@@ -672,9 +673,13 @@ fn mired(develop: &DevelopSettings, white_point: Option<f32>) -> Option<f32> {
     }
 }
 
-/// Whether a develop state shows the photographer's own hand.
+/// Whether a develop state shows the photographer's own hand. The develop of a
+/// film negative does not count: its levers answer the light of the positive,
+/// the job's features that of the negative.
 pub fn is_hand_edit(adjustments: &DevelopSettings) -> bool {
-    !is_adaptive_profile(&adjustments.camera_profile) && has_user_levers(adjustments)
+    !is_adaptive_profile(&adjustments.camera_profile)
+        && film_negative::is_identity(&adjustments.film_negative)
+        && has_user_levers(adjustments)
 }
 
 /// The photos of the job whose current develop state is the photographer's

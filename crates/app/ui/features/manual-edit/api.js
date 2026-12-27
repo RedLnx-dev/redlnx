@@ -216,6 +216,53 @@ export function autoWhiteBalance(state, mode) {
   });
 }
 
+/// Measure the frame of a photographed negative: resolves to the whole
+/// `film_negative` settings, rejects when the frame is not a negative.
+export function filmNegativeAuto(state) {
+  return requireInvoke()('film_negative_auto', {
+    photoPath: state.photoPath, adjustments: state.adjustments,
+  });
+}
+
+/// The `film_negative` of the open photo and of the photos at `roll` measured as
+/// one film, by path; the photos that are no frame of it are left out.
+export function filmNegativeRoll(state, roll) {
+  return requireInvoke()('film_negative_roll', {
+    photoPath: state.photoPath, adjustments: state.adjustments, roll,
+  });
+}
+
+/// The film stock the open photo is a negative of ("Color", "BlackAndWhite"),
+/// or null.
+export function detectFilmNegative(photoPath) {
+  return requireInvoke()('film_negative_detect', { photoPath });
+}
+
+/// The picture inside the film border, { left, top, right, bottom, angle } in
+/// the units of the crop and the rotation; null without a border.
+export function filmNegativeFrame(state) {
+  return requireInvoke()('film_negative_frame', {
+    photoPath: state.photoPath, adjustments: state.adjustments,
+  });
+}
+
+/// The negative's densities per channel, { origin, low, high, bins }.
+export function filmNegativeScope(state) {
+  return requireInvoke()('film_negative_scope', {
+    photoPath: state.photoPath, adjustments: state.adjustments,
+  });
+}
+
+/// The film base under a point of the displayed photo, as { base }; same
+/// coordinates and frame key as `pickWbSample`.
+export function pickFilmNegativeBase(x, y, state, nativeFrame = null) {
+  return requireInvoke()('film_negative_pick_base', {
+    x, y, photoPath: state.photoPath, adjustments: state.adjustments,
+    frameGeneration: nativeFrame?.generation ?? null,
+    frameCoherenceId: nativeFrame?.coherenceId ?? null,
+  });
+}
+
 /// Resolves to { adjustments, stamp }: the develop and what the history keeps
 /// of the Auto once `recordAutoDevelop` is told it is on the photo. With
 /// `white` false the Auto leaves the white as `state` has it (unless `overlay`
@@ -272,8 +319,8 @@ export function mergePasteSettings(dest, src, groups, path = null) {
 
 /// Paste onto a selection through the journaled batch writer. `photos` =
 /// [{ id, path }]. Resolves to the commit's per-photo recap (BatchReport).
-export function pasteSettingsBatch(photos, src, groups) {
-  return requireInvoke()('paste_settings_batch', { photos, src, groups });
+export function pasteSettingsBatch(photos, src, groups, films) {
+  return requireInvoke()('paste_settings_batch', { photos, src, groups, films });
 }
 
 /// Propose levelling `paths` onto the open photo `guide` (unsaved state

@@ -408,6 +408,21 @@ pub async fn refresh_develop_preview(
             uuid::Uuid::parse_str(&id).map_err(|error| format!("photo variant {id}: {error}"))
         })
         .transpose()?;
+    refresh(&app, &state, photo_path, owner, false)
+        .await
+        .map(tauri::ipc::Response::new)
+}
+
+/// [`refresh_develop_preview`]. `rewritten`: the saved develop just changed,
+/// whatever the dates of the stored files say.
+#[cfg(feature = "gpu")]
+async fn refresh(
+    app: &AppHandle,
+    state: &AppState,
+    photo_path: String,
+    owner: Option<uuid::Uuid>,
+    rewritten: bool,
+) -> Result<Vec<u8>, String> {
     // Whether the open photo, this one, has settled since its last edit; none
     // without an edit to publish.
     let edited = || -> Result<Option<bool>, String> {
@@ -425,35 +440,75 @@ pub async fn refresh_develop_preview(
             })
             .map(|session| session.preview_settled))
     };
-    let Some(settled) = edited()? else {
-        return refresh_closed(&app, &state, photo_path, owner)
-            .await
-            .map(tauri::ipc::Response::new);
+    let settled = loop {
+        if let Some(settled) = edited()? {
+            break settled;
+        }
+        let path = photo_path.clone();
+        if let Some(picture) = refresh_closed(app, state, path, owner, rewritten).await? {
+            return Ok(picture);
+        }
     };
     if !settled {
         super::develop_prefetch::render_quiet_for(|| true).await;
     }
     if edited()? == Some(true)
-        && let Some(publish) = publish_if_dirty(&state)
+        && let Some(publish) = publish_if_dirty(state)
     {
         publish
             .await
             .map_err(|error| format!("develop preview task panicked: {error}"))?;
     }
-    Ok(tauri::ipc::Response::new(Vec::new()))
+    Ok(Vec::new())
 }
 
+/// Bring the stored previews of photos and virtual copies up to the develop a
+/// batch just gave them, in the background: one at a time, each behind the open
+/// photo's renders.
+#[cfg(feature = "gpu")]
+pub fn refresh_rewritten(photos: Vec<(String, Option<uuid::Uuid>)>) {
+    static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let Some(app) = APP.get().filter(|_| !photos.is_empty()) else {
+        return;
+    };
+    tauri::async_runtime::spawn(async move {
+        let state: State<'_, AppState> = tauri::Manager::state(app);
+        let _turn = TURN.lock().await;
+        for (photo_path, owner) in photos {
+            // The app is closing.
+            if super::library::library_pool_if_open().is_none_or(|pool| pool.is_closed()) {
+                return;
+            }
+            if let Err(error) = refresh(app, &state, photo_path, owner, true).await {
+                tracing::warn!(%error, "develop preview refresh after a batch failed");
+            }
+        }
+    });
+}
+
+#[cfg(not(feature = "gpu"))]
+pub fn refresh_rewritten(_photos: Vec<(String, Option<uuid::Uuid>)>) {}
+
 /// [`refresh_develop_preview`] of a photo, or of a virtual copy of it, with no
-/// edit on screen.
+/// edit on screen. `None`, and nothing written, when its develop was saved
+/// again meanwhile.
 #[cfg(feature = "gpu")]
 async fn refresh_closed(
     app: &AppHandle,
     state: &AppState,
     photo_path: String,
     owner: Option<uuid::Uuid>,
-) -> Result<Vec<u8>, String> {
+    rewritten: bool,
+) -> Result<Option<Vec<u8>>, String> {
     let path = std::path::PathBuf::from(&photo_path);
     let placement = state.collateral_placement()?;
+    let sidecar = redlnx_catalog::photo_sidecar_path(&path, &placement)
+        .map_err(|error| format!("failed to resolve the sidecar path: {error}"))?;
+    // Every save of a develop writes one of these files.
+    let files = [sidecar, redlnx_core::files::get_xmp_path(&path)];
+    let stamp = redlnx_catalog::XmpStamp::of;
+    let stamps = move |[sidecar, xmp]: &[std::path::PathBuf; 2]| [stamp(sidecar), stamp(xmp)];
+    let read = stamps(&files);
     let env = super::mood::MoodEnv::for_app(app, state).await?;
     let text = |error: redlnx_catalog::CatalogError| error.to_string();
     let asset = env
@@ -477,7 +532,7 @@ async fn refresh_closed(
                 redlnx_saved: true,
                 // The sidecar belongs to the photo: stamped as already read, it
                 // stays out of the copy's develop.
-                xmp_stamp: redlnx_catalog::XmpStamp::of(&redlnx_core::files::get_xmp_path(&path)),
+                xmp_stamp: read[1],
                 render_version: record.render_version,
             };
             (Some(develop), true)
@@ -492,17 +547,18 @@ async fn refresh_closed(
         (None, None) => (None, false),
     };
     let stored = owner.or(asset).map(|id| id.to_string());
-    let sidecar = redlnx_catalog::photo_sidecar_path(&path, &placement)
-        .map_err(|error| format!("failed to resolve the sidecar path: {error}"))?;
     let (task_develop, task_stored) = (develop.clone(), stored.clone());
+    let [sidecar, xmp] = files.clone();
     // The develop to show and whether somebody made it; none where the stored
     // previews already show it.
     let found = tauri::async_runtime::spawn_blocking(move || {
         let root = super::library::previews_root();
-        if published && task_stored.is_some_and(|id| stored_is_current(&root, &id, &sidecar)) {
+        if published
+            && !rewritten
+            && task_stored.is_some_and(|id| stored_is_current(&root, &id, &sidecar))
+        {
             return Ok(None);
         }
-        let xmp = redlnx_core::files::get_xmp_path(&path);
         let develop = task_develop.as_ref();
         let edited = develop.is_some()
             || matches!(
@@ -518,7 +574,7 @@ async fn refresh_closed(
     .await
     .map_err(|error| format!("develop read task panicked: {error}"))??;
     let Some((adjustments, edited)) = found else {
-        return Ok(Vec::new());
+        return Ok(Some(Vec::new()));
     };
     let stored = stored.filter(|_| edited);
     let kept = stored.is_some();
@@ -555,8 +611,11 @@ async fn refresh_closed(
                 (large, thumb)
             }),
         })?;
+        if stamps(&files) != read {
+            return Ok(None);
+        }
         if let Some(id) = stored {
-            return write_tiers(&id, &large, &thumb).map(|()| Vec::new());
+            return write_tiers(&id, &large, &thumb).map(|()| Some(Vec::new()));
         }
         let large = large.into_rgb8();
         redlnx_core::preview_jpeg::encode_rgb8(
@@ -565,10 +624,14 @@ async fn refresh_closed(
             large.height(),
             SHOWN_JPEG_QUALITY,
         )
+        .map(Some)
         .map_err(|error| error.to_string())
     })
     .await
     .map_err(|error| format!("develop preview task panicked: {error}"))??;
+    if picture.is_none() {
+        return Ok(None);
+    }
     match (owner, asset.filter(|_| kept)) {
         (Some(variant), Some(asset)) => notify_library_preview_variant(
             &asset.to_string(),

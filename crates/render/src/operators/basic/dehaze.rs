@@ -246,7 +246,7 @@ pub(crate) fn quantile_rank(len: usize, q: f32) -> usize {
 
 /// Quantile `q` (0..1) of `samples`, reordering them (O(n) select). NaNs
 /// compare equal; inputs here are finite.
-fn quantile_inplace(samples: &mut [f32], q: f32) -> f32 {
+pub(crate) fn quantile_inplace(samples: &mut [f32], q: f32) -> f32 {
     if samples.is_empty() {
         return 0.0;
     }

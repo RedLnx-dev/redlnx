@@ -50,7 +50,7 @@ const AREAS = {
   ],
   develop: [
     { id: 'hold', icon: 'contrast', rows: ['Exposure', 'Contrast', 'Highlights', 'Shadows', 'Whites', 'Blacks', 'Tint', 'Saturation', 'Vibrance'].map((name) => `develop.hold${name}`) },
-    { id: 'edit', icon: 'sliders', rows: ['develop.autoDevelop', 'develop.wbEyedropper', 'develop.undo', 'develop.redo', 'develop.copySettings', 'develop.pasteSettings', 'develop.pasteDirect', 'develop.resetPhoto', 'develop.resetXmp', 'develop.saveXmp'] },
+    { id: 'edit', icon: 'sliders', rows: ['develop.autoDevelop', 'develop.wbEyedropper', 'develop.filmNegative', 'develop.undo', 'develop.redo', 'develop.copySettings', 'develop.pasteSettings', 'develop.pasteDirect', 'develop.resetPhoto', 'develop.resetXmp', 'develop.saveXmp'] },
     { id: 'view', icon: 'eye', rows: ['develop.beforeAfter', 'develop.compareCycle', 'develop.referenceView', 'develop.temporaryZoom', 'develop.clipping', 'develop.softProof', 'develop.photoInfo'] },
     rating('develop'),
     { id: 'brush', icon: 'brush', rows: [together('brushSize', 'develop.brushSmaller', 'develop.brushLarger'), together('brushFeather', 'develop.brushHarder', 'develop.brushSofter'), 'develop.brushResize', 'develop.brushStraight'] },

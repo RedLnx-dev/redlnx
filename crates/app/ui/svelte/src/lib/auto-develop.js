@@ -26,6 +26,7 @@ import { requestAutoCrop } from './auto-crop-bridge.js';
 import { autoCropState } from './auto-crop-state.svelte.js';
 import { cropRectForAspect, levelTransform, resolveCrop } from './crop-apply.js';
 import { planEntryOutcome } from './develop-style.js';
+import { invertForAuto, isInverted, isScan } from './film-negative.svelte.js';
 import { t } from './i18n.js';
 import {
   autoDevelop,
@@ -91,14 +92,26 @@ function unchanged(snapshot) {
 // one single undoable history step labeled `auto`. Resolves to false when
 // nothing was applied, else to { styleName }: the trained style Smart chose.
 export async function applyAutoDevelop(options = null) {
+  const opened = manualEdit.getState();
+  if (isScan(opened) || isInverted(opened)) {
+    try {
+      if (!(await invertForAuto())) return false;
+    } catch (error) {
+      showToast(String(error?.message || error), 'error');
+      return false;
+    }
+  }
   const snapshot = manualEdit.getState();
   const base = snapshot.adjustments;
   const photoPath = snapshot.photoPath;
-  if (!photoPath || !base || snapshot.loading) return false;
+  if (!photoPath || !base || snapshot.loading || photoPath !== opened.photoPath) return false;
+  const negative = Boolean(base.film_negative?.enabled);
 
-  const doStraighten = Boolean(options?.straighten && base.transform);
-  const doCrop = Boolean(options?.crop && base.transform?.crop);
-  const doWb = Boolean(options?.wb && !snapshot.renderedSource);
+  // On a negative the film border decides the frame, and it is already cut.
+  const doStraighten = Boolean(options?.straighten && base.transform && !negative);
+  const doCrop = Boolean(options?.crop && base.transform?.crop && !negative);
+  // Silver film has no colour to balance.
+  const doWb = Boolean(options?.wb && (negative ? base.film_negative.stock === 'Color' : !snapshot.renderedSource));
   const doSmart = Boolean(options?.smart);
 
   try {

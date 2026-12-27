@@ -62,6 +62,7 @@ pub const PASTE_PACK_ID: &str = "settings-paste";
 /// Group key → top-level `DevelopSettings` serde fields, mirroring the
 /// manual-edit panel partition. Order = display order in the paste dialog.
 pub const PASTE_GROUPS: &[(&str, &[&str])] = &[
+    ("negative", &["film_negative"]),
     (
         "basic",
         &[
@@ -176,11 +177,18 @@ pub const PASTE_GROUPS: &[(&str, &[&str])] = &[
 ];
 
 /// The paste groups and controls that belong to the photo rather than to its
-/// look: the crop and the rest of the geometry, the lens corrections, the
-/// spots, the masks, and the AI denoise, which runs only on the photos it was
-/// turned on for and keeps its computed plane beside them.
-pub const PHOTO_OWN_GROUPS: [&str; 5] =
-    ["geometry", "lens", "retouch", "masks", "detail/ai_denoise"];
+/// look: the inversion of a film negative, the crop and the rest of the
+/// geometry, the lens corrections, the spots, the masks, and the AI denoise,
+/// which runs only on the photos it was turned on for and keeps its computed
+/// plane beside them.
+pub const PHOTO_OWN_GROUPS: [&str; 6] = [
+    "negative",
+    "geometry",
+    "lens",
+    "retouch",
+    "masks",
+    "detail/ai_denoise",
+];
 
 /// The control a saved preset's film look (`look_pack`, no paste field) goes
 /// with: a preset without it leaves the photo's film alone.

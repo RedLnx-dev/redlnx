@@ -25,9 +25,17 @@ use redlnx_common::{
     DevelopSettings, MaskEditingBehavior,
     masking::{Mask, MaskAdjustments},
 };
+use redlnx_render::operators::basic::film_negative::is_identity;
 
+/// Whether `adjustments` teaches a training nothing: no develop, or the one of
+/// a film negative's positive, whose white and exposure answer another light
+/// than the features, read on the negative.
 pub fn is_training_neutral_adjustments(adjustments: &DevelopSettings) -> bool {
+    if !is_identity(&adjustments.film_negative) {
+        return true;
+    }
     let mut normalized = adjustments.clone();
+    normalized.film_negative = redlnx_common::FilmNegativeSettings::default();
     normalized.camera_make = None;
     normalized.camera_model = None;
     normalized.iso = None;

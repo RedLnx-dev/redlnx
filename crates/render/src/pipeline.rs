@@ -39,6 +39,7 @@ use redlnx_core::RawLinearFrame;
 use crate::Result;
 use crate::color::{srgb_encode, srgb_quantize_u8};
 use crate::display_domain::{DisplayLinearDomain, SeamRemap};
+use crate::operators::basic::film_negative;
 use crate::operators::colour;
 use crate::operators::colour::camera_profile_presets::CameraProfileBaseline;
 use crate::operators::curve;
@@ -1539,7 +1540,7 @@ fn render_core_with_denoise_strength(
 
     let source_bound = crate::nonraw::bind_source_adjustments(adj, frame.is_rendered_source());
     let adj = source_bound.as_ref();
-    let resolved_frame = frame.for_dcp_temperature(adj.temperature);
+    let resolved_frame = frame.for_dcp_temperature(film_negative::camera_temperature(adj));
     let frame = resolved_frame.as_ref();
     let bound = crate::operators::dcp::bind_look(adj, frame.dcp_profile().map(|p| &p.look));
     let adj = bound.as_ref();
@@ -1986,7 +1987,7 @@ fn render_core_with_denoise_strength(
     // matrix (on the device when the stage left it there). Outside the operator
     // because the GPU planner, which holds no pixels, groups its runs around a
     // CPU row that writes; the preview resolves it at the same seam.
-    let starved_chroma = if frame.is_rendered_source() {
+    let starved_chroma = if !crate::op_table::row_enabled("starved_chroma", adj) {
         None
     } else {
         timed!(

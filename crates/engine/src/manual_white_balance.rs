@@ -25,9 +25,15 @@
 //! Fit in native render units, then express the result in the editor's grammar.
 //! The forward seam still runs exactly once at the existing render boundary.
 
+use std::sync::Arc;
+
 use crate::lr_seam::{SeamVersion, curves, translate_for_render};
 use redlnx_common::{DevelopSettings, ProcessVersion};
-use redlnx_render::{LinearImage, operators::basic::white_balance};
+use redlnx_render::operators::basic::{film_negative, white_balance};
+use redlnx_render::operators::detail::DetailScale;
+use redlnx_render::operators::geometry::{lens, transform};
+use redlnx_render::operators::orientation;
+use redlnx_render::{LinearImage, PreviewBase};
 
 #[derive(Clone, Copy, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +46,62 @@ pub struct WbSolution {
 
 pub fn valid_as_shot(cct: f32, tint: f32) -> bool {
     (2000.0..=25000.0).contains(&cct) && tint.is_finite() && tint.abs() <= 150.0
+}
+
+/// The pixels of `base`, fitted inside `max_dim`, as the film negative
+/// inversion receives them under `edit`: through the lens rows, whose gain
+/// shifts the colour of a print, each channel being raised to its own exponent.
+pub fn inversion_input(
+    base: &PreviewBase,
+    edit: &DevelopSettings,
+    max_dim: u32,
+) -> Result<LinearImage, String> {
+    let mut image = base
+        .image
+        .read_host_fitted(max_dim)
+        .map_err(|error| error.to_string())?;
+    lens::apply_rows(
+        &mut image,
+        base.resolved_lens_profile(edit).as_ref(),
+        &edit.lens_corrections,
+    );
+    Ok(image)
+}
+
+/// The pixels of `base` the white balance receives under `edit`: its own, or
+/// the positive of a film negative ([`inversion_input`]).
+pub(crate) fn scene_input(
+    base: &PreviewBase,
+    edit: &DevelopSettings,
+) -> Result<Arc<LinearImage>, String> {
+    if film_negative::is_identity(&edit.film_negative) {
+        return base.image.read_host().map_err(|error| error.to_string());
+    }
+    let mut positive = inversion_input(base, edit, redlnx_core::previews::MAX_VIEWER_MAX_DIM)?;
+    film_negative::apply(&mut positive, &edit.film_negative);
+    Ok(Arc::new(positive))
+}
+
+/// [`scene_input`] for a reader that meters the whole of it: of a film
+/// negative only what the crop leaves, since the holder around the film prints
+/// white and its rebate black.
+pub fn metered_input(
+    base: &PreviewBase,
+    edit: &DevelopSettings,
+) -> Result<Arc<LinearImage>, String> {
+    let mut scene = scene_input(base, edit)?;
+    if edit.transform.crop.enabled && !film_negative::is_identity(&edit.film_negative) {
+        let fitted = scene.width.max(scene.height) as f32
+            / base.image.width.max(base.image.height).max(1) as f32;
+        let framed = Arc::make_mut(&mut scene);
+        orientation::apply(framed, base.orientation_for(&edit.transform).unwrap_or(1));
+        transform::apply_scaled(
+            framed,
+            &edit.transform,
+            DetailScale::from_factor(base.detail_scale * fitted),
+        );
+    }
+    Ok(scene)
 }
 
 fn inverse_curve(lever: &str, target: f32, low: i32, high: i32) -> i32 {
@@ -239,7 +301,7 @@ pub fn auto_white_solution(
 ) -> Result<Option<WbSolution>, String> {
     use redlnx_render::operators::basic::auto_white_balance::{Method, analyze};
 
-    let image = base.image.read_host().map_err(|error| error.to_string())?;
+    let image = metered_input(base, adjustments)?;
     let analysis = analyze(&image, rayon::current_num_threads(), Method::Pro)?;
     let (cct, tint) = (base.as_shot_cct, base.as_shot_tint);
     if !valid_as_shot(cct, tint) {

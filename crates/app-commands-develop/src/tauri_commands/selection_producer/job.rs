@@ -80,6 +80,7 @@ fn capture_selection_request(
         let geometry = match super::super::mask_producer::session_geometry_key(
             session,
             &adjustments.lens_corrections,
+            &adjustments.film_negative,
         ) {
             Ok(geometry) => geometry,
             Err(error) if error == super::super::mask_producer::SOURCE_IDENTITY_PENDING => {
@@ -107,6 +108,7 @@ fn capture_selection_request(
                 session,
                 base,
                 &adjustments.lens_corrections,
+                &adjustments.film_negative,
                 geometry,
             ),
             session.orientation_for(&adjustments.transform),
@@ -172,6 +174,7 @@ fn draw_pending(
         base: &preview,
         lens_profile: input.lens_profile.as_ref(),
         lens: &input.lens_corrections,
+        film_negative: &input.film_negative,
     };
     // The face parser declares only its own buffers; the people
     // pass holds the input like the face-part command. EfficientSAM

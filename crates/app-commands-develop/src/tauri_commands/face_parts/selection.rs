@@ -118,7 +118,7 @@ struct FaceRequest {
 async fn capture_face_request(app: &AppHandle, state: &AppState) -> Result<FaceRequest, String> {
     let device = super::super::selection_producer::requested_device(state)?;
     super::super::mask_producer::prime_session_source(app).await?;
-    let (lens, transform) = state
+    let (lens, film_negative, transform) = state
         .last_develop_state
         .lock()
         .map_err(|_| "develop-state lock poisoned")?
@@ -126,6 +126,7 @@ async fn capture_face_request(app: &AppHandle, state: &AppState) -> Result<FaceR
         .map(|edit| {
             (
                 edit.adjustments.lens_corrections.clone(),
+                edit.adjustments.film_negative,
                 edit.adjustments.transform,
             )
         })
@@ -145,7 +146,8 @@ async fn capture_face_request(app: &AppHandle, state: &AppState) -> Result<FaceR
                 session,
                 base,
                 &lens,
-                super::super::mask_producer::session_geometry_key(session, &lens)?,
+                &film_negative,
+                super::super::mask_producer::session_geometry_key(session, &lens, &film_negative)?,
             ),
             session.raster_store.clone(),
             session.session_id,
@@ -234,6 +236,7 @@ fn select_worker(
         base: &base,
         lens_profile: input.lens_profile.as_ref(),
         lens: &input.lens_corrections,
+        film_negative: &input.film_negative,
     };
     let parsed_rgb = options
         .as_ref()

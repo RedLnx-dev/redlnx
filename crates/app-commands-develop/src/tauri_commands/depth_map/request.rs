@@ -57,27 +57,37 @@ fn geometry_is_current(
     Ok(super::super::mask_producer::session_geometry_key(
         session,
         &latest.adjustments.lens_corrections,
+        &latest.adjustments.film_negative,
     )? == geometry)
 }
 
-/// Prepare and bind depth for the open session on the frame `lens_corrections`
-/// produces; `None` takes the corrections of the latest edit.
+/// Prepare and bind depth for the open session on the frame `source_edit`, the
+/// lens corrections and the film negative inversion, produces; `None` takes
+/// those of the latest edit.
 pub(super) async fn prepare_for_session(
     app: AppHandle,
     expected_session: Option<u64>,
-    lens_corrections: Option<redlnx_common::LensCorrections>,
+    source_edit: Option<(
+        redlnx_common::LensCorrections,
+        redlnx_common::FilmNegativeSettings,
+    )>,
 ) -> Result<DepthMapPreparation, String> {
     let started = std::time::Instant::now();
     super::super::mask_producer::prime_session_source(&app).await?;
     let state = app.state::<AppState>();
-    let lens_corrections = match lens_corrections {
-        Some(corrections) => corrections,
+    let (lens_corrections, film_negative) = match source_edit {
+        Some(edit) => edit,
         None => state
             .last_develop_state
             .lock()
             .map_err(|_| "develop-state lock poisoned".to_string())?
             .as_ref()
-            .map(|edit| edit.adjustments.lens_corrections.clone())
+            .map(|edit| {
+                (
+                    edit.adjustments.lens_corrections.clone(),
+                    edit.adjustments.film_negative,
+                )
+            })
             .ok_or_else(|| "preview edit state is not ready".to_string())?,
     };
     let DepthRequest {
@@ -88,7 +98,7 @@ pub(super) async fn prepare_for_session(
         store,
         geometry,
         mask_owner,
-    } = capture_depth_request(&state, expected_session, &lens_corrections)?;
+    } = capture_depth_request(&state, expected_session, &lens_corrections, &film_negative)?;
     let bound_before = bound_depth_id(&store);
 
     // The model input, the masks' one (fitted and lens-corrected on the device,
@@ -225,6 +235,7 @@ fn capture_depth_request(
     state: &AppState,
     expected_session: Option<u64>,
     lens_corrections: &redlnx_common::LensCorrections,
+    film_negative: &redlnx_common::FilmNegativeSettings,
 ) -> Result<DepthRequest, String> {
     let (session_id, photo_path, source, orientation, store, geometry, mask_owner) = {
         let guard = state
@@ -240,8 +251,11 @@ fn capture_depth_request(
         }
         let base = super::super::mask_producer::session_base(session)
             .ok_or_else(|| "preview base is not ready".to_string())?;
-        let geometry =
-            super::super::mask_producer::session_geometry_key(session, lens_corrections)?;
+        let geometry = super::super::mask_producer::session_geometry_key(
+            session,
+            lens_corrections,
+            film_negative,
+        )?;
         (
             session.session_id,
             session.photo_path.clone(),
@@ -249,6 +263,7 @@ fn capture_depth_request(
                 session,
                 base,
                 lens_corrections,
+                film_negative,
                 geometry.clone(),
             ),
             base.exif_orientation.unwrap_or(1),
@@ -299,6 +314,7 @@ fn commit_depth(
     if super::super::mask_producer::session_geometry_key(
         session,
         &latest.adjustments.lens_corrections,
+        &latest.adjustments.film_negative,
     )? != geometry
     {
         return Err(DEPTH_SUPERSEDED.into());

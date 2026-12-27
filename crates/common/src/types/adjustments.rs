@@ -286,6 +286,10 @@ pub struct DevelopSettings {
     /// Tint adjustment (-150 to +150)
     pub tint: i32,
 
+    /// Inversion of a photographed film negative, ahead of the white balance.
+    #[serde(default)]
+    pub film_negative: crate::FilmNegativeSettings,
+
     /// Relative WB temperature for non-raw photos (JPEG/TIFF/PNG), from
     /// `crs:IncrementalTemperature`: signed, roughly `-100..+100`, `0` =
     /// as-shot. Never converted to Kelvin; exclusive with

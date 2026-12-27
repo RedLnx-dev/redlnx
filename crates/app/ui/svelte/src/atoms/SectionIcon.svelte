@@ -46,6 +46,9 @@
   {:else if id === 'styles'}
     <path d="M2.5 5h7.5v7.5H2.5zM6 2.5h7.5V10" />
     <path d="M12.5 11.5v3M11 13h3" />
+  {:else if id === 'film-negative'}
+    <rect x="2" y="3" width="12" height="10" rx="1" />
+    <path d="M2 5.4h12M2 10.6h12M5 3v2.4M8 3v2.4M11 3v2.4M5 10.6V13M8 10.6V13M11 10.6V13" />
   {:else if id === 'basic'}
     <path d="M2 10.5h12" />
     <path d="M2.5 8.5v2M5.25 9.2v1.3M8 7v3.5M10.75 9.2v1.3M13.5 8.5v2" />

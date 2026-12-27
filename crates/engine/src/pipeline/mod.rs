@@ -50,6 +50,7 @@ use redlnx_common::{
 };
 use redlnx_core::RawProcessor;
 use redlnx_ml::SceneClassifier;
+use redlnx_render::operators::basic::film_negative;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tracing::{info, warn};
@@ -420,6 +421,10 @@ impl ProcessingPipeline {
             let (adjustments, _) = self.generate_builtin_adjustments(style, None, base);
             return (adjustments, std::collections::BTreeMap::new());
         }
+        // The features of a film negative read the scan, not the picture: what
+        // answers the photo's light, the tone and the white, stays where the
+        // photo starts, and the rest of the style lands.
+        let negative = base.filter(|base| !film_negative::is_identity(&base.film_negative));
         let style_anchor = style.sample_adjustments.clone();
         let mode_first = style
             .adaptive_model
@@ -475,7 +480,9 @@ impl ProcessingPipeline {
                 .adaptive_model
                 .as_ref()
                 .is_some_and(crate::adaptive_model::blend::answers_light);
-            if adaptive_contributed && answers_light {
+            if let Some(base) = negative {
+                learned_light = Some(crate::adaptive_model::equalizing_values(base));
+            } else if adaptive_contributed && answers_light {
                 learned_light = Some(crate::adaptive_model::equalizing_values(&adjustments));
             }
 
@@ -517,7 +524,13 @@ impl ProcessingPipeline {
 
         self.apply_style_strength(&mut adjustments, base);
         self.land_style_colour(&mut adjustments, base);
-        self.apply_white_balance_policy(&mut adjustments, style, features.as_ref());
+        match negative {
+            Some(base) => {
+                adjustments.temperature = base.temperature;
+                adjustments.tint = base.tint;
+            }
+            None => self.apply_white_balance_policy(&mut adjustments, style, features.as_ref()),
+        }
         // The white of the photographer's own edit: after the policy, which
         // sets the temperature and the tint whole. A develop with no
         // temperature of its own (as shot) keeps it.
@@ -548,6 +561,15 @@ impl ProcessingPipeline {
         // the heuristics added, by how far the hand sits from the pack.
         if let Some(binding) = shoot.and_then(|shoot| shoot.work_anchor.as_ref()) {
             crate::adaptive_model::work_anchors::sync_job_recipe(&mut adjustments, binding);
+        }
+        if negative.is_some() {
+            // Both also correct the answer to the light, which is not there.
+            crate::adaptive_model::set_equalizing_values(
+                &mut adjustments,
+                crate::adaptive_model::equalizing_values(&own),
+            );
+            adjustments.temperature = own.temperature;
+            adjustments.tint = own.tint;
         }
         if lent_make {
             adjustments.camera_make = None;

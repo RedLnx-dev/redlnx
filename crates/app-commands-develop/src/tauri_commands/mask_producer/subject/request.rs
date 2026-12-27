@@ -98,7 +98,11 @@ fn capture_subject_request(
         // frame in flight): the gate stays open and the next frame retries.
         let base = session_base(session)?;
         *producer_status = MaskProducerStatus::InFlight;
-        let geometry = match session_geometry_key(session, &adjustments.lens_corrections) {
+        let geometry = match session_geometry_key(
+            session,
+            &adjustments.lens_corrections,
+            &adjustments.film_negative,
+        ) {
             Ok(key) => key,
             Err(error) if error == SOURCE_IDENTITY_PENDING => {
                 drop(producer_status);
@@ -115,7 +119,13 @@ fn capture_subject_request(
             session.session_id,
             session.photo_path.clone(),
             session.raster_store.clone(),
-            InputSource::new(session, base, &adjustments.lens_corrections, geometry),
+            InputSource::new(
+                session,
+                base,
+                &adjustments.lens_corrections,
+                &adjustments.film_negative,
+                geometry,
+            ),
             base.exif_orientation.unwrap_or(1),
             session.mask_producer_status.clone(),
             session.active_mask_owner,

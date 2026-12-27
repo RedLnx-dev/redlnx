@@ -50,8 +50,6 @@ use redlnx_render::operators::geometry::lens::LensProfileSource;
 use redlnx_render::{LinearImage, OutputFormat, PreviewBase, RenderOptions};
 use redlnx_xmp::{XmpLoadState, XmpWriter, load_xmp};
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "gpu")]
-use tauri::Manager;
 use tauri::{Emitter, State};
 
 use super::checkpoint_slots::{CheckpointSlots, TonescaleCheckpointSlots};
@@ -660,12 +658,17 @@ pub async fn detect_red_eyes(
     transform: TransformSettings,
 ) -> Result<Vec<RedEyeSuggestion>, String> {
     let started = std::time::Instant::now();
-    let lens_corrections = state
+    let (lens_corrections, film_negative) = state
         .last_develop_state
         .lock()
         .map_err(|_| "develop-state lock poisoned".to_string())?
         .as_ref()
-        .map(|edit| edit.adjustments.lens_corrections.clone())
+        .map(|edit| {
+            (
+                edit.adjustments.lens_corrections.clone(),
+                edit.adjustments.film_negative,
+            )
+        })
         .ok_or_else(|| "preview edit state is not ready".to_string())?;
     let (base, lens_profile, photo_path) = {
         let guard = state
@@ -701,6 +704,7 @@ pub async fn detect_red_eyes(
             &base,
             lens_profile.as_ref(),
             &lens_corrections,
+            &film_negative,
         );
         Ok::<_, String>((
             input,
@@ -1108,6 +1112,7 @@ pub(crate) fn build_edit_session(
             Ok(source) => Some(redlnx_engine::mask_geometry::geometry_key(
                 &source,
                 &adjustments.lens_corrections,
+                &adjustments.film_negative,
                 lens_profile.as_ref(),
             )),
             Err(error) => {
@@ -1736,12 +1741,12 @@ fn wb_source_point(
     // is solved by the render on its own frame, and re-solving it here could
     // pick another transform than the one on screen.
     if redlnx_render::operators::geometry::transform::upright_needs_pixels(transform) {
-        return Err("white balance sampling waits for Upright to be applied".into());
+        return Err("sampling waits for Upright to be applied".into());
     }
     let image = &base.image;
     let (sx, sy) = redlnx_render::operators::geometry::transform::display_to_pre_geometry_normalized_oriented_unclamped(
         x, y, image.width, image.height, transform, base.orientation_for(transform),
-    ).ok_or("white balance geometry cannot be inverted")?;
+    ).ok_or("the photo's geometry cannot be inverted")?;
     if !sx.is_finite()
         || !sy.is_finite()
         || !(0.0..=1.0).contains(&sx)
@@ -1788,31 +1793,62 @@ fn wb_source_patch(
     })
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WbSamplePick {
-    pub solution: redlnx_engine::manual_white_balance::WbSolution,
-    pub source: WbSourcePatch,
+/// The colour of the patch `source` names where the film negative inversion
+/// receives it: `source`'s own leaves out the lens rows' radial gains.
+pub(super) fn inversion_patch(
+    source: &WbSourcePatch,
+    base: &PreviewBase,
+    adjustments: &DevelopSettings,
+) -> Result<[f32; 3], String> {
+    let image = redlnx_engine::manual_white_balance::inversion_input(
+        base,
+        adjustments,
+        redlnx_core::previews::MAX_VIEWER_MAX_DIM,
+    )?;
+    // `image` may be smaller than the base `center` is counted on.
+    let at = |axis: usize, side: u32| {
+        let scale = f64::from(side - 1) / f64::from(source.base_size[axis] - 1);
+        (f64::from(source.center[axis]) * scale).round() as i64
+    };
+    redlnx_render::operators::geometry::lens::source_patch_mean(
+        &image,
+        None,
+        &redlnx_common::LensCorrections::default(),
+        at(0, image.width),
+        at(1, image.height),
+        2,
+    )
+    .ok_or_else(|| "move inside the image for a complete 5×5 sample".into())
 }
 
-/// Sample exactly the pre-develop base advertised by the loupe. The UI sends
-/// display fractions; this uses the render geometry inverse before EXIF and
-/// refuses non-invertible/unsupported warps instead of picking another patch.
-// Tauri binds the existing flat JS request by named fields; grouping parameters
-// would change the command's wire contract, so keep this exception local.
-#[allow(clippy::too_many_arguments)]
-#[tauri::command]
-pub async fn pick_wb_sample(
-    app: tauri::AppHandle,
-    state: State<'_, AppState>,
-    x: f64,
-    y: f64,
-    photo_path: String,
+/// A loupe pick on the open photo: the point as fractions of the displayed
+/// frame, and the native frame it was made on, none on the raster path.
+pub(super) struct LoupePick {
+    pub x: f64,
+    pub y: f64,
+    pub photo_path: String,
+    pub frame_generation: Option<String>,
+    pub frame_coherence_id: Option<String>,
+}
+
+/// What `read` finds on the pre-develop patch under `pick`, off the main
+/// thread. The pick is refused when the frame it was made on, or the base the
+/// patch comes from, changed before the answer.
+pub(super) async fn read_picked_patch<T: Send + 'static>(
+    state: &AppState,
+    pick: LoupePick,
     adjustments: DevelopSettings,
-    lr_seam_v1: bool,
-    frame_generation: Option<String>,
-    frame_coherence_id: Option<String>,
-) -> Result<WbSamplePick, String> {
+    read: impl FnOnce(&WbSourcePatch, &PreviewBase, &DevelopSettings) -> Result<T, String>
+    + Send
+    + 'static,
+) -> Result<T, String> {
+    let LoupePick {
+        x,
+        y,
+        photo_path,
+        frame_generation,
+        frame_coherence_id,
+    } = pick;
     let native_key = match (frame_generation, frame_coherence_id) {
         (None, None) => None,
         (Some(generation), Some(coherence)) => Some((
@@ -1828,7 +1864,7 @@ pub async fn pick_wb_sample(
     let native_matches = || -> bool {
         #[cfg(feature = "gpu")]
         {
-            app.state::<AppState>().native_preview.wb_frame_matches(
+            state.native_preview.wb_frame_matches(
                 &photo_path,
                 x,
                 y,
@@ -1838,12 +1874,11 @@ pub async fn pick_wb_sample(
         }
         #[cfg(not(feature = "gpu"))]
         {
-            let _ = &app;
             false
         }
     };
     if native_key.is_some() && !native_matches() {
-        return Err("white balance preview frame changed before the pick".into());
+        return Err("the preview frame changed before the pick".into());
     }
     let (base, session_id) = {
         let guard = state
@@ -1853,7 +1888,7 @@ pub async fn pick_wb_sample(
             .map_err(|_| "manual-edit session lock poisoned")?;
         let session = guard.as_ref().ok_or("no photo loaded")?;
         if session.photo_path != Path::new(&photo_path) {
-            return Err("white balance request no longer matches the open photo".into());
+            return Err("the pick no longer matches the open photo".into());
         }
         let base = session
             .preview_base
@@ -1865,34 +1900,88 @@ pub async fn pick_wb_sample(
     // A device-resident base reads back whole, so it is read outside the
     // session lock.
     let requested_base = base.clone();
-    let (solution, source) = tauri::async_runtime::spawn_blocking(move || -> Result<_, String> {
+    let found = tauri::async_runtime::spawn_blocking(move || {
         let source = wb_source_patch(x as f32, y as f32, &base, &adjustments)?;
-        if source.linear_rgb.iter().all(|channel| *channel <= 0.0) {
-            return Err("white balance sample is too dark".into());
-        }
-        if source.linear_rgb.iter().any(|channel| *channel <= 0.0) {
-            return Err("white balance sample has an unusable linear channel".into());
-        }
-        let solution = redlnx_engine::manual_white_balance::fit_with_white(
-            source.linear_rgb,
-            base.as_shot_cct,
-            base.as_shot_tint,
-            base.capture_white,
-            &adjustments,
-            redlnx_engine::lr_seam::SeamVersion::from_v1_toggle(lr_seam_v1),
-        )
-        .ok_or_else(|| "sample cannot be neutralized within the white balance range".to_string())?;
-        Ok((solution, source))
+        read(&source, &base, &adjustments)
     })
     .await
-    .map_err(|error| format!("white balance pick failed: {error}"))??;
-    if !session_base_is(&state, session_id, &requested_base)? {
-        return Err("white balance preview base changed during the pick".into());
+    .map_err(|error| format!("pick failed: {error}"))??;
+    if !session_base_is(state, session_id, &requested_base)? {
+        return Err("the preview base changed during the pick".into());
     }
     if native_key.is_some() && !native_matches() {
-        return Err("white balance preview frame changed during the pick".into());
+        return Err("the preview frame changed during the pick".into());
     }
-    Ok(WbSamplePick { solution, source })
+    Ok(found)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WbSamplePick {
+    pub solution: redlnx_engine::manual_white_balance::WbSolution,
+    pub source: WbSourcePatch,
+}
+
+/// Sample exactly the pre-develop base advertised by the loupe, as the
+/// positive of a film negative. The UI sends display fractions; this uses the
+/// render geometry inverse before EXIF and refuses non-invertible/unsupported
+/// warps instead of picking another patch.
+// Tauri binds the existing flat JS request by named fields; grouping parameters
+// would change the command's wire contract, so keep this exception local.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn pick_wb_sample(
+    state: State<'_, AppState>,
+    x: f64,
+    y: f64,
+    photo_path: String,
+    adjustments: DevelopSettings,
+    lr_seam_v1: bool,
+    frame_generation: Option<String>,
+    frame_coherence_id: Option<String>,
+) -> Result<WbSamplePick, String> {
+    let pick = LoupePick {
+        x,
+        y,
+        photo_path,
+        frame_generation,
+        frame_coherence_id,
+    };
+    read_picked_patch(
+        &state,
+        pick,
+        adjustments,
+        move |source, base, adjustments| {
+            use redlnx_engine::manual_white_balance::fit_with_white;
+            use redlnx_render::operators::basic::film_negative;
+            let negative = &adjustments.film_negative;
+            let sample = if film_negative::is_identity(negative) {
+                source.linear_rgb
+            } else {
+                film_negative::positive(inversion_patch(source, base, adjustments)?, negative)
+            };
+            if sample.iter().all(|channel| *channel <= 0.0) {
+                return Err("white balance sample is too dark".into());
+            }
+            if sample.iter().any(|channel| *channel <= 0.0) {
+                return Err("white balance sample has an unusable linear channel".into());
+            }
+            let solution = fit_with_white(
+                sample,
+                base.as_shot_cct,
+                base.as_shot_tint,
+                base.capture_white,
+                adjustments,
+                redlnx_engine::lr_seam::SeamVersion::from_v1_toggle(lr_seam_v1),
+            )
+            .ok_or("sample cannot be neutralized within the white balance range")?;
+            Ok(WbSamplePick {
+                solution,
+                source: *source,
+            })
+        },
+    )
+    .await
 }
 
 #[derive(Serialize)]
@@ -2060,10 +2149,7 @@ pub async fn auto_white_balance(
         .await
         .spawn_blocking("auto white balance", move |quota| {
             let analysis = redlnx_render::operators::basic::auto_white_balance::analyze(
-                base.image
-                    .read_host()
-                    .map_err(|error| error.to_string())?
-                    .as_ref(),
+                redlnx_engine::manual_white_balance::metered_input(&base, &adjustments)?.as_ref(),
                 quota.decode_workers,
                 mode,
             )?;
@@ -2088,7 +2174,7 @@ pub async fn auto_white_balance(
 
 /// Whether the open session still holds `base` for the same photo and
 /// processing context as when an analysis took it.
-fn base_still_current(
+pub(super) fn base_still_current(
     state: &AppState,
     session_id: u64,
     revision: u64,
@@ -2337,8 +2423,10 @@ pub fn set_lens_override(
     let session = guard
         .as_mut()
         .ok_or_else(|| "no photo loaded — open a photo first".to_string())?;
-    let old_geometry =
-        redlnx_engine::mask_geometry::geometry_key("", &lens, session.lens_profile.as_ref());
+    let lens_geometry = |resolved: Option<&_>| {
+        redlnx_engine::mask_geometry::geometry_key("", &lens, &Default::default(), resolved)
+    };
+    let old_geometry = lens_geometry(session.lens_profile.as_ref());
     let resolved = redlnx_engine::lens_profile::resolve_for_source(
         &session.photo_path,
         &session.exif,
@@ -2350,8 +2438,7 @@ pub fn set_lens_override(
         source: corr.source(),
     });
     session.lens_profile = resolved.map(|(_, corr)| corr);
-    let geometry_changed = old_geometry
-        != redlnx_engine::mask_geometry::geometry_key("", &lens, session.lens_profile.as_ref());
+    let geometry_changed = old_geometry != lens_geometry(session.lens_profile.as_ref());
     if geometry_changed {
         for kind in [
             redlnx_render::operators::masks_semantic::SemanticMaskKind::Subject,
@@ -2808,6 +2895,7 @@ pub async fn activate_photo_variant(
             Ok(source) => Some(redlnx_engine::mask_geometry::geometry_key(
                 &source,
                 &adjustments.lens_corrections,
+                &adjustments.film_negative,
                 lens_profile.as_ref(),
             )),
             Err(error) => {
@@ -3404,6 +3492,7 @@ fn restore_history_clicks(
         let held_geometry = redlnx_engine::mask_geometry::geometry_key(
             &source,
             &held.lens_corrections,
+            &held.film_negative,
             held_resolved.as_ref().map(|(_, correction)| correction),
         );
         // An unavailable dormant selection cannot reject a valid current copy.
@@ -3495,6 +3584,7 @@ async fn persist_save_masks(
         Some(redlnx_engine::mask_geometry::geometry_key(
             &source,
             &adjustments.lens_corrections,
+            &adjustments.film_negative,
             resolved.as_ref().map(|(_, correction)| correction),
         ))
     } else {

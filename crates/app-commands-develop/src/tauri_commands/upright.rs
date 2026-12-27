@@ -51,12 +51,17 @@ pub async fn upright_auto(
     if !upright::is_auto_mode(mode) {
         return Err("unsupported automatic upright mode".to_string());
     }
-    let lens_corrections = state
+    let (lens_corrections, film_negative) = state
         .last_develop_state
         .lock()
         .map_err(|_| "develop-state lock poisoned".to_string())?
         .as_ref()
-        .map(|edit| edit.adjustments.lens_corrections.clone())
+        .map(|edit| {
+            (
+                edit.adjustments.lens_corrections.clone(),
+                edit.adjustments.film_negative,
+            )
+        })
         .ok_or_else(|| "preview edit state is not ready".to_string())?;
     let (base, exif_orientation, exif, lens_profile) = {
         let guard = state
@@ -92,6 +97,7 @@ pub async fn upright_auto(
             redlnx_render::operators::masks_edge::PLACEMENT_LONG_SIDE,
             lens_profile.as_ref(),
             &lens_corrections,
+            &film_negative,
         )?;
         redlnx_render::operators::orientation::apply(&mut frame, exif_orientation);
         if settings.flip_horizontal {

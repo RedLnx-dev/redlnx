@@ -29,13 +29,14 @@ use redlnx_common::PeopleMaskOptions;
 use redlnx_common::resource_budget::Permit;
 
 /// The base a face-part selection reads its model inputs from, with the lens
-/// correction they take.
+/// correction and the film inversion they take.
 #[derive(Clone, Copy)]
 pub(crate) struct FaceSource<'a> {
     pub(crate) base: &'a redlnx_render::preview::PreviewBase,
     pub(crate) lens_profile:
         Option<&'a redlnx_render::operators::geometry::lens::ResolvedLensCorrection>,
     pub(crate) lens: &'a redlnx_common::LensCorrections,
+    pub(crate) film_negative: &'a redlnx_common::FilmNegativeSettings,
 }
 
 impl FaceSource<'_> {
@@ -54,6 +55,7 @@ impl FaceSource<'_> {
             long_side,
             self.lens_profile,
             self.lens,
+            self.film_negative,
         )?;
         Ok((input, memory))
     }

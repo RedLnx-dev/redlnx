@@ -45,6 +45,7 @@ pub(crate) const SOURCE_IDENTITY_PENDING: &str = "mask source identity is not re
 pub(crate) fn session_geometry_key(
     session: &EditSession,
     lens: &redlnx_common::LensCorrections,
+    film_negative: &redlnx_common::FilmNegativeSettings,
 ) -> Result<String, String> {
     let source = session
         .mask_source_fingerprint
@@ -53,6 +54,7 @@ pub(crate) fn session_geometry_key(
     Ok(redlnx_engine::mask_geometry::geometry_key(
         &source,
         lens,
+        film_negative,
         session.lens_profile.as_ref(),
     ))
 }
@@ -118,10 +120,13 @@ pub(crate) fn pass_is_current(
     store: &std::sync::Arc<RasterStore>,
     geometry: &str,
 ) -> bool {
-    let Some(lens) = state.last_develop_state.lock().ok().and_then(|latest| {
-        latest
-            .as_ref()
-            .map(|edit| edit.adjustments.lens_corrections.clone())
+    let Some((lens, film_negative)) = state.last_develop_state.lock().ok().and_then(|latest| {
+        latest.as_ref().map(|edit| {
+            (
+                edit.adjustments.lens_corrections.clone(),
+                edit.adjustments.film_negative,
+            )
+        })
     }) else {
         return false;
     };
@@ -130,7 +135,8 @@ pub(crate) fn pass_is_current(
             .as_ref()
             .filter(|session| std::sync::Arc::ptr_eq(&session.raster_store, store))
             .is_some_and(|session| {
-                session_geometry_key(session, &lens).is_ok_and(|key| key == geometry)
+                session_geometry_key(session, &lens, &film_negative)
+                    .is_ok_and(|key| key == geometry)
             })
     })
 }
@@ -159,7 +165,12 @@ pub(crate) fn commit_staged_rasters(
         .as_ref()
         .filter(|session| std::sync::Arc::ptr_eq(&session.raster_store, store))
         .ok_or(redlnx_engine::mask_producer::SUBJECT_PRODUCER_CANCELLED)?;
-    if session_geometry_key(session, &latest.adjustments.lens_corrections)? != geometry {
+    if session_geometry_key(
+        session,
+        &latest.adjustments.lens_corrections,
+        &latest.adjustments.film_negative,
+    )? != geometry
+    {
         return Err(redlnx_engine::mask_producer::SUBJECT_PRODUCER_CANCELLED.into());
     }
     for &mask_id in exact_ids {
@@ -333,7 +344,11 @@ pub(crate) fn invalidate_geometry_for_edit(
         store.require_exact_mask(id);
     }
     // Nothing is bound to a geometry before the source identity is read.
-    let Ok(geometry) = session_geometry_key(session, &adjustments.lens_corrections) else {
+    let Ok(geometry) = session_geometry_key(
+        session,
+        &adjustments.lens_corrections,
+        &adjustments.film_negative,
+    ) else {
         return Ok(());
     };
     let mut changed = false;

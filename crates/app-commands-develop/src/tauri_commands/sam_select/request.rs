@@ -49,7 +49,7 @@ pub(super) async fn click_inputs(
 ) -> Result<ClickInputs, String> {
     super::super::mask_producer::prime_session_source(app).await?;
     let state = app.state::<AppState>();
-    let (lens_corrections, transform) = state
+    let (lens_corrections, film_negative, transform) = state
         .last_develop_state
         .lock()
         .map_err(|_| "develop-state lock poisoned".to_string())?
@@ -57,6 +57,7 @@ pub(super) async fn click_inputs(
         .map(|edit| {
             (
                 edit.adjustments.lens_corrections.clone(),
+                edit.adjustments.film_negative,
                 edit.adjustments.transform,
             )
         })
@@ -83,7 +84,12 @@ pub(super) async fn click_inputs(
             session,
             base,
             &lens_corrections,
-            super::super::mask_producer::session_geometry_key(session, &lens_corrections)?,
+            &film_negative,
+            super::super::mask_producer::session_geometry_key(
+                session,
+                &lens_corrections,
+                &film_negative,
+            )?,
         ),
         prompt: source_prompt(
             points,

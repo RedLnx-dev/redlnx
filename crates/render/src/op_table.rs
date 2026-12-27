@@ -67,9 +67,9 @@ pub const CHROMATIC_ABERRATION_DISABLED: bool = false;
 /// cached.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Cut {
-    /// NR → demosaic sharpen → optional early capture-sharpen → lens → WB →
-    /// camera-profile baseline → starved chroma → defringe (everything before
-    /// clarity-LL/dehaze).
+    /// NR → demosaic sharpen → optional early capture-sharpen → lens → film
+    /// negative → WB → camera-profile baseline → starved chroma → defringe
+    /// (everything before clarity-LL/dehaze).
     Economic,
     /// clarity-LL + dehaze — the two costliest spatial ops.
     ClarityDehaze,
@@ -282,6 +282,7 @@ fn row_is_identity(name: &str, adj: &DevelopSettings) -> bool {
     match name {
         // `enabled` IS the gate: an enabled spot / a configured lens blur writes.
         "spot_retouch" | "lens_blur" => false,
+        "film_negative" => basic::film_negative::is_identity(&adj.film_negative),
         "contrast_eq" => contrast_equalizer_params(adj).is_identity(),
         "vibrance_sat" => basic::vibrance_saturation::is_identity(&vibrance_sat_params(adj)),
         "hsl" => {
@@ -659,9 +660,22 @@ fn white_balance_ported(image: &mut LinearImage, ctx: &OpCtx) {
         ctx.as_shot_tint,
         ctx.capture_white,
     );
-    if let Some(hue_sat) = ctx.camera_hue_sat {
+    if let Some(hue_sat) = camera_hue_sat(ctx.adj, ctx.camera_hue_sat) {
         hue_sat.apply(image);
     }
+}
+
+/// The camera profile's HueSatMap for the white balance row: it corrects the
+/// scene colours the camera saw, so the positive of a film negative skips it.
+pub(crate) fn camera_hue_sat<'a>(
+    adj: &DevelopSettings,
+    profile: Option<&'a crate::operators::dcp::CameraHueSat>,
+) -> Option<&'a crate::operators::dcp::CameraHueSat> {
+    profile.filter(|_| basic::film_negative::is_identity(&adj.film_negative))
+}
+
+fn film_negative_apply(image: &mut LinearImage, ctx: &OpCtx) {
+    basic::film_negative::apply(image, &ctx.adj.film_negative);
 }
 
 /// Standard Compatible's saturation that follows lightness reads the Exposure
@@ -936,6 +950,14 @@ pub const OPERATOR_CHAIN: &[OpSpec] = &[
         apply: lens_distortion_ca_apply,
     },
     OpSpec {
+        // Every row from here on works on the positive.
+        name: "film_negative",
+        cut: Cut::Economic,
+        param_key: |adj| format!("{:?}", adj.film_negative),
+        enabled: |_| true,
+        apply: film_negative_apply,
+    },
+    OpSpec {
         name: "white_balance",
         cut: Cut::Economic,
         param_key: |adj| format!("{:?}|{:?}", adj.temperature, adj.tint),
@@ -956,10 +978,14 @@ pub const OPERATOR_CHAIN: &[OpSpec] = &[
         // buffer to decide, so its param_key is constant. After WB + profile
         // baseline, because "starved" needs a resolved illuminant balance, and
         // before the spatial tail, which would sharpen the mottle it removes.
+        // Its admission is read on the frame leaving the colour matrix, which of
+        // a film negative is not the picture this row would regularise.
         name: "starved_chroma",
         cut: Cut::Economic,
         param_key: |_| String::new(),
-        enabled: |adj| !adj.rendered_source,
+        enabled: |adj| {
+            !adj.rendered_source && basic::film_negative::is_identity(&adj.film_negative)
+        },
         apply: starved_chroma_apply,
     },
     OpSpec {

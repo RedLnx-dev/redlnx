@@ -39,6 +39,7 @@
   import ChromaticControls from './ChromaticControls.svelte';
   import TonalZonesGraph from './TonalZonesGraph.svelte';
   import { ACTIVE, COLORIZE_DEFAULT, effectState, IDLE, OFF, parkedOnLegacy, STATE_LABEL } from './lib/effects-state.js';
+  import { sceneLight } from './lib/film-negative.svelte.js';
   import { maskData, maskOwnName, maskType } from './lib/masks.js';
   import { manualEdit, photoEdit } from './lib/store-bridge.js';
   import { t } from './lib/i18n.js';
@@ -375,7 +376,7 @@
                 </Subsection>
               </div>
               <div class="me-effect-card-controls">
-                {#if photoEdit.renderedSource}
+                {#if !sceneLight(photoEdit)}
                   <span class="me-effect-raw-only">{t('manualEdit.rawOnly')}</span>
                 {:else}
                   <ChromaticControls>

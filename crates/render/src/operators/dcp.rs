@@ -34,11 +34,14 @@ use redlnx_common::{DcpHsvTable, DcpLook};
 
 /// Bind the selected DCP's look, or else the measured film look of the
 /// develop's Fuji simulation (`film_looks`); either replaces the native preset.
+/// The positive of a film negative takes no DCP look: it is made for the scene
+/// colours the camera saw.
 pub fn bind_look<'a>(
     adj: &'a redlnx_common::DevelopSettings,
     look: Option<&std::sync::Arc<DcpLook>>,
 ) -> std::borrow::Cow<'a, redlnx_common::DevelopSettings> {
     let measured;
+    let look = look.filter(|_| super::basic::film_negative::is_identity(&adj.film_negative));
     let look = match look {
         Some(look) => look,
         None => match super::film_looks::for_adjustments(adj) {

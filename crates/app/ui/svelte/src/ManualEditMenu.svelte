@@ -38,6 +38,7 @@
   import { saveDevelopNow } from '../../features/manual-edit/autosave.js';
   import { getClipboard, loadPasteGroups, subscribeClipboard, subscribeClipboardHistory } from '../../features/settings-clipboard.js';
   import { copyActiveSettings } from './lib/copy-active-settings.js';
+  import { isInverted, toggleFilmNegative } from './lib/film-negative.svelte.js';
   import { announcePaste } from './lib/status-echo.js';
   import { prepareAiDenoiseAfterPaste } from './lib/ai-denoise-prepare.js';
   import { openVariantPrompt } from './lib/photo-variants.svelte.js';
@@ -131,6 +132,10 @@
         enabled: () => Boolean(manualEdit.getState().adjustments),
         run: onResetXmp,
       }),
+      registerShortcutHandler('develop.filmNegative', {
+        enabled: () => Boolean(manualEdit.getState().adjustments),
+        run: onFilmNegative,
+      }),
       registerShortcutHandler('develop.resetPhoto', {
         enabled: () => Boolean(manualEdit.getState().adjustments),
         run: onResetPhoto,
@@ -163,6 +168,8 @@
     open = false;
     action();
   }
+
+  const onFilmNegative = () => toggleFilmNegative().catch((error) => showToast(String(error), 'error'));
 
   async function onSave() {
     if (!manualEdit.getState().adjustments) return;
@@ -265,6 +272,17 @@
       </button>
       <button
         class="btn-ghost btn-small"
+        class:me-menu-on={isInverted(photoEdit)}
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={isInverted(photoEdit)}
+        disabled={!hasPhoto}
+        onclick={() => run(onFilmNegative)}
+      >
+        {t('manualEdit.panels.filmNegative')}
+      </button>
+      <button
+        class="btn-ghost btn-small"
         type="button"
         disabled={!hasPhoto}
         onclick={() => run(onResetXmp)}
@@ -352,6 +370,11 @@
   .me-menu-panel :global(.lrseam) {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .me-menu-on {
+    color: var(--primary);
+    border-color: var(--primary);
   }
 
   .me-menu-sep {

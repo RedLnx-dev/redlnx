@@ -116,6 +116,7 @@ const ACTIONS = [
   { id: 'develop.export', labelKey: 'shortcuts.actions.export', context: 'develop', defaultShortcut: 'KeyE' },
   { id: 'develop.resetXmp', labelKey: 'shortcuts.actions.resetXmp', context: 'develop', defaultShortcut: null },
   { id: 'develop.resetPhoto', labelKey: 'shortcuts.actions.resetPhoto', context: 'develop', defaultShortcut: null },
+  { id: 'develop.filmNegative', labelKey: 'shortcuts.actions.filmNegative', context: 'develop', defaultShortcut: null },
   { id: 'develop.photoInfo', labelKey: 'shortcuts.actions.photoInfo', context: 'develop', defaultShortcut: 'Shift+KeyI' },
   { id: 'develop.cropTool', labelKey: 'shortcuts.actions.cropTool', context: 'develop', defaultShortcut: 'KeyR' },
   { id: 'develop.cropConfirm', labelKey: 'shortcuts.actions.cropConfirm', context: 'develop', defaultShortcut: 'Enter' },

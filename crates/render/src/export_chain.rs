@@ -1492,6 +1492,7 @@ pub(crate) fn chain_row(row: &str) -> Option<(ChainOpKind, &'static str)> {
             Some((ChainOpKind::LensManualVignette, "lens_manual_vignette_gpu"))
         }
         "lens_distortion_ca" => Some((ChainOpKind::LensCa, "lens_distortion_ca_gpu")),
+        "film_negative" => Some((ChainOpKind::FilmNegative, "film_negative_gpu")),
         "white_balance" => Some((ChainOpKind::WhiteBalance, "white_balance_gpu")),
         "camera_profile_baseline" => Some((ChainOpKind::CameraProfile, "camera_profile_gpu")),
         "starved_chroma" => Some((ChainOpKind::StarvedChroma, "starved_chroma_gpu")),

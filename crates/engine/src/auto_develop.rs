@@ -33,7 +33,7 @@
 use image::DynamicImage;
 use redlnx_common::{DevelopRecord, DevelopSettings, ExifMetadata, MoodFacts, Writer};
 use redlnx_render::color::{luma_linear, srgb_decode};
-use redlnx_render::operators::basic::white_balance;
+use redlnx_render::operators::basic::{film_negative, white_balance};
 use redlnx_render::operators::orientation::display_dimensions;
 use redlnx_render::preview::BaseTonescale;
 use redlnx_render::{LinearImage, PreviewBase, render_from_base};
@@ -298,7 +298,7 @@ pub fn auto_develop_with_options(
     };
     apply_taste_look(&mut start, edit, fresh, taste);
     let small = base.downscaled_to(MEASURE_MAX_DIM);
-    let linear = small.image.read_host().map_err(|e| e.to_string())?;
+    let linear = crate::manual_white_balance::metered_input(&small, edit)?;
     let colour_kept = coloured_share(&linear.pixels);
     let mut balanced = match options.white {
         AutoWhite::Compute => {
@@ -323,7 +323,12 @@ pub fn auto_develop_with_options(
             balanced.temperature = (1e6 / mired).round() as i32;
         }
     }
-    let (light, headroom, dark) = key(&linear.pixels, exif);
+    let (light, headroom, mut dark) = key(&linear.pixels, exif);
+    if !film_negative::is_identity(&edit.film_negative) {
+        // The exposure of a film scan, when the file has one, is the scan's
+        // and says nothing of the scene.
+        dark = 0.0;
+    }
     let faces = faces(base, &balanced)?;
     let noise = exif.iso.map_or(0.0, |iso| {
         (iso.max(100) as f32 / 100.0).log2() / NOISE_STOPS
@@ -814,9 +819,10 @@ impl Judge {
     }
 }
 
-/// The base's linear pixels under each pixel of a `width` x `height` render
-/// of `adj`: the frame's corners mapped back through its framing, the rest
-/// between them (exact for a crop and a rotation, close under perspective).
+/// The base's linear pixels, a film negative's positive, under each pixel of a
+/// `width` x `height` render of `adj`: the frame's corners mapped back through
+/// its framing, the rest between them (exact for a crop and a rotation, close
+/// under perspective).
 fn aligned(
     base: &PreviewBase,
     adj: &DevelopSettings,
@@ -824,7 +830,7 @@ fn aligned(
     height: usize,
 ) -> Result<Vec<[f32; 3]>, String> {
     use redlnx_render::operators::geometry::transform::display_to_pre_geometry_normalized_oriented as source;
-    let linear = base.image.read_host().map_err(|e| e.to_string())?;
+    let linear = crate::manual_white_balance::scene_input(base, adj)?;
     let orientation = base.orientation_for(&adj.transform);
     let (bw, bh) = (linear.width as usize, linear.height as usize);
     let corner = |x: f32, y: f32| {

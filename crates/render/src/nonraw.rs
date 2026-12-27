@@ -28,10 +28,12 @@
 
 use std::path::Path;
 
+use rayon::prelude::*;
 use redlnx_common::DevelopSettings;
 
 use crate::color::{OutputProfile, srgb_decode};
 use crate::icc::IccInputError;
+use crate::operators::basic::film_negative;
 use crate::operators::orientation;
 use crate::pipeline::{LinearImage, RenderContext, render_with_profile_luts};
 use crate::{RenderError, RenderOptions, Result};
@@ -70,9 +72,14 @@ pub const NONRAW_OPERATOR_SET: &[NonRawOperator] = &[
         why: "requires original sensor data",
     },
     NonRawOperator {
+        name: "film negative inversion",
+        included: true,
+        why: "a scan prints as scene light, with the baseline and output model of a RAW",
+    },
+    NonRawOperator {
         name: "CAM chroma levers / tonal zones",
         included: false,
-        why: "requires the scene CAM output model",
+        why: "requires the scene CAM output model, which only an inverted scan takes",
     },
     NonRawOperator {
         name: "Adobe incremental WB",
@@ -219,12 +226,12 @@ fn decode_linear_input(path: &Path) -> Result<(LinearImage, NonRawColorSource, b
             }
         },
     };
-    // to_rgb32f normalises 8/16-bit to [0,1] but does NOT linearise; the
+    // into_rgb32f normalises 8/16-bit to [0,1] but does NOT linearise; the
     // profile (or the declared sRGB policy) defines the input signal domain.
-    let rgb = decoded.to_rgb32f();
+    let rgb = decoded.into_rgb32f();
     let (width, height) = (rgb.width(), rgb.height());
     let pixels = rgb
-        .pixels()
+        .par_chunks_exact(3)
         .map(|p| {
             let encoded = [p[0], p[1], p[2]];
             match &transform {
@@ -286,6 +293,11 @@ pub fn decode_photo_frame(
 }
 
 /// Sensor-only parameters are refused without altering the saved/style edit.
+///
+/// The frame's own flag says where the samples come from; the one bound here
+/// says which output transform the develop takes. They part on the scan of a
+/// film negative: its samples are no sensor's, and its positive is scene light,
+/// so it is developed as a RAW is by default.
 pub fn bind_source_adjustments(
     adj: &DevelopSettings,
     rendered: bool,
@@ -294,15 +306,20 @@ pub fn bind_source_adjustments(
         return std::borrow::Cow::Borrowed(adj);
     }
     let mut bound = adj.clone();
-    bound.rendered_source = rendered;
+    let positive = !film_negative::is_identity(&adj.film_negative);
+    bound.rendered_source = rendered && !positive;
     if rendered {
         bound.hl_recon_mode = redlnx_common::HlReconMode::Clip;
         bound.ai_denoise = Default::default();
         bound.capture_sharpen.amount = 0;
+    }
+    if bound.rendered_source {
         bound.camera_profile = redlnx_common::CameraProfile::AdobeNeutral;
         bound.dcp_look = None;
         bound.chroma_contrast = 0;
         bound.tonal_zones = Default::default();
+    } else if rendered && bound.dcp_look.is_none() {
+        bound.camera_profile = redlnx_common::CameraProfile::CanonStandard;
     }
     std::borrow::Cow::Owned(bound)
 }

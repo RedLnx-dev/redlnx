@@ -334,6 +334,11 @@ pub(crate) fn apply_redlnx_native(content: &XmpDoc<'_>, adj: &mut DevelopSetting
     {
         adj.record = Some(record);
     }
+    if let Some(v) = extract_string_value(content, "redlnx:FilmNegative")
+        && let Ok(settings) = serde_json::from_str(&unescape_xml_attr(&v))
+    {
+        adj.film_negative = settings;
+    }
     if let Some(v) = extract_string_value(content, "redlnx:LightWrap")
         && let Ok(settings) = serde_json::from_str(&unescape_xml_attr(&v))
     {

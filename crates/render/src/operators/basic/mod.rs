@@ -30,6 +30,7 @@ pub mod clarity_hybrid;
 pub mod contrast_equalizer;
 pub mod contrast_texture;
 pub mod dehaze;
+pub mod film_negative;
 pub mod local_contrast_bands;
 pub mod local_laplacian;
 // Tonal regions (Highlights/Shadows/Whites/Blacks) live in `colour::tone_log`.

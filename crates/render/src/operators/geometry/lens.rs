@@ -894,6 +894,20 @@ pub fn apply_input(
     apply(image, &lc.manual, &lc.chromatic_aberration);
 }
 
+/// Every lens row in the chain's order, on an analysis copy of the frame:
+/// [`apply_input`] with the manual vignette, for a reader its gain moves.
+pub fn apply_rows(
+    image: &mut LinearImage,
+    profile: Option<&ResolvedLensCorrection>,
+    lc: &LensCorrections,
+) {
+    if let Some(profile) = profile {
+        apply_profile(image, profile, lc);
+    }
+    crate::operators::lens::apply(image, &lc.manual);
+    apply(image, &lc.manual, &lc.chromatic_aberration);
+}
+
 pub fn apply_devignetting_spline(image: &mut LinearImage, curve: &LensSpline) {
     let (w, h) = (image.width as usize, image.height as usize);
     if w < 2 || h < 2 {

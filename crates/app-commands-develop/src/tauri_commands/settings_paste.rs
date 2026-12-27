@@ -39,7 +39,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use redlnx_common::DevelopSettings;
+use redlnx_common::{DevelopSettings, FilmNegativeSettings};
 use redlnx_engine::batch_commit::{
     BatchJournal, BatchReport, CommitOutcome, CommitStamp, JournalEntry, JournalError,
     PhotoCommitReport, commit_batch, committed_adjustments,
@@ -171,16 +171,18 @@ pub(super) async fn variant_record(
 }
 
 /// Merge the pasted groups into one develop record: a virtual copy, or the
-/// master of a photo that has copies.
+/// master of a photo that has copies. Resolves to its id when the inversion of
+/// the film changed.
 async fn paste_onto_record(
     store: &redlnx_catalog::Store,
     path: &str,
     record: redlnx_catalog::PhotoVariantRecord,
     src: &DevelopSettings,
     groups: &[String],
-) -> Result<(), String> {
+) -> Result<Option<uuid::Uuid>, String> {
     let facts = super::mood_jobs::known_facts(path);
     let merged = paste_settings(&record.adjustments, src, groups, facts.as_ref())?;
+    let turned = merged.film_negative != record.adjustments.film_negative;
     store
         .save_photo_variant(
             std::path::Path::new(path),
@@ -189,7 +191,7 @@ async fn paste_onto_record(
             chrono::Utc::now(),
         )
         .await
-        .map(|_| ())
+        .map(|_| turned.then_some(record.variant_id))
         .map_err(|error| format!("failed to save photo variant: {error}"))
 }
 
@@ -200,14 +202,14 @@ async fn paste_onto_master_record(
     path: &str,
     src: &DevelopSettings,
     groups: &[String],
-) -> Result<(), String> {
+) -> Result<Option<uuid::Uuid>, String> {
     let master = variant_records(store, path)
         .await?
         .into_iter()
         .find(|record| record.kind == "master");
     match master {
         Some(record) => paste_onto_record(store, path, record, src, groups).await,
-        None => Ok(()),
+        None => Ok(None),
     }
 }
 
@@ -357,16 +359,22 @@ impl BatchJournal for LibraryJournal {
 /// groups over each destination's current sidecar state, committed through the
 /// journaled batch writer. Virtual copies, outside the batch journal, are
 /// merged into their develop records and appended to the commit's recap.
+/// `films`, by path: the photos that get levels of their own, not the source's.
 #[tauri::command]
 pub async fn paste_settings_batch(
     state: State<'_, AppState>,
     photos: Vec<PasteTarget>,
     src: DevelopSettings,
     groups: Vec<String>,
+    films: Option<HashMap<String, FilmNegativeSettings>>,
 ) -> Result<BatchReport, String> {
+    let films = films.unwrap_or_default();
     // Tauri builds a command's future on the main thread (1 MB on Windows);
     // this one measured 356 KB there: it lives on the heap.
-    Box::pin(paste_settings_batch_boxed(state, photos, src, groups)).await
+    Box::pin(paste_settings_batch_boxed(
+        state, photos, src, groups, films,
+    ))
+    .await
 }
 
 async fn paste_settings_batch_boxed(
@@ -374,6 +382,7 @@ async fn paste_settings_batch_boxed(
     photos: Vec<PasteTarget>,
     src: DevelopSettings,
     groups: Vec<String>,
+    films: HashMap<String, FilmNegativeSettings>,
 ) -> Result<BatchReport, String> {
     let (copies, photos): (Vec<_>, Vec<_>) = photos
         .into_iter()
@@ -382,7 +391,7 @@ async fn paste_settings_batch_boxed(
         .iter()
         .map(|target| (target.id.clone(), target.path.clone()))
         .collect();
-    let (mut report, mut written_develops) = if photos.is_empty() {
+    let (mut report, mut written_develops, mut turned) = if photos.is_empty() {
         let stamp = CommitStamp::generate();
         let report = BatchReport {
             batch_id: stamp.batch_id,
@@ -395,9 +404,9 @@ async fn paste_settings_batch_boxed(
             warnings: Vec::new(),
             photos: Vec::new(),
         };
-        (report, HashMap::new())
+        (report, HashMap::new(), Vec::new())
     } else {
-        paste_photos_batch(photos, &src, &groups).await?
+        paste_photos_batch(photos, &src, &groups, films.clone()).await?
     };
     let pool = super::library::library_pool().await?;
     let store =
@@ -438,7 +447,11 @@ async fn paste_settings_batch_boxed(
         };
         let result = match &with_copies {
             Ok(photos) if !photos.get(&path).is_some_and(|photo| photo.has_copies) => continue,
-            Ok(_) => paste_onto_master_record(&store, &path, &src, &groups).await,
+            Ok(_) => {
+                let mut src = src.clone();
+                src.film_negative = films.get(&path).copied().unwrap_or(src.film_negative);
+                paste_onto_master_record(&store, &path, &src, &groups).await
+            }
             Err(error) => Err(error.clone()),
         };
         if let Err(error) = result {
@@ -459,7 +472,8 @@ async fn paste_settings_batch_boxed(
             Err(error) => Err(error),
         };
         let outcome = match result {
-            Ok(()) => {
+            Ok(film) => {
+                turned.extend(film.map(|copy| (target.path.clone(), Some(copy))));
                 report.applied += 1;
                 CommitOutcome::Applied
             }
@@ -479,14 +493,20 @@ async fn paste_settings_batch_boxed(
             overlapped_batch: None,
         });
     }
+    super::develop_preview::refresh_rewritten(turned);
     Ok(report)
 }
+
+/// Photos and virtual copies whose film a paste inverted, turned back or gave
+/// other levels: their stored preview shows another picture.
+type Turned = Vec<(String, Option<uuid::Uuid>)>;
 
 async fn paste_photos_batch(
     photos: Vec<PasteTarget>,
     src: &DevelopSettings,
     groups: &[String],
-) -> Result<(BatchReport, HashMap<String, DevelopSettings>), String> {
+    films: HashMap<String, FilmNegativeSettings>,
+) -> Result<(BatchReport, HashMap<String, DevelopSettings>, Turned), String> {
     let url = library_database_url().await?;
     let pool = super::library::library_pool().await?;
     let store = redlnx_catalog::Store::new(pool);
@@ -527,12 +547,17 @@ async fn paste_photos_batch(
         })
         .into_iter()
         .collect::<Result<Vec<_>, String>>()?;
-        let plan = paste_plan(&paste_photos, &src, &groups)?;
+        let mut plan = paste_plan(&paste_photos, &src, &groups)?;
+        for entry in &mut plan.entries {
+            if let Some(film) = films.get(&entry.raw_path) {
+                entry.verdict.adjustments.film_negative = *film;
+            }
+        }
         let mut journal = LibraryJournal::connect(&url)?;
         let stamp = CommitStamp::generate();
         let report = commit_batch(&plan, &mut journal, &stamp);
         // The develop each applied photo's sidecar got, by photo id.
-        let written = report
+        let written: HashMap<_, _> = report
             .photos
             .iter()
             .zip(&plan.entries)
@@ -544,7 +569,16 @@ async fn paste_photos_batch(
                 )
             })
             .collect();
-        Ok((report, written))
+        let turned = paste_photos
+            .iter()
+            .zip(&plan.entries)
+            .filter(|(photo, entry)| {
+                entry.verdict.adjustments.film_negative != photo.base.film_negative
+                    && written.contains_key(&photo.id)
+            })
+            .map(|(_, entry)| (entry.raw_path.clone(), None))
+            .collect();
+        Ok((report, written, turned))
     })
     .await
     .map_err(|error| format!("paste task panicked: {error}"))?

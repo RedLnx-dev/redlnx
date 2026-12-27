@@ -40,6 +40,7 @@
     loadPasteGroups,
     loadPresetControls,
     pasteGroupKeys,
+    pastes,
     savePasteGroups,
     savePresetControls,
     expandPasteSelection,
@@ -75,11 +76,11 @@
   const ready = $derived(selected.size && (presetting ? presetName.trim() : !history.loading && history.activeId));
   const activeEntry = $derived(history.entries.find((entry) => entry.id === history.activeId));
   const sourceName = $derived(activeEntry?.name || basename(activeEntry?.sourcePath));
-  const controls = $derived(presetting ? history.controls.filter((control) => !control.photo_own) : history.controls);
-  const groups = $derived(keys.map((key) => ({ key, controls: controls.filter((control) => control.group === key) })).filter((group) => !presetting || group.controls.length));
+  const controls = $derived(history.controls.filter((control) => (presetting ? !control.photo_own : pastes(control.group, activeEntry?.adjustments))));
+  const groups = $derived(keys.map((key) => ({ key, controls: controls.filter((control) => control.group === key) })).filter((group) => !(presetting || group.key === 'negative') || group.controls.length));
   const query = $derived(search.trim().toLocaleLowerCase());
   const visible = $derived(groups.map((group) => ({ ...group, visible: group.controls.filter((control) => !query || controlLabel(control).toLocaleLowerCase().includes(query) || t(`manualEdit.pasteSettings.groups.${group.key}`).toLocaleLowerCase().includes(query)) })).filter((group) => !advanced || group.visible.length));
-  const columnKeys = [['basic', 'toneCurve', 'geometry'], ['hsl', 'colorGrading', 'calibration'], ['detail', 'effects', 'lens', 'retouch', 'masks']];
+  const columnKeys = [['negative', 'basic', 'toneCurve', 'geometry'], ['hsl', 'colorGrading', 'calibration'], ['detail', 'effects', 'lens', 'retouch', 'masks']];
   const columns = $derived(columnKeys.map((column) => column.map((key) => visible.find((group) => group.key === key)).filter(Boolean)).filter((column) => column.length));
   const pastingDenoise = $derived(mode === 'paste' && history.activeId && pastesAiDenoise(getClipboard()?.adjustments, [...selected]));
   let denoisePrepare = $state(aiDenoisePrepareChoice() ?? 'background');

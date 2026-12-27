@@ -287,6 +287,12 @@ pub(crate) fn native_attr_pairs(adj: &DevelopSettings) -> Vec<(&'static str, Opt
             .and_then(|record| serde_json::to_string(record).ok()),
     ));
     pairs.push((
+        "redlnx:FilmNegative",
+        (adj.film_negative != d.film_negative)
+            .then(|| serde_json::to_string(&adj.film_negative).ok())
+            .flatten(),
+    ));
+    pairs.push((
         "redlnx:LightWrap",
         (adj.light_wrap != d.light_wrap)
             .then(|| serde_json::to_string(&adj.light_wrap).ok())

@@ -39,6 +39,7 @@ pub mod develop_preview;
 pub mod export_perf;
 pub mod export_run;
 pub mod face_parts;
+pub mod film_negative;
 pub mod imported_styles;
 pub mod look_packs;
 pub mod look_thumbs;

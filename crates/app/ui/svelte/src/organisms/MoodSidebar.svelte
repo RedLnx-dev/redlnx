@@ -39,6 +39,8 @@
   import AutoDevelopBar from '../molecules/AutoDevelopBar.svelte';
   import MoodDenoiseControl from '../molecules/MoodDenoiseControl.svelte';
   import MoodGallery from '../molecules/MoodGallery.svelte';
+  import MoodNegativeControl from '../molecules/MoodNegativeControl.svelte';
+  import { sceneLight } from '../lib/film-negative.svelte.js';
   import MoodSharpenControl from '../molecules/MoodSharpenControl.svelte';
   import MoodToneCurveBox from '../molecules/MoodToneCurveBox.svelte';
   import WbControls from '../molecules/WbControls.svelte';
@@ -782,7 +784,7 @@
             </div>
             <WbControls presets={false} />
           </div>
-          {#if !photoEdit.renderedSource}
+          {#if sceneLight(photoEdit)}
             <div class="mood-balance">
               {#each balanceSpecs as spec (spec.labelKey)}
                 <Slider {spec} variant="develop" />
@@ -790,6 +792,7 @@
             </div>
           {/if}
           <div class="mood-detail-grid">
+            <MoodNegativeControl />
             <MoodSharpenControl />
             <MoodDenoiseControl
               smartNr={Boolean(photoMood?.smartNr)}
@@ -1006,24 +1009,24 @@
     gap: var(--space-2xs);
     min-width: 0;
   }
-  .mood-render-top :global(.me-wb-row.no-presets) {
+  .mood-render-top :global(.me-picker-row.no-field) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-3xs);
   }
-  .mood-render-top :global(.me-wb-actions) {
+  .mood-render-top :global(.me-picker-actions) {
     gap: var(--space-3xs);
   }
-  .mood-render-top :global(.me-wb-actions .kit-btn),
-  .mood-render-top :global(.me-wb-actions .me-tabstrip) {
+  .mood-render-top :global(.me-picker-actions .kit-btn),
+  .mood-render-top :global(.me-picker-actions .me-tabstrip) {
     min-height: var(--space-lg);
   }
-  .mood-render-top :global(.me-wb-actions .kit-btn) {
+  .mood-render-top :global(.me-picker-actions .kit-btn) {
     min-width: var(--space-lg);
   }
-  .mood-render-top :global(.me-wb-actions .me-tabstrip-tab) {
+  .mood-render-top :global(.me-picker-actions .me-tabstrip-tab) {
     padding: var(--space-3xs) var(--space-2xs);
     font-size: var(--fs-3xs);
   }

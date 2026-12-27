@@ -36,7 +36,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use redlnx_app::profiling_core::pack::personal::{self, PERSONAL_PACK_ID};
-use redlnx_app_commands_develop::tauri_commands::imported_styles;
+use redlnx_app_commands_develop::tauri_commands::{develop_preview, imported_styles};
 use redlnx_common::{DevelopSettings, ImageFeatures};
 use redlnx_engine::adaptive_model::work_anchors::is_hand_edit;
 use redlnx_engine::adaptive_model::{choose_style, kind_scores};
@@ -1044,13 +1044,20 @@ pub async fn undo_import_apply(batch_id: String) -> Result<RollbackReport, Strin
 
 async fn undo(batch_id: String) -> Result<RollbackReport, String> {
     let url = library_database_url().await?;
-    let (mut report, restored) = tauri::async_runtime::spawn_blocking(move || {
+    let (mut report, restored, turned) = tauri::async_runtime::spawn_blocking(move || {
         let mut journal = LibraryJournal::connect(&url)?;
+        // The photos whose film a paste inverted: their thumbnails show it.
+        let mut turned: Vec<uuid::Uuid> = Vec::new();
         let sidecars: HashMap<String, PathBuf> = journal
             .entries(&batch_id)
             .map_err(|error| error.to_string())?
             .into_iter()
-            .map(|entry| (entry.asset_id, entry.xmp_path))
+            .map(|entry| {
+                if inversion(entry.prior_state.as_ref()) != inversion(Some(&entry.applied_state)) {
+                    turned.extend(entry.asset_id.parse::<uuid::Uuid>());
+                }
+                (entry.asset_id, entry.xmp_path)
+            })
             .collect();
         let report =
             bridge::rollback(&mut journal, &batch_id, None).map_err(|error| error.to_string())?;
@@ -1060,12 +1067,12 @@ async fn undo(batch_id: String) -> Result<RollbackReport, String> {
             .filter(|photo| photo.skip.is_none())
             .filter_map(|photo| Some((photo.photo.clone(), sidecars.get(&photo.photo)?.clone())))
             .collect();
-        Ok::<_, String>((report, restored))
+        Ok::<_, String>((report, restored, turned))
     })
     .await
     .map_err(|error| format!("rollback task panicked: {error}"))??;
-    if let Err(error) = sidecar_store()
-        .await?
+    let store = sidecar_store().await?;
+    if let Err(error) = store
         .take_restored_sidecars(&restored, chrono::Utc::now())
         .await
     {
@@ -1074,5 +1081,18 @@ async fn undo(batch_id: String) -> Result<RollbackReport, String> {
             .warnings
             .push(format!("catalog develop not restored: {error}"));
     }
+    let mut stale = Vec::new();
+    for asset in turned {
+        if let Ok(Some(path)) = store.primary_path(asset).await {
+            stale.push((path, None));
+        }
+    }
+    develop_preview::refresh_rewritten(stale);
     Ok(report)
+}
+
+/// The film negative a journaled develop shows, `None` when it inverts nothing.
+fn inversion(develop: Option<&serde_json::Value>) -> Option<&serde_json::Value> {
+    let film = develop?.get("film_negative")?;
+    (film["enabled"] == true).then_some(film)
 }

@@ -127,10 +127,10 @@ pub struct StyleVerdict {
 /// stack is stateful (WB policy, masks).
 ///
 /// Applying a style starts the photo over: the style predicts from the cold
-/// start a photo with no develop gets, carrying over only the photo's own
-/// geometry, lens corrections, spots and masks of `ctx.base`
-/// ([`crate::settings_paste::reset_develop`]). A develop that cannot be read
-/// that way abstains and keeps the photo as it is.
+/// start a photo with no develop gets, carrying over only the photo's own film
+/// negative inversion, geometry, lens corrections, spots and masks of
+/// `ctx.base` ([`crate::settings_paste::reset_develop`]). A develop that cannot
+/// be read that way abstains and keeps the photo as it is.
 pub fn predict_style(
     pipeline: &ProcessingPipeline,
     ctx: &PhotoCtx<'_>,

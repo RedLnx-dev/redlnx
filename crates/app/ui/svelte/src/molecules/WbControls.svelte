@@ -27,11 +27,13 @@
   // The white balance row: eyedropper, preset select, the auto mode switch and
   // its wand. `presets` off leaves the select out where a row is too short.
   import Dropdown from '../Dropdown.svelte';
+  import PickerRow from './PickerRow.svelte';
   import WbEyedropper from './WbEyedropper.svelte';
   import Button from '../atoms/Button.svelte';
   import AutoWbWand from '../atoms/AutoWbWand.svelte';
   import TabStrip from '../TabStrip.svelte';
   import { autoWhiteBalance } from '../../features/manual-edit/api.js';
+  import { sceneLight } from '../lib/film-negative.svelte.js';
   import { requestWhiteBalance } from '../lib/wb-request.js';
   import { showToast } from '../../shared/toast.js';
   import { t } from '../lib/i18n.js';
@@ -44,7 +46,7 @@
     labelKey: 'manualEdit.basic.wb.label',
     options: wbPresetOptions().map((key) => ({ value: key, labelKey: `manualEdit.basic.wb.${key}` })),
   };
-  const renderedSlice = selectReadable((state) => !!state?.renderedSource);
+  const renderedSlice = selectReadable((state) => !sceneLight(state));
   const incrementalWbSlice = selectReadable((state) =>
     (state?.adjustments?.incremental_temperature ?? 0) !== 0 ||
     (state?.adjustments?.incremental_tint ?? 0) !== 0,
@@ -113,12 +115,8 @@
   }
 </script>
 
-<div class="me-wb-row" class:no-presets={!presets}>
-  {#if !rendered}<WbEyedropper />{/if}
-  {#if presets}
-    <Dropdown spec={WB_SPEC} value={wbPreset} showLabel={false} onchange={(v) => applyWbPreset(manualEdit, v)} />
-  {/if}
-  <div class="me-wb-actions" aria-busy={!!autoWbBusy}>
+<PickerRow busy={!!autoWbBusy} picker={rendered ? null : picker} field={presets ? field : null}>
+  {#snippet actions()}
     <TabStrip tabs={autoWbTabs} active={autoWbMode} onselect={selectAutoWbMode} />
     <Button
       size="sm"
@@ -129,7 +127,7 @@
     >
       <AutoWbWand pro={autoWbMode === 'pro'} busy={!!autoWbBusy} celebrate={proSwitches} />
     </Button>
-  </div>
+  {/snippet}
   {#if unsupportedIncrementalWb}
     <span class="me-wb-feedback" role="status">{t('manualEdit.unsupportedIncrementalWb')}</span>
   {/if}
@@ -138,57 +136,19 @@
       {t(`manualEdit.basic.wb.${feedbackKey}`)}
     </span>
   {/if}
-</div>
+</PickerRow>
+
+{#snippet picker()}<WbEyedropper />{/snippet}
+{#snippet field()}
+  <Dropdown spec={WB_SPEC} value={wbPreset} showLabel={false} onchange={(v) => applyWbPreset(manualEdit, v)} />
+{/snippet}
 
 <style>
-  .me-wb-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: var(--space-2xs);
-  }
-  .me-wb-row.no-presets {
-    grid-template-columns: auto auto;
-  }
-  .me-wb-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2xs);
-    white-space: nowrap;
-  }
-  /* Eyedropper, preset select, mode switch and wand share one height. */
-  .me-wb-actions :global(.kit-btn),
-  .me-wb-actions :global(.me-tabstrip),
-  .me-wb-row :global(.me-dropdown-select) {
-    min-height: var(--space-xl);
-  }
-  .me-wb-actions :global(.kit-btn) {
-    --kit-corners: none;
-    min-width: var(--space-xl);
-    padding-inline: 0;
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius);
-    background: var(--bg-input);
-  }
-  .me-wb-actions :global(.kit-btn:hover:not(:disabled)) {
-    border-color: var(--primary-border);
-    background: var(--surface-hover);
-  }
   .me-wb-feedback {
     grid-column: 2 / -1;
     justify-self: end;
     color: var(--text-muted);
     font: var(--fs-2xs) / 1.25 var(--mono);
     text-align: right;
-  }
-  @container (max-width: 300px) {
-    .me-wb-row {
-      grid-template-columns: auto minmax(0, 1fr);
-      row-gap: var(--space-2xs);
-    }
-    .me-wb-actions {
-      grid-column: 2;
-      justify-content: flex-end;
-    }
   }
 </style>
