@@ -27,6 +27,8 @@
 pub mod display_cm;
 pub mod idle_memory;
 #[cfg(all(target_os = "linux", feature = "gpu"))]
+mod linux_photo_surface;
+#[cfg(all(target_os = "linux", feature = "gpu"))]
 pub mod linux_wayland_preview_host;
 #[cfg(feature = "gpu")]
 pub mod native_preview_presenter;

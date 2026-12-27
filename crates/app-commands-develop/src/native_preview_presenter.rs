@@ -48,6 +48,8 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 use wgpu::SurfaceTargetUnsafe;
 
+#[cfg(target_os = "linux")]
+use crate::linux_photo_surface::PhotoSurface;
 use crate::state::AppState;
 use crate::tauri_commands::develop_frame_payload::{self, RouteFacts, RoutingReason};
 
@@ -182,6 +184,26 @@ impl Default for NativeViewport {
 }
 
 impl NativeViewport {
+    /// Pixels of the presented buffer per logical pixel, as the compositor is
+    /// told: whole, and known to Wayland alone.
+    fn buffer_scale(&self) -> u32 {
+        if cfg!(target_os = "linux") {
+            self.dpr.round().max(1.0) as u32
+        } else {
+            1
+        }
+    }
+
+    /// The surface's size, in whole multiples of [`Self::buffer_scale`]. The two
+    /// come from one viewport, so they change together with the monitor.
+    fn buffer_size(&self) -> (u32, u32) {
+        let scale = self.buffer_scale();
+        (
+            self.surface_w.next_multiple_of(scale),
+            self.surface_h.next_multiple_of(scale),
+        )
+    }
+
     fn clip(&self) -> ClipRect {
         let rect = self.viewer_rect.unwrap_or(NativeViewerRect {
             x: self.css_x,
@@ -1075,6 +1097,9 @@ pub enum PresentDisposition {
 struct OwnerState {
     surface: Option<SurfaceState>,
     window: Option<WebviewWindow>,
+    /// Where Linux presents, while the host shows it.
+    #[cfg(target_os = "linux")]
+    photo_surface: Option<PhotoSurface>,
     native_host: NativeHostState,
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     ready_republish_issued: bool,
@@ -1311,6 +1336,10 @@ impl PresenterOwner {
         reset_demand_debt(&mut state, "detach");
         state.surface = None;
         state.window = None;
+        #[cfg(target_os = "linux")]
+        {
+            state.photo_surface = None;
+        }
         state.photo_id = None;
         state.last_key = None;
         state.resident_fact = None;
@@ -1345,6 +1374,27 @@ impl PresenterOwner {
             state.ready_republish_issued = true;
         }
         HostTransition { republish_latest }
+    }
+
+    /// The surface to present on. The swapchain of the one in use goes first: with
+    /// `None` the host is about to destroy it.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn set_photo_surface(&self, photo_surface: Option<PhotoSurface>) {
+        let mut state = self.lock();
+        state.surface = None;
+        state.photo_surface = photo_surface;
+    }
+
+    /// After the window changed size. A frame no draw replaces keeps the old one
+    /// and would stick out of a smaller window: it is taken off the screen.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn unmap_stale_photo(&self) {
+        let mut state = self.lock();
+        if (state.surface.is_none() || !route_is_current(&state))
+            && let Some(photo_surface) = state.photo_surface.as_mut()
+        {
+            photo_surface.unmap();
+        }
     }
 
     pub fn disable(&self) {
@@ -2820,10 +2870,9 @@ impl PresenterOwner {
     /// Create the missing surface when `wants` holds; returns the guard and
     /// whether a surface exists. Off the main thread tauri-runtime-wry answers
     /// `window_handle` from the event loop (`window_getter!`), and that loop
-    /// takes this lock (the Linux host's idle repaint, close, detach), so the
-    /// handle is resolved with the lock released and every condition is
-    /// checked again once it is retaken.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    /// takes this lock (close, detach), so the handle is resolved with the lock
+    /// released and every condition is checked again once it is retaken.
+    #[cfg(target_os = "windows")]
     fn ensure_surface<'a>(
         &'a self,
         state: MutexGuard<'a, OwnerState>,
@@ -2849,6 +2898,27 @@ impl PresenterOwner {
             let ready = state.surface.is_some();
             return (state, ready);
         }
+        let ready = create_surface(&mut state, target);
+        (state, ready)
+    }
+
+    /// Create the missing surface when `wants` holds; returns the guard and
+    /// whether a surface exists. The host gives the Wayland surface to present
+    /// on, so no handle is asked of the event loop and the lock is kept.
+    #[cfg(target_os = "linux")]
+    fn ensure_surface<'a>(
+        &'a self,
+        mut state: MutexGuard<'a, OwnerState>,
+        wants: impl Fn(&OwnerState) -> bool,
+    ) -> (MutexGuard<'a, OwnerState>, bool) {
+        if state.surface.is_some() || !wants(&state) || platform_route(state.native_host).is_err() {
+            let ready = state.surface.is_some();
+            return (state, ready);
+        }
+        let (Some(window), Some(photo_surface)) = (&state.window, &state.photo_surface) else {
+            return (state, false);
+        };
+        let target = unsafe { SurfaceTargetUnsafe::from_display_and_window(window, photo_surface) };
         let ready = create_surface(&mut state, target);
         (state, ready)
     }
@@ -3456,12 +3526,13 @@ fn draw_current(
             )
         }
     };
+    let (buffer_width, buffer_height) = viewport.buffer_size();
     let draw = SurfaceDraw {
         source_quad,
         placement,
         clip: viewport.clip(),
-        surface_width: viewport.surface_w,
-        surface_height: viewport.surface_h,
+        surface_width: buffer_width,
+        surface_height: buffer_height,
         rotation_degrees: viewport.preview_rotation_degrees,
         dither: DitherMode::InterleavedGradient,
         cm: screen.cm(base),
@@ -3472,6 +3543,10 @@ fn draw_current(
     };
     let size = (draw.surface_width, draw.surface_height);
     let configure_first = surface.configure_first(size);
+    #[cfg(target_os = "linux")]
+    if let Some(photo_surface) = state.photo_surface.as_mut() {
+        photo_surface.prepare_frame(viewport.buffer_scale());
+    }
     let outcome = display::draw_to_surface_layered(
         ctx,
         &surface.surface,
@@ -3867,17 +3942,14 @@ fn log_demand_transition(
 fn clear_presenter_surface(state: &mut OwnerState) {
     if let (Some(surface), Some(ctx)) = (state.surface.as_mut(), context::current()) {
         let _ = display::warm(&ctx);
-        let outcome = display::clear_surface(
-            &ctx,
-            &surface.surface,
-            &mut surface.config,
-            state.viewport.surface_w,
-            state.viewport.surface_h,
-        );
-        surface.record(
-            outcome,
-            (state.viewport.surface_w, state.viewport.surface_h),
-        );
+        let (width, height) = state.viewport.buffer_size();
+        #[cfg(target_os = "linux")]
+        if let Some(photo_surface) = state.photo_surface.as_mut() {
+            photo_surface.prepare_frame(state.viewport.buffer_scale());
+        }
+        let outcome =
+            display::clear_surface(&ctx, &surface.surface, &mut surface.config, width, height);
+        surface.record(outcome, (width, height));
     }
 }
 

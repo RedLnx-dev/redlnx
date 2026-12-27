@@ -23,7 +23,8 @@
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // Owns the Linux main-thread GTK host that places Tauri's existing WebView in
-// a transparent popup transient above the wgpu-owned Wayland parent surface.
+// a transparent popup transient above the wgpu-owned photo surface, itself
+// above the window.
 // Rendering and transport stay in the presenter; this module only manages the
 // widget tree, input/focus forwarding, geometry, rollback, and teardown.
 
@@ -34,6 +35,7 @@ use gtk::prelude::*;
 use tauri::{AppHandle, Manager, WebviewWindow};
 use webkit2gtk::{HardwareAccelerationPolicy, SettingsExt, WebViewExt};
 
+use crate::linux_photo_surface::PhotoWindow;
 use crate::native_preview_presenter::NativeHostState;
 use crate::state::AppState;
 
@@ -100,6 +102,7 @@ struct HostLifecycle {
     original_parent: gtk::Container,
     webview: webkit2gtk::WebView,
     popup: Option<gtk::Window>,
+    photo: Option<PhotoWindow>,
     /// Last focus change of the parent, replayed when the popup (re)maps.
     parent_focus: Option<gtk::gdk::Event>,
     phase: HostPhase,
@@ -113,6 +116,7 @@ impl HostLifecycle {
             original_parent,
             webview,
             popup: None,
+            photo: None,
             parent_focus: None,
             phase: HostPhase::WaitingForMap,
             detached: false,
@@ -124,6 +128,10 @@ impl HostLifecycle {
         match map_action(self.phase) {
             MapAction::Create => self.create_popup(parent, app),
             MapAction::ShowExisting => {
+                if let Some(photo) = self.photo.as_ref() {
+                    photo.show();
+                    self.publish_photo_surface(app);
+                }
                 if let Some(popup) = self.popup.as_ref() {
                     popup.show_all();
                     popup.set_focus(Some(&self.webview));
@@ -136,10 +144,14 @@ impl HostLifecycle {
         }
     }
 
-    fn parent_unmapped(&mut self) {
+    fn parent_unmapped(&mut self, app: &AppHandle) {
         if self.phase == HostPhase::Ready {
             if let Some(popup) = self.popup.as_ref() {
                 popup.hide();
+            }
+            withdraw_photo_surface(app);
+            if let Some(photo) = self.photo.as_ref() {
+                photo.hide();
             }
             self.phase = HostPhase::Hidden;
         }
@@ -149,6 +161,13 @@ impl HostLifecycle {
         if let Some(popup) = self.popup.as_ref() {
             popup.resize(allocation.width().max(1), allocation.height().max(1));
         }
+    }
+
+    /// Hands the presenter the surface to draw on.
+    fn publish_photo_surface(&self, app: &AppHandle) {
+        app.state::<AppState>()
+            .native_preview
+            .set_photo_surface(self.photo.as_ref().and_then(PhotoWindow::surface));
     }
 
     /// Presses and releases alike: a page that never sees `keyup` keeps every
@@ -247,6 +266,7 @@ impl HostLifecycle {
         );
         self.webview
             .set_background_color(&gtk::gdk::RGBA::new(0.0, 0.0, 0.0, 0.0));
+        self.photo = parent.window().map(|window| PhotoWindow::new(&window));
         popup.show_all();
         popup.set_focus(Some(&self.webview));
         self.webview.grab_focus();
@@ -260,6 +280,7 @@ impl HostLifecycle {
         let scale = popup.scale_factor();
         self.popup = Some(popup);
         self.phase = HostPhase::Ready;
+        self.publish_photo_surface(app);
         self.replay_parent_focus();
         redlnx_common::trace_event!(
             "linux_host",
@@ -291,12 +312,13 @@ impl HostLifecycle {
             FailureAction::Fail => {}
         }
         unsafe { popup.destroy() };
+        self.photo = None;
         self.phase = HostPhase::Failed;
         log_failure(stage, error);
         publish_host_state(app, NativeHostState::Failed);
     }
 
-    fn teardown(&mut self) {
+    fn teardown(&mut self, app: &AppHandle) {
         if !teardown_required(self.phase) {
             return;
         }
@@ -307,6 +329,8 @@ impl HostLifecycle {
             }
             unsafe { popup.destroy() };
         }
+        withdraw_photo_surface(app);
+        self.photo = None;
         self.phase = HostPhase::Destroyed;
         if !self.teardown_logged {
             redlnx_common::trace_event!("linux_host", "linux-host state=teardown backend=wayland");
@@ -532,7 +556,7 @@ fn install_wayland(app: AppHandle, parent: gtk::ApplicationWindow, webview: webk
         fail_install(&app, "original-parent", "WebView has no GTK container");
         return;
     };
-    let repaint_scheduled = Rc::new(Cell::new(false));
+    let repaint_scheduled = Rc::new(PendingRepaint::default());
     let lifecycle = Rc::new(RefCell::new(HostLifecycle::new(original_parent, webview)));
 
     let draw_app = app.clone();
@@ -559,13 +583,19 @@ fn install_wayland(app: AppHandle, parent: gtk::ApplicationWindow, webview: webk
     });
 
     let unmapped_lifecycle = lifecycle.clone();
-    parent.connect_unmap(move |_| unmapped_lifecycle.borrow_mut().parent_unmapped());
+    let unmapped_app = app.clone();
+    parent.connect_unmap(move |_| {
+        unmapped_lifecycle
+            .borrow_mut()
+            .parent_unmapped(&unmapped_app);
+    });
 
     let resized_lifecycle = lifecycle.clone();
     let resized_app = app.clone();
     let resized_repaint = repaint_scheduled;
     parent.connect_size_allocate(move |_, allocation| {
         resized_lifecycle.borrow().resize(allocation);
+        resized_repaint.resized.set(true);
         schedule_presenter_repaint(&resized_app, &resized_repaint);
     });
 
@@ -598,22 +628,36 @@ fn install_wayland(app: AppHandle, parent: gtk::ApplicationWindow, webview: webk
     });
 
     let destroyed_lifecycle = lifecycle.clone();
-    parent.connect_destroy(move |_| destroyed_lifecycle.borrow_mut().teardown());
+    let destroyed_app = app.clone();
+    parent.connect_destroy(move |_| {
+        destroyed_lifecycle.borrow_mut().teardown(&destroyed_app);
+    });
 
     if parent.is_mapped() {
         lifecycle.borrow_mut().parent_mapped(&parent, &app);
     }
 }
 
-fn schedule_presenter_repaint(app: &AppHandle, scheduled: &Rc<Cell<bool>>) {
-    if scheduled.replace(true) {
+/// The repaint the next idle of the GTK loop does, however many events asked.
+#[derive(Default)]
+struct PendingRepaint {
+    scheduled: Cell<bool>,
+    resized: Cell<bool>,
+}
+
+fn schedule_presenter_repaint(app: &AppHandle, pending: &Rc<PendingRepaint>) {
+    if pending.scheduled.replace(true) {
         return;
     }
     let app = app.clone();
-    let scheduled = scheduled.clone();
+    let pending = pending.clone();
     gtk::glib::idle_add_local_once(move || {
-        scheduled.set(false);
-        app.state::<AppState>().native_preview.repaint_current();
+        pending.scheduled.set(false);
+        let presenter = &app.state::<AppState>().native_preview;
+        if pending.resized.take() {
+            presenter.unmap_stale_photo();
+        }
+        presenter.repaint_current();
     });
 }
 
@@ -698,6 +742,13 @@ fn publish_host_state(app: &AppHandle, next: NativeHostState) {
     if transition.republish_latest {
         crate::tauri_commands::render_session::republish_latest(&state);
     }
+}
+
+/// Before GDK destroys the surface: the presenter stops drawing on it.
+fn withdraw_photo_surface(app: &AppHandle) {
+    app.state::<AppState>()
+        .native_preview
+        .set_photo_surface(None);
 }
 
 fn fail_install(app: &AppHandle, stage: &'static str, error: &str) {

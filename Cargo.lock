@@ -5580,6 +5580,7 @@ dependencies = [
  "tracing",
  "ttf-parser",
  "uuid",
+ "wayland-sys",
  "webkit2gtk",
  "wgpu",
  "windows-sys 0.61.2",
