@@ -1609,8 +1609,9 @@ pub async fn export_current_jpg(
                 options.metadata = Some(own_metadata);
             }
             // The photo's one reservation, as a batch photo takes it.
-            let memory = redlnx_app::export_budget::estimate_photo_memory(
+            let memory = redlnx_app::export_budget::estimate_export_memory(
                 &photo_path,
+                &adjustments.transform,
                 &[options.max_dimension],
             )
             .unwrap_or_default();

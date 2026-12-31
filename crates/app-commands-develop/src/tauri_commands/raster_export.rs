@@ -706,12 +706,15 @@ pub(super) fn run_export(
                 lr_seam_v1,
             )
             .map_err(|error| error.to_string())?;
-            let mut memory =
-                redlnx_app::export_budget::estimate_photo_memory(raw, &[options.max_dimension])
-                    .unwrap_or(redlnx_app::export_budget::PhotoMemory {
-                        host: budget.photo_cost_bytes,
-                        device: 0,
-                    });
+            let mut memory = redlnx_app::export_budget::estimate_export_memory(
+                raw,
+                &resolved.adjustments.transform,
+                &[options.max_dimension],
+            )
+            .unwrap_or(redlnx_app::export_budget::PhotoMemory {
+                host: budget.photo_cost_bytes,
+                device: 0,
+            });
             memory.host = memory.host.saturating_add(plugin_memory);
             if memory.host == 0 {
                 return Err(format!("cannot estimate export geometry: {photo}"));

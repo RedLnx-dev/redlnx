@@ -915,11 +915,15 @@ fn run_multi(
                 );
                 return Ok(());
             }
-            let mut memory = redlnx_app::export_budget::estimate_photo_memory(raw, &caps)
-                .unwrap_or(redlnx_app::export_budget::PhotoMemory {
-                    host: budget.photo_cost_bytes,
-                    device: 0,
-                });
+            let mut memory = redlnx_app::export_budget::estimate_export_memory(
+                raw,
+                &render.adjustments.transform,
+                &caps,
+            )
+            .unwrap_or(redlnx_app::export_budget::PhotoMemory {
+                host: budget.photo_cost_bytes,
+                device: 0,
+            });
             memory.host = memory.host.saturating_add(plugin_memory);
             if memory.host == 0 {
                 return Err(format!("cannot estimate export geometry: {photo}"));

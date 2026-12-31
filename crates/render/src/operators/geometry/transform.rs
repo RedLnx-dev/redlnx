@@ -909,6 +909,47 @@ pub fn final_display_dimensions(
     display_dimensions(width, height, settings, scale)
 }
 
+/// The long side to shrink a `width`×`height` frame to before the develop so
+/// that the photo comes out of the crop at most `max_dimension` long, and that
+/// long whenever it has the pixels. The shrink runs before the geometry, so
+/// capping it at `max_dimension` itself would cut the crop out of a frame that
+/// is already the final size.
+///
+/// An automatic Upright is solved on the pixels, after this: what its fit trims
+/// is not counted, and the photo comes out that much shorter.
+pub fn max_dimension_before_crop(
+    width: u32,
+    height: u32,
+    settings: &TransformSettings,
+    exif_orientation: Option<u16>,
+    max_dimension: u32,
+) -> u32 {
+    let (width, height) =
+        orientation::display_dimensions(width, height, exif_orientation.unwrap_or(1));
+    let native_long = width.max(height);
+    let output_long = |cap: u32| {
+        let (w, h) =
+            crate::pipeline::resize_dimensions(width, height, cap).unwrap_or((width, height));
+        let scale = DetailScale::from_dims(native_long, w.max(h));
+        let (w, h) = ResolvedTransform::resolve(w, h, settings, scale, Some((width, height)))
+            .output_dimensions();
+        w.max(h)
+    };
+    let native_output = output_long(native_long);
+    if max_dimension == 0 || native_output <= max_dimension {
+        return max_dimension.max(native_long);
+    }
+    let estimate =
+        (u64::from(max_dimension) * u64::from(native_long)).div_ceil(u64::from(native_output));
+    // The crop rounds to whole pixels: step down from just above the estimate
+    // to the first size that fits.
+    let start = u32::try_from(estimate + 2).map_or(native_long, |cap| cap.min(native_long));
+    (1..=start)
+        .rev()
+        .find(|cap| output_long(*cap) <= max_dimension)
+        .unwrap_or(max_dimension)
+}
+
 /// The warp has work: the geometry moves the photo, or the crop tool's canvas
 /// reaches past the frame and holds the same place whatever the angle, zero included.
 fn warps(t: &TransformSettings) -> bool {

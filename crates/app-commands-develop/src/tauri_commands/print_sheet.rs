@@ -1010,26 +1010,10 @@ fn prepare_photo_for_sheet(
         resolved.adjustments.output_sharpening.amount = SharpeningAmount::Off;
     }
 
-    // Compute pre-crop render cap so we don't decode/develop unnecessarily huge
-    // buffers for small contact-sheet cells, while never upsampling.
-    if !native_dpi_mode
-        && let Some((src_w, src_h)) = redlnx_core::image_dimensions::probe_dimensions(raw)
-            .and_then(|(w, h)| Some((u32::try_from(w).ok()?, u32::try_from(h).ok()?)))
-    {
-        let transform = &resolved.adjustments.transform;
-        let orientation = transform
-            .orientation
-            .or_else(|| previews::container_orientation(raw));
-        let (shown_w, shown_h) =
-            final_display_dimensions(src_w, src_h, transform, DetailScale::NATIVE, orientation);
-        let native_long = u64::from(src_w.max(src_h));
-        let shown_long = u64::from(shown_w.max(shown_h).max(1));
-        let needed_pre_crop = (u64::from(target_long_px) * native_long)
-            .div_ceil(shown_long)
-            .next_multiple_of(128);
-        if needed_pre_crop < native_long {
-            resolved.options.max_dimension = u32::try_from(needed_pre_crop).ok();
-        }
+    // Cap the develop so small contact-sheet cells don't render huge buffers.
+    // The margin leaves the final resize to the paper size below.
+    if !native_dpi_mode {
+        resolved.options.max_dimension = Some(target_long_px.max(1).next_multiple_of(128));
     }
 
     let override_key = resolved

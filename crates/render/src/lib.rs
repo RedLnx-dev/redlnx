@@ -283,9 +283,10 @@ pub struct RenderOptions {
     /// quality `1..=100` for the highest setting that fits; ignored on lossless
     /// formats.
     pub max_file_size_bytes: Option<u64>,
-    /// Optional max long-side dimension. The pipeline downscales the
-    /// linear buffer right after demosaic when this is set, so every
-    /// downstream pass runs on the smaller image.
+    /// Optional max long side of the exported photo, after its crop. The
+    /// pipeline downscales the linear buffer right after demosaic when this is
+    /// set, to the size that leaves the crop this long, so every downstream
+    /// pass runs on the smaller image.
     pub max_dimension: Option<u32>,
     pub resolution_dpi: PhysicalResolutionDpi,
     /// [EXPERIMENTAL] Run the in-pipeline AI raw denoiser at the
@@ -828,6 +829,15 @@ fn develop_decoded(
     ctx.source_path = Some(raw_path.to_path_buf());
     ctx.nr_model = Some(adjustments.ai_denoise.model);
     ctx.exif_orientation = frame_orientation(frame, ctx.exif_orientation, adjustments);
+    ctx.max_dimension = options.max_dimension.map(|max_dimension| {
+        operators::geometry::transform::max_dimension_before_crop(
+            frame.width as u32,
+            frame.height as u32,
+            &adjustments.transform,
+            ctx.exif_orientation,
+            max_dimension,
+        )
+    });
     let mut render_adjustments = std::borrow::Cow::Borrowed(adjustments);
     let resolved_rasters = resolver
         .as_mut()

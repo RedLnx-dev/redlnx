@@ -201,3 +201,57 @@ fn the_transform_native_extent_follows_the_exif_transpose() {
     );
     assert_eq!(plan.output_dimensions(), (3061, 5134));
 }
+
+/// Long side of the photo an export capped at `max` writes.
+fn exported_long(size: (u32, u32), t: &TransformSettings, tag: Option<u16>, max: u32) -> u32 {
+    let cap = max_dimension_before_crop(size.0, size.1, t, tag, max);
+    let (w, h) = orientation::display_dimensions(size.0, size.1, tag.unwrap_or(1));
+    let (rw, rh) = crate::pipeline::resize_dimensions(w, h, cap).unwrap_or((w, h));
+    let scale = DetailScale::from_dims(w.max(h), rw.max(rh));
+    let (w, h) = ResolvedTransform::resolve(rw, rh, t, scale, Some((w, h))).output_dimensions();
+    w.max(h)
+}
+
+fn cropped(left: f32, top: f32, right: f32, bottom: f32) -> TransformSettings {
+    let mut t = TransformSettings::default();
+    t.crop.enabled = true;
+    (t.crop.left, t.crop.top, t.crop.right, t.crop.bottom) = (left, top, right, bottom);
+    t
+}
+
+#[test]
+fn export_cap_holds_after_the_crop() {
+    let size = (7008, 4672);
+    let uncropped = TransformSettings::default();
+    assert_eq!(
+        max_dimension_before_crop(size.0, size.1, &uncropped, None, 2048),
+        2048
+    );
+
+    // A portrait ARW (tag 8) cropped to 47.9%, which came out 980 long.
+    let half = cropped(0.0, 0.521_232, 0.478_768, 1.0);
+    assert_eq!(exported_long(size, &half, Some(8), 2048), 2048);
+
+    // The crop turns the long side: the cap follows the cropped one.
+    let tall = cropped(0.4, 0.0, 0.6, 1.0);
+    assert_eq!(exported_long(size, &tall, None, 2048), 2048);
+
+    // Straightened, with the borders trimmed by the fit.
+    let mut straightened = TransformSettings::default();
+    straightened.rotation = 5.0;
+    assert_eq!(exported_long(size, &straightened, None, 2048), 2048);
+
+    for max in 1000..1200 {
+        assert_eq!(exported_long(size, &half, Some(8), max), max);
+    }
+}
+
+#[test]
+fn export_cap_never_enlarges_a_small_crop() {
+    let small = cropped(0.0, 0.0, 0.1, 0.1);
+    assert_eq!(
+        max_dimension_before_crop(7008, 4672, &small, None, 2048),
+        7008
+    );
+    assert_eq!(exported_long((7008, 4672), &small, None, 2048), 701);
+}
