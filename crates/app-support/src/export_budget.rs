@@ -100,20 +100,56 @@ pub struct PhotoMemory {
 }
 
 pub fn estimate_photo_memory(path: &Path, caps: &[Option<u32>]) -> Option<PhotoMemory> {
+    let (width, height) = source_size(path)?;
+    Some(photo_memory(width, height, caps))
+}
+
+/// [`estimate_photo_memory`] for an export, whose `caps` hold after the crop:
+/// a cropped photo develops at a larger size than the file it writes.
+pub fn estimate_export_memory(
+    path: &Path,
+    transform: &redlnx_common::TransformSettings,
+    caps: &[Option<u32>],
+) -> Option<PhotoMemory> {
+    let (width, height) = source_size(path)?;
+    let orientation = transform
+        .orientation
+        .or_else(|| redlnx_core::previews::container_orientation(path));
+    let caps: Vec<Option<u32>> = caps
+        .iter()
+        .map(|cap| {
+            cap.map(|cap| {
+                redlnx_render::operators::geometry::transform::max_dimension_before_crop(
+                    width,
+                    height,
+                    transform,
+                    orientation,
+                    cap,
+                )
+            })
+        })
+        .collect();
+    Some(photo_memory(width, height, &caps))
+}
+
+fn source_size(path: &Path) -> Option<(u32, u32)> {
     let (width, height) = redlnx_core::image_dimensions::probe_dimensions(path)?;
-    let (width, height) = (u32::try_from(width).ok()?, u32::try_from(height).ok()?);
+    Some((u32::try_from(width).ok()?, u32::try_from(height).ok()?))
+}
+
+fn photo_memory(width: u32, height: u32, caps: &[Option<u32>]) -> PhotoMemory {
     let source = u64::from(width) * u64::from(height);
     let largest_target = caps
         .iter()
         .map(|cap| target_pixels(width, height, *cap))
         .max()
         .unwrap_or(source);
-    Some(PhotoMemory {
+    PhotoMemory {
         host: photo_cost_bytes(source, target_pixels_total(width, height, caps)),
         device: source
             .saturating_mul(need::CFA_STAGE)
             .max(largest_target.saturating_mul(need::CHAIN)),
-    })
+    }
 }
 
 /// Peak of one preview-tier decode (grid, cull and embedding inputs). Rendered
