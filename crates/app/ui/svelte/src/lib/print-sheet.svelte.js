@@ -27,6 +27,7 @@
 
 import { invoke } from '../../core/tauri.js';
 import { flushDevelopAutosave } from '../../features/manual-edit/autosave.js';
+import { resolveAssetIdByPath } from './asset-by-path.js';
 import { desk, openPrint } from './print/desk.svelte.js';
 import { startPhotos } from './print/photos.svelte.js';
 import { softProof } from './soft-proof.svelte.js';
@@ -34,11 +35,16 @@ import { softProof } from './soft-proof.svelte.js';
 export { flushDevelopAutosave };
 export { desk, openPrint };
 
+// A photo known by path alone (hidden by the filmstrip's filter, exported from
+// files) would show the camera's picture: its develop is stored by asset id.
+const withAssetId = async (asset) =>
+  asset.asset_id ? asset : { ...asset, asset_id: await resolveAssetIdByPath(asset.path) };
+
 /// Opens the Print Workspace on `assets`, with optional `view` callback returning
 /// all photos in the active library/develop view.
-export function openPrintSheet(assets, view = null) {
+export async function openPrintSheet(assets, view = null) {
   startPhotos(flushDevelopAutosave());
-  openPrint(assets, view);
+  openPrint(await Promise.all(assets.map(withAssetId)), view);
 }
 
 // Saved layouts & jobs (format-versioned JSON in app data).
