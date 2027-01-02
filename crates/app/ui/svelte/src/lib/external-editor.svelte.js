@@ -70,14 +70,19 @@ async function refreshFiles() {
       assetIds: handed.map(({ id }) => id),
       stamps: Object.fromEntries(handed.filter((entry) => entry.stamp).map(({ id, stamp }) => [id, stamp])),
     });
-    let changed = false;
+    const saved = [];
     for (const entry of handed) {
       if (stamps[entry.id] && stamps[entry.id] !== entry.stamp) {
         entry.stamp = stamps[entry.id];
-        changed = true;
+        saved.push(entry.id);
       }
     }
-    if (changed) saveHanded();
+    if (saved.length) saveHanded();
+    // Develop holds the pixels it decoded: an open copy has to be read again.
+    for (const id of saved) {
+      const path = (await libraryAssetDetails(id))?.path;
+      if (path) window.dispatchEvent(new CustomEvent('redlnx:photo-file-saved', { detail: { path } }));
+    }
   } catch (error) {
     showToast(String(error), 'warning');
   } finally {
@@ -143,13 +148,15 @@ async function editorFile(asset) {
   await createStack(copy, [copy, original]);
   handed = [...handed, { id: copy.asset_id, source: original.asset_id }].slice(-HANDED_MAX);
   saveHanded();
-  return copy.path;
+  return { copy, original };
 }
 
 export const canEditExternally = (assets) => editor.reachable && assets.length > 0 && assets.every((asset) =>
   asset?.path && isEditablePhoto(asset) && !isUnavailable(asset) && !previewVariantId(asset));
 
-export async function editExternally(assets, { choose = null, reopen = null } = {}) {
+// `onplaced(copy, original)`: a view that holds its own rows puts the copy in
+// the place of the photo it is now stacked on.
+export async function editExternally(assets, { choose = null, reopen = null, onplaced = null } = {}) {
   if (busy || !canEditExternally(assets)) return;
   if (assets.length > BATCH_MAX) {
     showToast(t('catalog.editInLimit', { count: BATCH_MAX }), 'warning');
@@ -163,8 +170,14 @@ export async function editExternally(assets, { choose = null, reopen = null } = 
     await flushDevelopAutosave();
     if (!reopen) showToast(t('catalog.editInPreparing', { name: externalEditorName() }), 'info');
     for (const asset of assets) {
-      const path = reopen ? (await libraryAssetDetails(reopen)).path : await editorFile(asset);
-      await invoke('open_in_external_editor', { path });
+      let copy;
+      if (reopen) copy = await libraryAssetDetails(reopen);
+      else {
+        const made = await editorFile(asset);
+        copy = made.copy;
+        onplaced?.(copy, made.original);
+      }
+      await invoke('open_in_external_editor', { path: copy.path });
     }
   } catch (error) {
     showToast(t('catalog.editInFailed', { name: externalEditorName(), error: String(error?.message ?? error) }), 'error');
@@ -174,16 +187,16 @@ export async function editExternally(assets, { choose = null, reopen = null } = 
   }
 }
 
-export function externalEditEntries(assets) {
+export function externalEditEntries(assets, onplaced = null) {
   if (!canEditExternally(assets)) return null;
   const name = externalEditorName();
   const id = assets.length === 1 && assets[0].asset_id;
   const copy = id && handed.findLast((entry) => entry.id === id || entry.source === id);
   const programs = editor.installed.filter((path) => path !== (editor.path || editor.installed[0]));
-  const browse = () => void editExternally(assets, { choose: '' });
+  const browse = () => void editExternally(assets, { choose: '', onplaced });
   return {
     label: name && t('catalog.editIn', { name }),
-    run: () => void editExternally(assets),
+    run: () => void editExternally(assets, { onplaced }),
     reopenLabel: name && copy && t('catalog.editInReopen', { name }),
     reopen: () => void editExternally(assets, { reopen: copy.id }),
     browse,
@@ -192,7 +205,7 @@ export function externalEditEntries(assets) {
       programs.map((path) => ({
         id: path,
         label: externalEditorName(path),
-        onselect: () => void editExternally(assets, { choose: path }),
+        onselect: () => void editExternally(assets, { choose: path, onplaced }),
       })),
       [{ id: 'browse', label: t('catalog.editInBrowse'), onselect: browse }],
     ],
