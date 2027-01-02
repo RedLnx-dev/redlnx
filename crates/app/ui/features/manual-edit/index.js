@@ -184,6 +184,13 @@ window.addEventListener('redlnx:photos-moved', (event) => {
   recordResume({ kind: 'develop', path, name: basename(path) });
 });
 
+// An outside editor saved over the open photo. Away from Develop the session
+// is closed, and the way back reads the file again.
+window.addEventListener('redlnx:photo-file-saved', (event) => {
+  const { photoPath, activeVariantId } = getState();
+  if (manualSectionActive && photoPath === event.detail.path) void openPhoto(photoPath, activeVariantId);
+});
+
 window.addEventListener('redlnx:section-changed', (event) => {
   // Mood is the same panel: moving between the two keeps the session.
   const active = ['manual-edit-svelte', 'mood'].includes(event.detail?.section);

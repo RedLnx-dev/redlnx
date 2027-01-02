@@ -792,23 +792,39 @@
     }
   }
 
-  // A merged photo takes its sources' place in the strip, as the scope query will,
-  // becomes the only mark and opens; the toast's restore puts the marks back.
+  // A photo stacked on `sources` takes their place in the strip, as the scope
+  // query will.
+  function placeOver(asset, sources) {
+    const ids = new Set(sources.map((source) => String(source.asset_id)));
+    if (paged) {
+      const first = pagedAssets.findIndex((row) => ids.has(String(row.asset_id)));
+      const rest = pagedAssets.filter((row) => !ids.has(String(row.asset_id)));
+      // Offsets count photos: a source's virtual copies leave with it.
+      const gone = new Set(pagedAssets.filter((row) => ids.has(String(row.asset_id))).map((row) => String(row.asset_id)));
+      const change = 1 - gone.size;
+      pagedAssets = rest.toSpliced(first < 0 ? rest.length : first, 0, asset);
+      afterOffset += change;
+      if (totalKnown) total += change;
+    } else if (selected.length) setSelected(asset, true);
+    else pagedAssets = [...pagedAssets, asset];
+  }
+
+  // The copy handed to an outside editor: its marks and the viewer follow it,
+  // unless another photo was opened while it rendered.
+  function placeEditorCopy(copy, original) {
+    placeOver(copy, [original]);
+    const isOriginal = (row) => String(row.asset_id) === String(original.asset_id);
+    const marks = traySelectionAssets();
+    if (marks.some(isOriginal)) selectTrayAssets([...marks.filter((row) => !isOriginal(row)), copy]);
+    if (original.path === openPhotoPath) openAsset(copy);
+  }
+
+  // A merged photo becomes the only mark and opens; the toast's restore puts
+  // the marks back.
   function placeMerged(sources) {
     return (asset) => {
       const marks = traySelectionSnapshot();
-      const ids = new Set(sources.map((source) => String(source.asset_id)));
-      if (paged) {
-        const first = pagedAssets.findIndex((row) => ids.has(String(row.asset_id)));
-        const rest = pagedAssets.filter((row) => !ids.has(String(row.asset_id)));
-        // Offsets count photos: a source's virtual copies leave with it.
-        const gone = new Set(pagedAssets.filter((row) => ids.has(String(row.asset_id))).map((row) => String(row.asset_id)));
-        const change = 1 - gone.size;
-        pagedAssets = rest.toSpliced(first < 0 ? rest.length : first, 0, asset);
-        afterOffset += change;
-        if (totalKnown) total += change;
-      } else if (selected.length) setSelected(asset, true);
-      else pagedAssets = [...pagedAssets, asset];
+      placeOver(asset, sources);
       selectTrayAssets([asset]);
       openAsset(asset);
       return () => restoreTraySelection(marks);
@@ -876,7 +892,7 @@
         : () => manualEdit.setReferencePhoto({ assetId: String(asset.asset_id), path: asset.path }),
       editIptc: () => openIptcEditor(targets),
       renamePhotos: () => openPhotoRename(targets),
-      editExternally: copy ? null : externalEditEntries(targets),
+      editExternally: copy ? null : externalEditEntries(targets, placeEditorCopy),
       printSheet: () => openPrintSheet(targets, resolveAllScopeAssets),
       reveal: () => revealInFileManager(asset.path),
       deleteFromDisk: targets.some((target) => !isFilmstripCopy(target)) ? () => deletePhotos(targets) : null,
@@ -1025,7 +1041,7 @@
       registerShortcutHandler('develop.editExternal', {
         when: visible,
         enabled: () => canEditExternally(gradedTargets().filter(Boolean)),
-        run: () => void editExternally(gradedTargets().filter(Boolean)),
+        run: () => void editExternally(gradedTargets().filter(Boolean), { onplaced: placeEditorCopy }),
       }),
       registerShortcutHandler('global.print', {
         when: () => activeStrip,
