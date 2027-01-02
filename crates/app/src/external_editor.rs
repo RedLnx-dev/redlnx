@@ -333,7 +333,8 @@ pub async fn open_in_external_editor(
     {
         use std::os::windows::process::CommandExt;
         std::process::Command::new(&editor)
-            .arg(photo)
+            // The catalog spells paths with `/`, which Photoshop opens but fails to save to.
+            .arg(path.replace('/', "\\"))
             .creation_flags(0x0800_0000)
             .spawn()
             .map(|_| ())
